@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import VariantBadge from '../components/draft/VariantBadge'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useLobby, hostingSettings } from '../lib/table/lobby'
 import { firstName } from '../lib/table/players'
 import { saveGameRecord } from '../lib/table/game'
 import { useDraft } from '../lib/draft/useDraft'
-import { MODES, ROUNDS, byRarity, sortPool } from '../lib/draft/packs'
+import { MODES, ROUNDS, byRarity, sortPool, SPECIALS } from '../lib/draft/packs'
 import { HoverPreview } from '../components/table/TableCard'
 import ManaCost from '../components/ManaCost'
 import DraftDeckBuilder from '../components/draft/DraftDeckBuilder'
@@ -85,6 +86,7 @@ function DraftLobby({ draftId, me, hosting, draft }) {
       <p className="mb-5 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
         {info.label}
         {settings?.timer ? ' · mit Pick-Timer' : ''}
+        {settings?.specials && settings.specials !== 'off' ? ` · Sonderdrucke: ${SPECIALS[settings.specials]?.label}` : ''}
         {settings?.botsTo ? ` · Bots füllen auf ${settings.botsTo} auf` : ''}
         {status !== 'SUBSCRIBED' && ' · verbinde …'}
       </p>
@@ -261,6 +263,7 @@ function DraftBoard({ view, meId, onPick, onHover }) {
                       {card.leg && view.mode === 'commander' && (
                         <span className="absolute bottom-1.5 left-1.5 text-[10px] font-bold px-1" style={{ background: '#1d1f24', color: 'var(--gold)', borderRadius: 3 }}>Legende</span>
                       )}
+                      <VariantBadge card={card} />
                     </button>
                   )
                 })}
@@ -305,7 +308,10 @@ function PoolList({ cards, onHover }) {
             onPointerEnter={(e) => { if (e.pointerType === 'mouse') onHover({ image: card.img, name: card.n }, e) }}
             onPointerLeave={() => onHover(null)}
           >
-            <span className="truncate text-fg">{card.n}</span>
+            <span className="truncate text-fg">
+              {card.n}
+              {card.v && <span className="ml-1.5 text-[10px] font-semibold" style={{ color: card.serial ? 'var(--gold)' : 'var(--color-text-muted)' }}>{card.v}</span>}
+            </span>
             {card.mc ? <ManaCost cost={card.mc} size={13} /> : null}
           </li>
         ))}

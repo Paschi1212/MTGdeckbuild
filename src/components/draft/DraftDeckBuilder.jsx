@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { safeSetItem } from '../../lib/storage'
+import VariantBadge from './VariantBadge'
 import { MODES, sortPool } from '../../lib/draft/packs'
 import { saveDraftDeck } from '../../lib/draftDecks'
 import ManaCost from '../ManaCost'
@@ -121,13 +122,14 @@ export default function DraftDeckBuilder({ draftId, me, view, isHost, draft, onH
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') onHover({ image: card.img, name: card.n }, e) }}
       onPointerMove={(e) => { if (e.pointerType === 'mouse') onHover({ image: card.img, name: card.n }, e) }}
       onPointerLeave={() => onHover(null)}
-      title={`${card.n} – ${inDeck ? 'aus dem Deck nehmen' : 'ins Deck'}`}
-      className="block"
+      title={`${card.n}${card.v ? ` (${card.v})` : ''} – ${inDeck ? 'aus dem Deck nehmen' : 'ins Deck'}`}
+      className="relative block"
       style={{ outline: inDeck && outside(card.ci) ? '2px solid var(--r)' : 'none', outlineOffset: 1, borderRadius: 6 }}
     >
       {card.img
         ? <img src={card.img} alt={card.n} loading="lazy" className="w-full block" style={{ borderRadius: 6 }} />
         : <span className="flex items-center justify-center text-center text-[11px] p-1 aspect-[5/7]" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 6 }}>{card.n}</span>}
+      <VariantBadge card={card} small />
     </button>
   )
 

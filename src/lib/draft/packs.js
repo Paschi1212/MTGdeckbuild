@@ -11,11 +11,32 @@ export const MODES = {
 }
 export const ROUNDS = 3
 
+// Special prints (borderless, showcase, extended art, full art, serialized) — the same card with
+// another picture, chosen per draft. The chances are this app's own, not Wizards' pack odds:
+//   rare   — the pack's rare/mythic comes as a special print (if the set has one of it)
+//   other  — each other card
+//   basic  — the basic land as a full-art print
+//   serial — the rare slot becomes one of the set's serialized cards (a jackpot)
+export const SPECIALS = {
+  off: { label: 'Aus', hint: 'Nur die normalen Drucke.' },
+  some: { label: 'Gelegentlich', hint: 'Etwa jeder 4. Booster mit Sonderdruck-Rare, selten bei Commons/Uncommons; Serialized ca. 1 in 300 Boostern.', rare: 0.25, other: 0.03, basic: 0.5, serial: 1 / 300 },
+  many: { label: 'Collector-Feeling', hint: 'Meist eine Sonderdruck-Rare, öfter auch bei den anderen Karten; Serialized ca. 1 in 40 Boostern.', rare: 0.75, other: 0.15, basic: 1, serial: 1 / 40 }
+}
+
 let uidCounter = 0
 const uid = () => `${Date.now().toString(36)}${(uidCounter++).toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
 function randomInt(max) {
   return crypto.getRandomValues(new Uint32Array(1))[0] % max
+}
+
+const chance = (p) => p > 0 && crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 < p
+
+// A card swapped for one of its special prints (same name, rules and rarity, other picture).
+function dress(card, variants, p) {
+  if (!chance(p)) return card
+  const prints = (variants || []).filter(v => v.n === card.n && !v.serial)
+  return prints.length ? { ...card, ...prints[randomInt(prints.length)], r: card.r } : card
 }
 
 // `count` different cards from `list` (fewer if the list is shorter), avoiding names in `taken`.
@@ -36,7 +57,7 @@ const MIN_SET_LEGENDS = 8
  * One booster. `setCards`: the set's cards, `legends`: legendary creatures of all Magic
  * (commander mode, used when the set has fewer than 8).
  */
-export function makePack(setCards, mode, legends = []) {
+export function makePack(setCards, mode, legends = [], variants = [], specials = 'off') {
   const playable = setCards.filter(card => !card.basic)
   const byRarity = (r) => playable.filter(card => card.r === r)
   const commons = byRarity('c')
@@ -61,14 +82,25 @@ export function makePack(setCards, mode, legends = []) {
   // Small or odd sets: fill up from anything left so every pack has its full size.
   if (cards.length < size) cards.push(...draw(playable, size - cards.length, taken))
 
+  const odds = SPECIALS[specials]
+  if (odds?.rare) {
+    const rareIndex = cards.findIndex(card => (card.r === 'r' || card.r === 'm') && !card.leg)
+    const serials = (variants || []).filter(v => v.serial && !taken.has(v.n))
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i]
+      if (i === rareIndex && serials.length && chance(odds.serial)) cards[i] = serials[randomInt(serials.length)]
+      else cards[i] = dress(card, variants, card.basic ? odds.basic : (card.r === 'r' || card.r === 'm') ? odds.rare : odds.other)
+    }
+  }
+
   return { id: uid(), cards: cards.map(card => ({ ...card, uid: uid() })) }
 }
 
 /** Every player's three boosters: { [playerId]: [pack, pack, pack] }. `setsByRound`: [code ×3]. */
-export function makeAllPacks(playerIds, setsByRound, cardsBySet, mode, legends) {
+export function makeAllPacks(playerIds, setsByRound, cardsBySet, mode, legends, variantsBySet = {}, specials = 'off') {
   return Object.fromEntries(playerIds.map(playerId => [
     playerId,
-    setsByRound.map(code => makePack(cardsBySet[code] || [], mode, legends))
+    setsByRound.map(code => makePack(cardsBySet[code] || [], mode, legends, variantsBySet[code], specials))
   ]))
 }
 

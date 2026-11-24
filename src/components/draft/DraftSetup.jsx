@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { rememberHosting } from '../../lib/table/lobby'
 import { randomId } from '../../lib/table/realtime'
-import { MODES } from '../../lib/draft/packs'
+import { MODES, SPECIALS } from '../../lib/draft/packs'
 
 const PLAYER_CHOICES = [2, 3, 4, 5, 6, 7, 8]
 const TYPE_LABEL = { expansion: 'Edition', core: 'Grundset', masters: 'Masters', draft_innovation: 'Draft-Set', funny: 'Un-Set' }
@@ -19,6 +19,8 @@ export default function DraftSetup({ me, disabled }) {
   const [timer, setTimer] = useState(true)
   // Fill free seats with bots up to this many (0 = no bots).
   const [botsTo, setBotsTo] = useState(0)
+  // Borderless, showcase, extended art, full art — and the odd serialized card.
+  const [specials, setSpecials] = useState('off')
   const [isPrivate, setIsPrivate] = useState(false)
   const [name, setName] = useState(`Draft von ${me.name}`)
 
@@ -57,7 +59,8 @@ export default function DraftSetup({ me, disabled }) {
       setNames: rounds.map(setName_),
       setIcons: rounds.map(code => sets?.find(set => set.code === code)?.icon || null),
       timer,
-      botsTo
+      botsTo,
+      specials
     })
     navigate(`/draft/${draftId}`)
   }
@@ -171,6 +174,31 @@ export default function DraftSetup({ me, disabled }) {
         </div>
         <p className="text-xs mt-1 leading-snug" style={{ color: 'var(--color-text-muted)' }}>
           {botsTo ? `Fehlen beim Start Spieler, picken Bots auf den freien Plätzen bis ${botsTo} – auch allein möglich. Bots draften nur, an den Spieltisch kommen sie nicht mit.` : 'Nur echte Spieler.'}
+        </p>
+      </div>
+      <div>
+        <span className="text-sm block mb-1" style={{ color: 'var(--color-text-secondary)' }}>Sonderdrucke in den Boostern</span>
+        <div className="flex gap-1.5">
+          {Object.entries(SPECIALS).map(([key, info]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setSpecials(key)}
+              aria-pressed={specials === key}
+              className="flex-1 min-h-[40px] text-sm font-semibold"
+              style={{
+                background: specials === key ? 'var(--color-accent)' : 'var(--color-surface)',
+                color: specials === key ? 'var(--color-bg)' : 'var(--color-text)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 'var(--radius-sm)'
+              }}
+            >
+              {info.label}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs mt-1 leading-snug" style={{ color: 'var(--color-text-muted)' }}>
+          {SPECIALS[specials].hint}{specials !== 'off' ? ' Borderless, Showcase, Extended Art, Full-Art – dieselbe Karte mit anderem Bild. Eigene Quoten dieser App, nicht die echten Booster-Quoten.' : ''}
         </p>
       </div>
       <label className="flex items-start gap-2 text-sm cursor-pointer" style={{ color: 'var(--color-text-secondary)' }}>

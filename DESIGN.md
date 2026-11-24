@@ -212,6 +212,13 @@ farbiges Element in Listen; alles andere bleibt ruhig.
   „Booster X · Pick Y von Z“, Timer als ablaufender Goldbalken (letzte 10 s rot), Pick-Knopf mit
   konkretem Text („Karte wählen“, „Noch 1 wählen“, „2 Karten picken“). Auswahl mit Goldrahmen und
   Plakette „Pick“ bzw. „Pick 1/2“, die übrigen Karten werden blass. Warten: „Teferi pickt noch.“
+- **Sonderdrucke** (Option beim Anlegen: Aus / Gelegentlich / Collector-Feeling, `SPECIALS` in
+  lib/draft/packs.js): Karten im Booster werden mit eigener Quote durch ihre Borderless-, Showcase-,
+  Extended-Art- oder Full-Art-Drucke ersetzt (gleiche Karte, anderes Bild), Standardländer als
+  Full-Art; Jackpot: eine Serialized-Karte des Sets im Rare-Slot. Daten: draft-data `?variants=<set>`
+  (Scryfall, alle Drucke, 30 Tage zwischengespeichert). Etikett (VariantBadge) auf dem Kartenbild
+  unter der Titelzeile, Serialized mit Folien-Verlauf; im Pool hinter dem Namen. Die Quoten sind
+  eigene, nicht Wizards' Booster-Quoten – das steht auch in der Option.
 - **Pool-Auswertung (PoolStats):** Farbbalken nach Karten je Farbe (Pip-Farben), Kurve 0–1 … 6+,
   Kreaturen/andere Zauber/Länder. Gleiche Komponente im Deckbau als „Dein Deck – Farben & Kurve“.
 - **Deckbau:** Commander-Wahl (gedraftete Legenden oder The Prismatic Piper), Standardländer ±,

@@ -22,12 +22,19 @@ async function fetchJson(url) {
 }
 
 /** Cards of the chosen sets (and, for a commander draft, the legends fallback). */
-export async function loadDraftCards(sets, mode) {
+export async function loadDraftCards(sets, mode, specials = 'off') {
   const unique = [...new Set(sets)]
   const cardsBySet = {}
-  for (const code of unique) cardsBySet[code] = (await fetchJson(`/.netlify/functions/draft-data?set=${encodeURIComponent(code)}`)).cards
+  const variantsBySet = {}
+  for (const code of unique) {
+    cardsBySet[code] = (await fetchJson(`/.netlify/functions/draft-data?set=${encodeURIComponent(code)}`)).cards
+    // Special prints are a bonus: a set without them (or a failed request) drafts normally.
+    if (specials !== 'off') {
+      variantsBySet[code] = await fetchJson(`/.netlify/functions/draft-data?variants=${encodeURIComponent(code)}`).then(data => data.cards || []).catch(() => [])
+    }
+  }
   const legends = mode === 'commander' ? (await fetchJson('/.netlify/functions/draft-data?legends=1')).cards : []
-  return { cardsBySet, legends }
+  return { cardsBySet, legends, variantsBySet }
 }
 
 export function useDraft(draftId, me, { isHost }) {
@@ -134,7 +141,8 @@ export function useDraft(draftId, me, { isHost }) {
   /** Host: opens the boosters for these players and starts. */
   // Free seats up to settings.botsTo are filled with bots, seated at random between the players.
   const begin = useCallback(async ({ seats, names, settings }) => {
-    const { cardsBySet, legends } = await loadDraftCards(settings.sets, settings.mode)
+    const specials = settings.specials || 'off'
+    const { cardsBySet, legends, variantsBySet } = await loadDraftCards(settings.sets, settings.mode, specials)
     const botCount = Math.max(0, Math.min(8, settings.botsTo || 0) - seats.length)
     const bots = BOT_NAMES.slice(0, botCount).map((name, index) => ({ id: `bot${index + 1}-${Math.random().toString(36).slice(2, 7)}`, name: `${name} (Bot)` }))
     const allSeats = [...seats, ...bots.map(bot => bot.id)]
@@ -142,7 +150,7 @@ export function useDraft(draftId, me, { isHost }) {
       .sort((a, b) => a.sort - b.sort)
       .map(entry => entry.id)
     const allNames = { ...names, ...Object.fromEntries(bots.map(bot => [bot.id, bot.name])) }
-    const packs = makeAllPacks(allSeats, settings.sets, cardsBySet, settings.mode, legends)
+    const packs = makeAllPacks(allSeats, settings.sets, cardsBySet, settings.mode, legends, variantsBySet, specials)
     publish(startDraft({ mode: settings.mode, seats: allSeats, names: allNames, packs, timer: settings.timer, bots: bots.map(bot => bot.id) }), { force: true })
   }, [publish])
 
