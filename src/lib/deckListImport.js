@@ -1,14 +1,16 @@
 import Papa from 'papaparse'
 
 // Parses common plain-text decklist exports (Moxfield, Archidekt, EDHREC, MTGGoldfish, MTG Arena,
-// or a hand-typed list) into {commander, cards, name}. Formats vary a lot in the wild — this
+// or a hand-typed list) into {commander, cards, side, name}. Formats vary a lot in the wild — this
 // covers the conventions that actually show up across sites rather than any one exact export
 // shape: "1 Sol Ring" / "4x Island" / bare "Sol Ring", trailing set/collector info in parens or
 // brackets, a "*CMDR*"/"*Commander*" marker or a "Commander" section header, "//"/"#" comments,
-// MTG Arena's "About / Name …" header, and Sideboard/Maybeboard/Tokens sections (skipped — not
-// part of the 99).
+// MTG Arena's "About / Name …" header, Sideboard/Maybeboard/Companion sections (kept as the
+// deck's sideboard, outside the 99) and Tokens (skipped).
 const SECTION_HEADER_RE = /^(about|commander|deck|mainboard|maindeck|companion|sideboard|maybeboard|considering|tokens?)s?:?\s*$/i
-const SKIPPED_SECTIONS = new Set(['sideboard', 'maybeboard', 'considering', 'token', 'tokens', 'companion'])
+// Sideboard, maybeboard and companion go to the deck's sideboard; tokens aren't cards to own.
+const SIDE_SECTIONS = new Set(['sideboard', 'maybeboard', 'considering', 'companion'])
+const SKIPPED_SECTIONS = new Set(['token', 'tokens'])
 const LINE_QTY_RE = /^(\d+)\s*x?\s+(.+)$/i
 const TRAILING_SET_RE = /\s*[([][A-Za-z0-9]{2,6}[)\]]\s*[\w-]*\s*$/
 const CMDR_MARKER_RE = /\s*\*?\b(cmdr|commander)\b\*?\s*$/i
@@ -30,6 +32,7 @@ function addCard(cards, name, count, scryfallId = '') {
 export function parseDeckListText(text) {
   const lines = (text || '').split(/\r?\n/)
   const cards = []
+  const side = []
   let commander = null
   let name = ''
   let currentSection = 'deck'
@@ -53,11 +56,12 @@ export function parseDeckListText(text) {
 
     let body = line.replace(ARCHIDEKT_TAG_RE, '').trim()
     let isCommanderLine = currentSection === 'commander'
+    let toSide = SIDE_SECTIONS.has(currentSection)
     const categories = body.match(ARCHIDEKT_CATEGORIES_RE)?.[1]
     if (categories !== undefined) {
       body = body.replace(ARCHIDEKT_CATEGORIES_RE, '').trim()
-      if (/\{noDeck\}|maybeboard|sideboard|considering/i.test(categories)) continue
-      if (/(^|,)\s*commander\b/i.test(categories)) isCommanderLine = true
+      if (/\{noDeck\}|maybeboard|sideboard|considering/i.test(categories)) toSide = true
+      else if (/(^|,)\s*commander\b/i.test(categories)) isCommanderLine = true
     }
     if (CMDR_MARKER_RE.test(body)) {
       isCommanderLine = true
@@ -75,6 +79,10 @@ export function parseDeckListText(text) {
     cardName = cardName.replace(TRAILING_STAR_MARKER_RE, '').replace(TRAILING_SET_RE, '').replace(TRAILING_STAR_MARKER_RE, '').trim()
     if (!cardName) continue
 
+    if (toSide) {
+      addCard(side, cardName, quantity)
+      continue
+    }
     if (isCommanderLine) {
       commander = commander ? `${commander} + ${cardName}` : cardName
       continue
@@ -82,7 +90,7 @@ export function parseDeckListText(text) {
     addCard(cards, cardName, quantity)
   }
 
-  return { commander, cards, name }
+  return { commander, cards, side, name }
 }
 
 // CSV exports (ManaBox, Moxfield, Archidekt, Deckbox, spreadsheets): the columns are found by
@@ -113,27 +121,29 @@ export function parseDeckCsv(text) {
   return { rows, binders }
 }
 
-/** CSV rows (optionally of one binder) as {commander, cards}. */
+/** CSV rows (optionally of one binder) as {commander, cards, side}. */
 export function deckFromCsvRows(rows, binder = '') {
   const cards = []
+  const side = []
   const commanders = []
   for (const row of rows) {
     if (binder && row.binder !== binder) continue
-    if (/side|maybe|consider|token|nodeck/.test(row.board)) continue
+    if (/token/.test(row.board)) continue
+    if (/side|maybe|consider|nodeck|companion/.test(row.board)) { addCard(side, row.name, row.count, row.scryfallId); continue }
     if (/commander/.test(row.board)) { if (!commanders.includes(row.name)) commanders.push(row.name); continue }
     addCard(cards, row.name, row.count, row.scryfallId)
   }
-  return { commander: commanders.join(' + ') || null, cards, name: binder }
+  return { commander: commanders.join(' + ') || null, cards, side, name: binder }
 }
 
 // MTGO .dek (XML): <Cards Quantity="1" Sideboard="false" Name="Sol Ring" />
 export function parseDekXml(text) {
   const cards = []
+  const side = []
   for (const match of String(text).matchAll(/<Cards\b[^>]*>/gi)) {
     const attr = (key) => match[0].match(new RegExp(`${key}="([^"]*)"`, 'i'))?.[1] || ''
-    if (attr('Sideboard') === 'true') continue
     const cardName = attr('Name').replace(/&amp;/g, '&').replace(/&#39;|&apos;/g, "'").trim()
-    if (cardName) addCard(cards, cardName, Math.max(1, parseInt(attr('Quantity'), 10) || 1))
+    if (cardName) addCard(attr('Sideboard') === 'true' ? side : cards, cardName, Math.max(1, parseInt(attr('Quantity'), 10) || 1))
   }
-  return { commander: null, cards, name: '' }
+  return { commander: null, cards, side, name: '' }
 }

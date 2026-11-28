@@ -96,6 +96,12 @@ farbiges Element in Listen; alles andere bleibt ruhig.
   (Synergie, Top-Karten, je Kartentyp, mit Synergie-Wert) und *Scryfall-Suche* (Scryfall-Syntax,
   automatisch `id<=` Farbidentität + `legal:commander`, nach EDHREC-Rang). „Nur Karten, die ich frei habe“
   filtert auf die Sammlung; „+“ legt die Karte ins Deck, Klick auf den Namen zeigt sie groß.
+- **Sideboard** (Entwürfe): Bereich unter der Deckliste, „zählen nicht zu den 99“. ⇄ an jeder Karte
+  schiebt sie zwischen Deck und Sideboard; eine Karte aus dem Sideboard, die über Suche/Vorschläge
+  hinzugefügt wird, wandert ins Deck statt doppelt. Sideboard zählt nicht zu Kartenzahl, Wert, Zukauf,
+  Statistik, Analyse, Live Tester und Spieltisch. Gespeichert als `side: true` an der Karte; Export mit
+  eigenem Abschnitt „Sideboard“ (Text, CSV, PDF Kartennamen). Import übernimmt Sideboard/Maybeboard/
+  Companion (Archidekt {noDeck}), ein Draft-Pool landet mit dem Rest im Sideboard.
 - **„Sammlung durchsuchen“** (Knopf neben der Kartensuche und oben in „Karten finden“): großer Dialog,
   links Filter (Kartentext mit Wörtern/„Phrase“, Kartentyp-Chips + „Typzeile enthält“, Farben,
   „Nur Farben des Commanders“, Manawert 0–7+, Seltenheit, Ordner, „Nur freie Exemplare“, „Karten im

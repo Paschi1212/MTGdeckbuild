@@ -1,8 +1,8 @@
 /**
  * GET /.netlify/functions/import-deck?url=<deck link>
  * A public deck from Archidekt as { source, name, commander, cards: [{ name, count,
- * scryfallId }] } — the browser can't read those sites itself (CORS). Sideboard, maybeboard and
- * tokens are left out; two commanders come as "A + B".
+ * scryfallId }], side: [...] } — the browser can't read those sites itself (CORS). Sideboard and
+ * maybeboard come as `side`; two commanders come as "A + B".
  *
  * Source (checked live): archidekt.com/api/decks/<id>/. Moxfield refuses automated requests,
  * so its decks come in through its own text/CSV export.
@@ -28,18 +28,21 @@ async function fromArchidekt(id) {
   if (response.status === 404) throw Object.assign(new Error('Deck bei Archidekt nicht gefunden – ist es öffentlich?'), { status: 404 })
   if (!response.ok) throw new Error(`Archidekt antwortet mit ${response.status}`)
   const deck = await response.json()
-  // Categories like "Maybeboard" or "Sideboard" are marked as not part of the deck.
+  // Categories like "Maybeboard" or "Sideboard" are marked as not part of the deck — those cards
+  // become the deck's sideboard.
   const outside = new Set((deck.categories || []).filter(c => c.includedInDeck === false).map(c => c.name))
   const commanders = []
   const cards = []
+  const side = []
   for (const entry of deck.cards || []) {
     const name = entry.card?.oracleCard?.name
     const categories = entry.categories || []
-    if (!name || (categories.length && categories.every(c => outside.has(c)))) continue
-    if (categories.includes('Commander')) commanders.push(name)
+    if (!name) continue
+    if (categories.length && categories.every(c => outside.has(c))) add(side, name, entry.quantity || 1, entry.card?.uid)
+    else if (categories.includes('Commander')) commanders.push(name)
     else add(cards, name, entry.quantity || 1, entry.card?.uid)
   }
-  return { source: 'Archidekt', name: deck.name || '', commander: commanders.join(' + '), cards }
+  return { source: 'Archidekt', name: deck.name || '', commander: commanders.join(' + '), cards, side }
 }
 
 export const handler = async (event) => {

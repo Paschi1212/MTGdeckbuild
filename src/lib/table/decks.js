@@ -22,7 +22,8 @@ export function loadOwnDecks() {
     source: 'draft',
     label: draft.name || draft.commander || 'Entwurf',
     commander: draft.commander || '',
-    cards: (draft.cards || []).map(card => ({ name: card.name, count: card.count || 1, scryfallId: card.scryfallId || '' }))
+    // The sideboard stays off the table.
+    cards: (draft.cards || []).filter(card => !card.side).map(card => ({ name: card.name, count: card.count || 1, scryfallId: card.scryfallId || '' }))
   }))
   return { hasCollection: Boolean(collection), decks: [...manabox, ...drafts] }
 }

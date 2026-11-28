@@ -98,9 +98,9 @@ export default function DraftDeckBuilder({ draftId, me, view, isHost, draft, onH
     saveDraftDeck({
       name: `${info.label}${setNames ? ` ${setNames}` : ''} – ${new Date().toLocaleDateString('de-DE')}`,
       commander: deckData.commander,
-      // The whole pool goes along: deck cards first, the rest after — the editor shows them all.
-      cards: [...deckData.cards, ...rest.map(card => ({ name: card.n, count: 1, scryfallId: card.id || '' }))],
-      strategyNote: `Gedraftet: ${pool.length} Karten. Im Deck: ${total} (inkl. Standardländer). Nicht im Deck: ${rest.map(card => card.n).join(', ')}`
+      // The whole pool goes along: the deck as the deck, the rest of the pool in its sideboard.
+      cards: [...deckData.cards, ...rest.map(card => ({ name: card.n, count: 1, scryfallId: card.id || '', side: true }))],
+      strategyNote: `Gedraftet: ${pool.length} Karten. Im Deck: ${total} (inkl. Standardländer), der Rest des Pools im Sideboard.`
     })
     setSavedNotice('Als Entwurf gespeichert – unter „Meine Decks → Entwürfe“.')
   }

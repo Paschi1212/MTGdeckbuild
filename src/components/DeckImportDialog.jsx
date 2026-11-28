@@ -123,7 +123,7 @@ export default function DeckImportDialog({ onClose, onImport }) {
     if (!parsed) return undefined
     let cancelled = false
     setInfo(null)
-    const names = [...new Set([...parsed.cards.map(c => c.name), ...String(parsed.commander || '').split(' + ').filter(Boolean)])]
+    const names = [...new Set([...parsed.cards.map(c => c.name), ...(parsed.side || []).map(c => c.name), ...String(parsed.commander || '').split(' + ').filter(Boolean)])]
     lookUp(names).then(found => { if (!cancelled) setInfo(found) }).catch(() => { if (!cancelled) setInfo({}) })
     return () => { cancelled = true }
   }, [parsed])
@@ -151,16 +151,22 @@ export default function DeckImportDialog({ onClose, onImport }) {
   const missingCount = missing.reduce((sum, c) => sum + c.missing, 0)
   const buyTotal = info ? missing.reduce((sum, c) => sum + c.missing * (info[c.name.toLowerCase()]?.eur || 0), 0) : 0
 
+  // Sideboard / maybeboard of the source — kept beside the deck, outside the 99.
+  const sideCards = (parsed?.side || []).map(card => ({ ...card, name: info?.[card.name.toLowerCase()]?.name || card.name }))
+  const sideCount = sideCards.reduce((sum, c) => sum + c.count, 0)
+
   const save = () => {
+    const asDraftCard = (card, side) => ({
+      name: card.name,
+      count: card.count,
+      price: info?.[card.name.toLowerCase()]?.eur || 0,
+      ...(card.scryfallId ? { scryfallId: card.scryfallId } : {}),
+      ...(side ? { side: true } : {})
+    })
     onImport({
       name: deckName.trim() || commander || 'Importiertes Deck',
       commander: commander.trim(),
-      cards: deckCards.map(card => ({
-        name: card.name,
-        count: card.count,
-        price: info?.[card.name.toLowerCase()]?.eur || 0,
-        ...(card.scryfallId ? { scryfallId: card.scryfallId } : {})
-      }))
+      cards: [...deckCards.map(card => asDraftCard(card, false)), ...sideCards.map(card => asDraftCard(card, true))]
     })
   }
 
@@ -272,6 +278,11 @@ export default function DeckImportDialog({ onClose, onImport }) {
               <div><dt className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Zukauf ca.</dt><dd className="m-0 font-semibold tabular-nums text-fg">{info ? `€${buyTotal.toFixed(0)}` : '…'}</dd></div>
             </dl>
 
+            {sideCount > 0 && (
+              <p className="text-sm m-0" style={{ color: 'var(--color-text-secondary)' }}>
+                Sideboard/Maybeboard: {sideCount} {sideCount === 1 ? 'Karte' : 'Karten'} – kommen ins Sideboard des Entwurfs, nicht in die 100.
+              </p>
+            )}
             {!info && <p className="text-xs m-0" style={{ color: 'var(--color-text-muted)' }}>Prüfe die Kartennamen bei Scryfall …</p>}
             {unknown.length > 0 && (
               <p className="text-sm m-0" style={{ color: 'var(--r)' }}>

@@ -123,7 +123,7 @@ export default function EditDeckPage(embeddedState) {
   // A real ManaBox deck counts as "saved" as imported; its edits are saved as a draft copy.
   const deckSnapshot = (list, commander) => JSON.stringify({
     commander: commander || '',
-    cards: list.map(c => [c.name, c.count]).sort((a, b) => a[0].localeCompare(b[0]))
+    cards: list.map(c => [c.name, c.count, c.side ? 1 : 0]).sort((a, b) => a[0].localeCompare(b[0]) || a[2] - b[2])
   })
   const [savedSnapshot, setSavedSnapshot] = useState(() =>
     (state.draftId || deckName) ? deckSnapshot(loadInitialCards(deckName, state.commander || '', state.cards), state.commander || '') : null)
@@ -242,12 +242,17 @@ export default function EditDeckPage(embeddedState) {
     })
   }, [cards, byIdMap, priceMap, availableQuantities, deckName, locationIndex])
 
-  const deckTotal = enrichedCards.reduce((sum, c) => sum + c.count * c.price, 0)
-  const deckSize = enrichedCards.reduce((sum, c) => sum + c.count, 0)
+  // The sideboard (candidates, swaps, maybeboard) sits beside the deck: it doesn't count towards
+  // the 99, the value, the shopping list, the statistics, the analysis or the Live Tester.
+  const mainCards = useMemo(() => enrichedCards.filter(c => !c.side), [enrichedCards])
+  const sideCards = useMemo(() => enrichedCards.filter(c => c.side), [enrichedCards])
+
+  const deckTotal = mainCards.reduce((sum, c) => sum + c.count * c.price, 0)
+  const deckSize = mainCards.reduce((sum, c) => sum + c.count, 0)
 
   const shoppingList = useMemo(
-    () => enrichedCards.filter(c => c.missingCount > 0).sort((a, b) => a.name.localeCompare(b.name)),
-    [enrichedCards]
+    () => mainCards.filter(c => c.missingCount > 0).sort((a, b) => a.name.localeCompare(b.name)),
+    [mainCards]
   )
   const shoppingTotal = shoppingList.reduce((sum, c) => sum + c.missingCount * c.price, 0)
 
@@ -261,26 +266,26 @@ export default function EditDeckPage(embeddedState) {
 
   const manaCurveData = useMemo(() => {
     const buckets = CMC_BUCKETS.map(label => ({ cmc: label, count: 0 }))
-    for (const card of enrichedCards) {
+    for (const card of mainCards) {
       if (card.type === 'Land') continue
       const bucketIndex = Math.min(Math.round(card.cmc), 7)
       buckets[bucketIndex].count += card.count
     }
     return buckets
-  }, [enrichedCards])
+  }, [mainCards])
 
   // Nonland cards per color — the color bars in the Statistik panel.
   const colorCounts = useMemo(() => {
     const totals = {}
-    for (const card of enrichedCards) {
+    for (const card of mainCards) {
       if (card.type === 'Land') continue
       const key = colorGroupKey(card.colors)
       totals[key] = (totals[key] || 0) + card.count
     }
     return totals
-  }, [enrichedCards])
+  }, [mainCards])
 
-  const nonlandCards = enrichedCards.filter(c => c.type !== 'Land')
+  const nonlandCards = mainCards.filter(c => c.type !== 'Land')
   const nonlandCount = nonlandCards.reduce((sum, c) => sum + c.count, 0)
   const averageCmc = nonlandCount ? nonlandCards.reduce((sum, c) => sum + c.cmc * c.count, 0) / nonlandCount : 0
   const landCount = deckSize - nonlandCount
@@ -311,7 +316,7 @@ export default function EditDeckPage(embeddedState) {
   }
 
   const cardsByCategory = {}
-  for (const card of enrichedCards) {
+  for (const card of mainCards) {
     const key = categoryKeyFor(card)
     if (!cardsByCategory[key]) cardsByCategory[key] = []
     cardsByCategory[key].push(card)
@@ -334,7 +339,7 @@ export default function EditDeckPage(embeddedState) {
 
   // Always per card type, whatever the list is grouped by — for the Statistik panel.
   const typeCounts = TYPE_GROUP_ORDER
-    .map(type => ({ label: TYPE_LABELS[type], count: enrichedCards.filter(c => c.type === type).reduce((sum, c) => sum + c.count, 0) }))
+    .map(type => ({ label: TYPE_LABELS[type], count: mainCards.filter(c => c.type === type).reduce((sum, c) => sum + c.count, 0) }))
     .filter(t => t.count > 0)
 
   const existingNames = useMemo(() => new Set(cards.map(c => c.name)), [cards])
@@ -342,10 +347,10 @@ export default function EditDeckPage(embeddedState) {
   // Cards whose colors the commander doesn't have — not allowed in the deck (CR 903.4). Owned
   // cards only know their own colors until a by-name lookup, so this catches the sure cases.
   const offIdentity = identity
-    ? enrichedCards.filter(card => (card.colors || '').split(/\s+/).some(c => c && 'WUBRG'.includes(c) && !identity.includes(c)))
+    ? mainCards.filter(card => (card.colors || '').split(/\s+/).some(c => c && 'WUBRG'.includes(c) && !identity.includes(c)))
     : []
   const basicNames = identity ? (identity.length ? identity.map(c => BASIC_FOR_COLOR[c]) : ['Wastes']) : []
-  const basicCount = (name) => cards.find(c => c.name === name)?.count || 0
+  const basicCount = (name) => cards.find(c => c.name === name && !c.side)?.count || 0
 
   const cutReasonMap = useMemo(() => {
     const map = new Map()
@@ -354,7 +359,7 @@ export default function EditDeckPage(embeddedState) {
   }, [suggestedCardsToCut])
 
   // Cut suggestions still in the deck (one disappears from the panel once removed).
-  const cutsInDeck = enrichedCards
+  const cutsInDeck = mainCards
     .filter(card => cutReasonMap.has(card.name))
     .map(card => ({ name: card.name, reason: cutReasonMap.get(card.name), card }))
 
@@ -364,14 +369,25 @@ export default function EditDeckPage(embeddedState) {
 
   const isOwned = (name) => (availableQuantities.get(name)?.available || 0) > 0
 
+  // A card waiting in the sideboard comes into the deck instead of being added twice.
+  const intoDeck = (prev, name, card) => {
+    const index = prev.findIndex(c => c.name === name)
+    if (index === -1) return [...prev, card]
+    return prev[index].side ? prev.map((c, i) => (i === index ? { ...c, side: false } : c)) : prev
+  }
+
   const handleAddFromSearch = (row) => {
-    setCards(prev => (prev.some(c => c.name === row.name) ? prev : [...prev, { name: row.name, count: 1, price: row.purchasePrice, scryfallId: row.scryfallId }]))
+    setCards(prev => intoDeck(prev, row.name, { name: row.name, count: 1, price: row.purchasePrice, scryfallId: row.scryfallId }))
   }
 
   // Any card by name (not owned, or owned but committed elsewhere) — price, image and type
   // arrive with the by-name Scryfall lookup.
   const handleAddByName = (name) => {
-    setCards(prev => (prev.some(c => c.name === name) ? prev : [...prev, { name, count: 1, price: 0 }]))
+    setCards(prev => intoDeck(prev, name, { name, count: 1, price: 0 }))
+  }
+
+  const handleMoveCard = (index) => {
+    setCards(prev => prev.map((card, i) => (i === index ? { ...card, side: !card.side } : card)))
   }
 
   const chooseCommander = (name) => {
@@ -386,7 +402,7 @@ export default function EditDeckPage(embeddedState) {
   // Standard lands are counted, not added one by one.
   const changeBasic = (name, delta) => {
     setCards(prev => {
-      const index = prev.findIndex(c => c.name === name)
+      const index = prev.findIndex(c => c.name === name && !c.side)
       if (index === -1) return delta > 0 ? [...prev, { name, count: delta, price: 0, isLand: true }] : prev
       const count = prev[index].count + delta
       return count < 1 ? prev.filter((_, i) => i !== index) : prev.map((c, i) => (i === index ? { ...c, count } : c))
@@ -512,7 +528,7 @@ export default function EditDeckPage(embeddedState) {
       id: draftId,
       name: existingName || (deckName ? `${deckName} (bearbeitet)` : commanderCard?.name || commanderName || 'Unbenannter Entwurf'),
       commander: commanderCard?.name || commanderName,
-      cards: cards.map(c => ({ name: c.name, count: c.count, price: c.price || 0, isLand: c.isLand })),
+      cards: cards.map(c => ({ name: c.name, count: c.count, price: c.price || 0, isLand: c.isLand, ...(c.scryfallId ? { scryfallId: c.scryfallId } : {}), ...(c.side ? { side: true } : {}) })),
       strategyNote,
       playerPlan,
       powerLevel: state.powerLevel
@@ -561,13 +577,19 @@ export default function EditDeckPage(embeddedState) {
       typeLine: card.typeLine, manaCost: card.manaCost, cmc: card.cmc, price: card.price, status: statusOf(card),
       missing: card.missingCount || 0
     }))
-    const rows = [...commanderRow, ...deckRows]
+    const sideRows = sortWithin(sideCards).map(card => ({
+      name: card.name, count: card.count, board: 'Sideboard', scryfallId: card.scryfallId || '',
+      typeLine: card.typeLine, manaCost: card.manaCost, cmc: card.cmc, price: card.price, status: '', missing: 0
+    }))
+    const rows = [...commanderRow, ...deckRows, ...sideRows]
     const base = exportFileBase(title)
     if (format === 'pdf-names' || format === 'pdf-buy') {
       // Card names only, one per line ("4 Forest" when there are several).
       const buyOnly = format === 'pdf-buy'
-      const list = buyOnly ? rows.filter(r => r.missing > 0).map(r => ({ ...r, count: r.missing })) : rows
-      const lines = list.map(r => (r.count > 1 ? `${r.count} ${r.name}` : r.name))
+      const list = buyOnly ? rows.filter(r => r.missing > 0).map(r => ({ ...r, count: r.missing })) : rows.filter(r => r.board !== 'Sideboard')
+      const asLine = (r) => (r.count > 1 ? `${r.count} ${r.name}` : r.name)
+      const lines = list.map(asLine)
+      if (!buyOnly && sideRows.length) lines.push('', 'Sideboard:', ...sideRows.map(asLine))
       const cards = list.reduce((sum, r) => sum + r.count, 0)
       const date = new Date().toLocaleDateString('de-DE')
       const pdf = buildNamesPdf(
@@ -759,7 +781,7 @@ export default function EditDeckPage(embeddedState) {
         </div>
       </div>
 
-      {enrichedCards.length === 0 ? (
+      {mainCards.length === 0 ? (
         <div className="py-16 text-center">
           <p className="font-semibold mb-1" style={{ color: 'var(--color-text)' }}>Noch keine Karten im Deck</p>
           <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
@@ -781,8 +803,34 @@ export default function EditDeckPage(embeddedState) {
           onDragEnd={handleDragEnd}
           onDragOverGroup={setDragOverGroup}
           onDropOnGroup={handleDropOnCategory}
+          onMove={handleMoveCard}
         />
       )}
+
+      <section className="mt-8 pt-4" style={{ borderTop: '2px solid var(--color-border)' }} aria-label="Sideboard">
+        <h2 className="flex flex-wrap items-baseline gap-x-3 text-base font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
+          Sideboard
+          <span className="text-sm font-normal tabular-nums" style={{ color: 'var(--color-text-muted)' }}>
+            {sideCards.reduce((sum, c) => sum + c.count, 0)} Karten · zählen nicht zu den {DECK_TARGET}
+          </span>
+        </h2>
+        {sideCards.length === 0 ? (
+          <p className="text-sm m-0" style={{ color: 'var(--color-text-muted)' }}>
+            Kandidaten, Tauschkarten, Maybeboard: ⇄ an einer Karte legt sie hier ab, ⇄ im Sideboard holt sie zurück ins Deck.
+          </p>
+        ) : (
+          <DeckList
+            view={deckView}
+            groups={[{ key: 'sideboard', label: 'Karten', cards: sortWithin(sideCards) }]}
+            groupBy="none"
+            cutReasonMap={cutReasonMap}
+            onUpdateCount={handleUpdateCount}
+            onRemove={handleRemoveCard}
+            onMove={handleMoveCard}
+            onZoom={setZoomedCard}
+          />
+        )}
+      </section>
     </>
   )
 
@@ -791,8 +839,8 @@ export default function EditDeckPage(embeddedState) {
     { label: 'Live Tester', mobileLabel: 'Testen', onClick: () => openSoloTable({
       label: deckName || commanderCard?.name || commanderName || 'Live Tester',
       commander: commanderCard?.name || commanderName || '',
-      cards: enrichedCards.map(card => ({ name: card.name, count: card.count || 1, scryfallId: card.scryfallId || '' }))
-    }), disabled: enrichedCards.length === 0, className: 'btn-secondary' },
+      cards: mainCards.map(card => ({ name: card.name, count: card.count || 1, scryfallId: card.scryfallId || '' }))
+    }), disabled: mainCards.length === 0, className: 'btn-secondary' },
     ...(deckName ? [] : [{ label: 'Speichern & analysieren', mobileLabel: 'Analysieren', onClick: handleSaveAndAnalyze, disabled: cards.length === 0, className: 'btn-secondary' }]),
     { label: deckName ? 'Als Entwurf speichern' : 'Speichern', mobileLabel: 'Speichern', onClick: handleSave, disabled: cards.length === 0, className: 'btn-primary' }
   ]
@@ -935,7 +983,7 @@ export default function EditDeckPage(embeddedState) {
 
       <ChatWidget
         commander={commanderCard?.name || commanderName}
-        cards={enrichedCards.map(c => ({ name: c.name, count: c.count }))}
+        cards={mainCards.map(c => ({ name: c.name, count: c.count }))}
         onAction={handleChatAction}
         collectionSampleNames={availableCardNames}
         onReply={setStrategyNote}

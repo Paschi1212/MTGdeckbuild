@@ -28,9 +28,10 @@ export default function DraftAnalysisPage() {
 
   const commander = draft?.commander?.trim() || ''
 
-  // Chat-built drafts can list the commander among the cards — it's not part of the 99.
+  // Chat-built drafts can list the commander among the cards — it's not part of the 99, and
+  // neither is the sideboard.
   const deckCards = useMemo(() => (draft?.cards || [])
-    .filter(c => c.name && c.name.toLowerCase() !== commander.toLowerCase())
+    .filter(c => c.name && !c.side && c.name.toLowerCase() !== commander.toLowerCase())
     .map(c => ({ name: c.name, quantity: c.count || 1 })), [draft, commander])
   const deckSize = deckCards.reduce((sum, c) => sum + c.quantity, 0)
 

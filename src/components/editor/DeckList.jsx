@@ -55,9 +55,13 @@ function IconButton({ label, onClick, children, danger }) {
   )
 }
 
-function CountControls({ card, onUpdateCount, onRemove }) {
+// onMove: deck ⇄ sideboard (the sideboard doesn't count towards the 99).
+function CountControls({ card, onUpdateCount, onRemove, onMove }) {
   return (
     <>
+      {onMove && (
+        <IconButton label={card.side ? `${card.name} ins Deck` : `${card.name} ins Sideboard`} onClick={() => onMove(card.index)}>⇄</IconButton>
+      )}
       <IconButton label={`${card.name}: eine Kopie weniger`} onClick={() => (card.count > 1 ? onUpdateCount(card.index, card.count - 1) : onRemove(card.index))}>−</IconButton>
       <IconButton label={`${card.name}: eine Kopie mehr`} onClick={() => onUpdateCount(card.index, card.count + 1)}>+</IconButton>
       <IconButton label={`${card.name} entfernen`} onClick={() => onRemove(card.index)} danger>✕</IconButton>
@@ -73,7 +77,7 @@ function dragPropsFor(enabled, card, onDragStart, onDragEnd) {
 
 // ---------------------------------------------------------------- Liste
 
-function ListRow({ card, cutReason, onUpdateCount, onRemove, onZoom, onPreview, dragEnabled, onDragStart, onDragEnd }) {
+function ListRow({ card, cutReason, onUpdateCount, onRemove, onMove, onZoom, onPreview, dragEnabled, onDragStart, onDragEnd }) {
   const isCut = Boolean(cutReason)
   const ownership = ownershipOf(card)
   const drag = dragPropsFor(dragEnabled, card, onDragStart, onDragEnd)
@@ -120,7 +124,7 @@ function ListRow({ card, cutReason, onUpdateCount, onRemove, onZoom, onPreview, 
         className="flex items-center flex-shrink-0 [@media(hover:hover)]:absolute [@media(hover:hover)]:right-0 [@media(hover:hover)]:top-1/2 [@media(hover:hover)]:-translate-y-1/2 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
         style={{ background: 'var(--color-bg)', boxShadow: '-12px 0 12px -4px var(--color-bg)', borderRadius: 'var(--radius-sm)' }}
       >
-        <CountControls card={card} onUpdateCount={onUpdateCount} onRemove={onRemove} />
+        <CountControls card={card} onUpdateCount={onUpdateCount} onRemove={onRemove} onMove={onMove} />
       </span>
     </li>
   )
@@ -128,7 +132,7 @@ function ListRow({ card, cutReason, onUpdateCount, onRemove, onZoom, onPreview, 
 
 // ---------------------------------------------------------------- Bilder
 
-function ImageTile({ card, cutReason, onUpdateCount, onRemove, onZoom, dragEnabled, onDragStart, onDragEnd }) {
+function ImageTile({ card, cutReason, onUpdateCount, onRemove, onMove, onZoom, dragEnabled, onDragStart, onDragEnd }) {
   const isCut = Boolean(cutReason)
   const ownership = ownershipOf(card)
   const drag = dragPropsFor(dragEnabled, card, onDragStart, onDragEnd)
@@ -168,7 +172,7 @@ function ImageTile({ card, cutReason, onUpdateCount, onRemove, onZoom, dragEnabl
         className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center px-1 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
         style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)', boxShadow: 'var(--shadow-md)' }}
       >
-        <CountControls card={card} onUpdateCount={onUpdateCount} onRemove={onRemove} />
+        <CountControls card={card} onUpdateCount={onUpdateCount} onRemove={onRemove} onMove={onMove} />
       </div>
       </div>
       <figcaption className="mt-1 flex items-start justify-between gap-1 text-xs leading-snug">
@@ -182,7 +186,7 @@ function ImageTile({ card, cutReason, onUpdateCount, onRemove, onZoom, dragEnabl
 
 // ---------------------------------------------------------------- Tabelle
 
-function TableView({ groups, cutReasonMap, onUpdateCount, onRemove, onZoom, onPreview }) {
+function TableView({ groups, cutReasonMap, onUpdateCount, onRemove, onMove, onZoom, onPreview }) {
   const head = 'px-2 py-2 text-left text-[11px] font-semibold whitespace-nowrap'
   return (
     <div className="overflow-x-auto">
@@ -239,7 +243,7 @@ function TableView({ groups, cutReasonMap, onUpdateCount, onRemove, onZoom, onPr
                   </td>
                   <td className="px-1 py-1 align-top">
                     <div className="flex items-center justify-end">
-                      <CountControls card={card} onUpdateCount={onUpdateCount} onRemove={onRemove} />
+                      <CountControls card={card} onUpdateCount={onUpdateCount} onRemove={onRemove} onMove={onMove} />
                     </div>
                   </td>
                 </tr>
@@ -260,7 +264,7 @@ function TableView({ groups, cutReasonMap, onUpdateCount, onRemove, onZoom, onPr
  * three screens further down. Type groups accept dragged cards to re-file them.
  */
 export default function DeckList({
-  view = 'list', groups, groupBy, cutReasonMap, onUpdateCount, onRemove, onZoom,
+  view = 'list', groups, groupBy, cutReasonMap, onUpdateCount, onRemove, onMove, onZoom,
   isDragging, dragOverGroup, onDragStart, onDragEnd, onDragOverGroup, onDropOnGroup
 }) {
   const canHover = useMediaQuery('(hover: hover)')
@@ -271,7 +275,7 @@ export default function DeckList({
   if (view === 'table') {
     return (
       <>
-        <TableView groups={groups} cutReasonMap={cutReasonMap} onUpdateCount={onUpdateCount} onRemove={onRemove} onZoom={onZoom} onPreview={showPreview} />
+        <TableView groups={groups} cutReasonMap={cutReasonMap} onUpdateCount={onUpdateCount} onRemove={onRemove} onMove={onMove} onZoom={onZoom} onPreview={showPreview} />
         {canHover && <HoverPreview preview={preview} />}
       </>
     )
@@ -315,6 +319,7 @@ export default function DeckList({
                       cutReason={cutReasonMap.get(card.name)}
                       onUpdateCount={onUpdateCount}
                       onRemove={onRemove}
+                      onMove={onMove}
                       onZoom={onZoom}
                       dragEnabled={dragEnabled}
                       onDragStart={onDragStart}
@@ -331,6 +336,7 @@ export default function DeckList({
                       cutReason={cutReasonMap.get(card.name)}
                       onUpdateCount={onUpdateCount}
                       onRemove={onRemove}
+                      onMove={onMove}
                       onZoom={onZoom}
                       onPreview={showPreview}
                       dragEnabled={dragEnabled}

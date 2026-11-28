@@ -1,5 +1,5 @@
 // Deck exports from the editor. Each row: { name, count, scryfallId, typeLine, manaCost, cmc,
-// price, status, board } — board is 'Commander' or 'Deck'.
+// price, status, board } — board is 'Commander', 'Deck' or 'Sideboard'.
 //
 // - ManaBox CSV: comma-separated with ManaBox's own column names ("Quantity", "Name",
 //   "Scryfall ID"), so the edited deck can be imported into ManaBox and come back as a real
@@ -39,9 +39,10 @@ export function buildExcelCsv(rows) {
 
 export function buildDecklistText(rows) {
   const commander = rows.filter(r => r.board === 'Commander')
-  const deck = rows.filter(r => r.board !== 'Commander')
+  const deck = rows.filter(r => r.board === 'Deck')
+  const side = rows.filter(r => r.board === 'Sideboard')
   const section = (title, list) => (list.length ? [title, ...list.map(r => `${r.count} ${r.name}`), ''] : [])
-  return [...section('Commander', commander), ...section('Deck', deck)].join('\n')
+  return [...section('Commander', commander), ...section('Deck', deck), ...section('Sideboard', side)].join('\n')
 }
 
 // ── PDF: card names only (e.g. to work through on Cardmarket) ─────────────────────────────

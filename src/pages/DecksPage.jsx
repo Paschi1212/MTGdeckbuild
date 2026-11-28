@@ -148,8 +148,9 @@ export default function DecksPage() {
             <p className="text-cmd-muted text-sm mb-4">Lokal gespeicherte Deck-Entwürfe — noch nicht Teil deiner echten ManaBox-Sammlung.</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {drafts.map(draft => {
-                const deckSize = (draft.cards || []).reduce((sum, c) => sum + (c.count || 1), 0)
-                const deckTotal = (draft.cards || []).reduce((sum, c) => sum + (c.count || 1) * (c.price || 0), 0)
+                const deckOnly = (draft.cards || []).filter(c => !c.side)
+                const deckSize = deckOnly.reduce((sum, c) => sum + (c.count || 1), 0)
+                const deckTotal = deckOnly.reduce((sum, c) => sum + (c.count || 1) * (c.price || 0), 0)
                 const savedAudit = getSavedAudit(draftStorageKey(draft.id))
                 const auditOutdated = savedAudit?.draftUpdatedAt && savedAudit.draftUpdatedAt !== draft.updatedAt
 
