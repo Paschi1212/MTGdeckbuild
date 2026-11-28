@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
-import { loadCollection } from '../lib/collection'
-import { getCommanderOverride } from '../lib/commanderOverrides'
+import { loadCollection, getAvailableQuantities } from '../lib/collection'
+import { getCommanderOverride, setCommanderOverride } from '../lib/commanderOverrides'
+import { addAppDeck, freeDeckName } from '../lib/appDecks'
+import { getDeckPreferences, setDeckPreferences } from '../lib/deckPreferences'
 import CommanderColors from '../components/CommanderColors'
 import { loadDraftDecks, deleteDraftDeck, saveDraftDeck, draftStorageKey } from '../lib/draftDecks'
-import { getSavedAudit } from '../lib/deckAudit'
+import { getSavedAudit, setSavedAudit } from '../lib/deckAudit'
 import DeckImportDialog from '../components/DeckImportDialog'
 
 function formatDate(iso) {
@@ -45,6 +47,40 @@ export default function DecksPage() {
     navigate('/edit-deck', {
       state: { draftId: saved.id, commander: saved.commander, cards: saved.cards, strategyNote: saved.strategyNote }
     })
+  }
+
+  // A finished draft becomes a deck under "Meine Decks" (lib/appDecks.js): the player's free
+  // copies count as built into it from now on, the rest stays listed as missing. The commander
+  // card belongs to the deck too, as in a ManaBox deck binder. Plan and analysis come along.
+  const handlePromote = (draft) => {
+    const commander = (draft.commander || '').trim()
+    const deckCards = (draft.cards || []).filter(card => card.name && !card.side)
+    const cards = commander && !deckCards.some(card => card.name.toLowerCase() === commander.toLowerCase())
+      ? [{ name: commander, count: 1 }, ...deckCards]
+      : deckCards
+    const available = getAvailableQuantities(collection)
+    const owned = cards.reduce((sum, card) => sum + Math.min(card.count || 1, available.get(card.name)?.available || 0), 0)
+    const total = cards.reduce((sum, card) => sum + (card.count || 1), 0)
+    const sideCount = (draft.cards || []).filter(card => card.side).reduce((sum, card) => sum + (card.count || 1), 0)
+    const name = freeDeckName(draft.name || commander || 'Deck', (collection?.decks || []).map(deck => deck.name))
+    const message = [
+      `„${name}“ wird ein Deck unter „Meine Decks“.`,
+      `${owned} von ${total} Karten hast du frei – sie gelten dann als in diesem Deck verbaut.${total - owned ? ` ${total - owned} fehlen noch und bleiben als „fehlt“ markiert.` : ''}`,
+      sideCount ? `Das Sideboard (${sideCount} ${sideCount === 1 ? 'Karte' : 'Karten'}) wird nicht übernommen.` : '',
+      'Der Entwurf wird dabei zum Deck (er verschwindet aus den Entwürfen).'
+    ].filter(Boolean).join('\n\n')
+    if (!window.confirm(message)) return
+
+    addAppDeck({ name, commander, cards })
+    if (commander) setCommanderOverride(name, commander)
+    const key = draftStorageKey(draft.id)
+    const prefs = getDeckPreferences(key)
+    if (Object.keys(prefs).length) setDeckPreferences(name, prefs)
+    const audit = getSavedAudit(key)
+    if (audit) setSavedAudit(name, audit)
+    deleteDraftDeck(draft.id)
+    setDrafts(loadDraftDecks())
+    navigate(`/decks/${encodeURIComponent(name)}`)
   }
 
   const handleDeleteDraft = (id, name) => {
@@ -123,8 +159,13 @@ export default function DecksPage() {
                     <CommanderColors name={getCommanderOverride(deck.name)} compact />
                   </div>
                 )}
+                {deck.appDeck && (
+                  <p className="text-xs mb-1" style={{ color: deck.missingCount ? 'var(--gold)' : 'var(--color-text-muted)' }}>
+                    Aus Entwurf übernommen{deck.missingCount ? ` · ${deck.missingCount} fehlen noch` : ''}
+                  </p>
+                )}
                 <div className="flex justify-between text-sm text-cmd-muted">
-                  <span>{deck.cardCount} Karten</span>
+                  <span>{deck.cardCount + (deck.missingCount || 0)} Karten</span>
                   <span style={{ color: 'var(--g)' }}>€{(deck.totalValue ?? 0).toFixed(2)}</span>
                 </div>
               </button>
@@ -196,6 +237,15 @@ export default function DecksPage() {
                         🗑️
                       </button>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => handlePromote(draft)}
+                      disabled={deckSize === 0}
+                      className="btn-secondary w-full mt-2 text-xs px-3 py-2"
+                      title="Wird ein Deck unter „Meine Decks“ – deine freien Karten gelten dann als darin verbaut"
+                    >
+                      In meine Decks übernehmen
+                    </button>
                   </div>
                 )
               })}

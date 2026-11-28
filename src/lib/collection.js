@@ -1,5 +1,6 @@
 import Papa from 'papaparse'
 import { scheduleCloudPush } from './cloudSync'
+import { applyAppDecks, loadAppDecks } from './appDecks'
 
 const STORAGE_KEY = 'mtg_collection'
 
@@ -98,18 +99,26 @@ export function saveCollection(summary) {
   scheduleCloudPush()
 }
 
+// The uploaded collection with the decks taken over from drafts built in (src/lib/appDecks.js) —
+// what every page works with. saveCollection stores only the upload itself.
 export function loadCollection() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? JSON.parse(raw) : null
+    const uploaded = raw ? JSON.parse(raw) : null
+    if (uploaded) return applyAppDecks(uploaded)
+    // No upload yet, but decks taken over from drafts: those alone.
+    return loadAppDecks().length ? applyAppDecks(null) : null
   } catch (error) {
     return null
   }
 }
 
+/** A deck's cards; for a deck taken over from a draft also the copies still missing (missing: true). */
 export function getCardsForBinder(collection, binderName) {
   if (!collection?.cards) return []
-  return collection.cards.filter(c => c.binderName === binderName && c.binderType === 'deck')
+  const built = collection.cards.filter(c => c.binderName === binderName && c.binderType === 'deck')
+  const missing = (collection.appDeckMissing?.[binderName] || []).map(card => ({ ...card, binderName, binderType: 'deck', missing: true }))
+  return missing.length ? [...built, ...missing] : built
 }
 
 export function getUnsortedCards(collection) {

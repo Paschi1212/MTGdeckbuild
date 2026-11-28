@@ -11,6 +11,8 @@ import { getPendingAiJob, cancelAiJob } from '../lib/aiMode'
 import EditDeckPage from './EditDeckPage'
 import DeckLockCard from '../components/DeckLockCard'
 import CommanderColors from '../components/CommanderColors'
+import { getAppDeck, removeAppDeck } from '../lib/appDecks'
+import { saveDraftDeck, draftStorageKey } from '../lib/draftDecks'
 
 // Was 150 — far too small to let the AI actually consider "which of my cards would fit" for
 // a real collection (observed live: ~2790 unique priced cards, only the first 150 in
@@ -121,6 +123,35 @@ export default function DeckDetailPage() {
       .catch(() => {})
       .finally(() => setLoadingImages(false))
   }, [deckCards])
+
+  const [nameImages, setNameImages] = useState({})
+  useEffect(() => {
+    const names = [...new Set(deckCards.filter(c => !c.scryfallId).map(c => c.name))]
+    if (!names.length) return
+    fetch('/.netlify/functions/get-card-price', { method: 'POST', body: JSON.stringify({ names }) })
+      .then(res => (res.ok ? res.json() : {}))
+      .then(setNameImages)
+      .catch(() => {})
+  }, [deckCards])
+
+  // Taken over from a draft (not a ManaBox deck): it can go back to being a draft.
+  const appDeck = getAppDeck(deckName)
+  const missingCards = deckCards.filter(c => c.missing)
+  const backToDraft = () => {
+    if (!window.confirm(`„${deckName}“ wieder zum Entwurf machen? Die Karten gelten dann wieder als frei in deiner Sammlung.`)) return
+    const saved = saveDraftDeck({
+      name: deckName,
+      commander: savedOverride || appDeck.commander || '',
+      cards: appDeck.cards.map(card => ({ name: card.name, count: card.count, price: card.price || 0, ...(card.scryfallId ? { scryfallId: card.scryfallId } : {}) })),
+      strategyNote: getDeckPreferences(deckName).strategyOverride || ''
+    })
+    const prefs = getDeckPreferences(deckName)
+    if (Object.keys(prefs).length) setDeckPreferences(draftStorageKey(saved.id), prefs)
+    const audit = getSavedAudit(deckName)
+    if (audit) setSavedAudit(draftStorageKey(saved.id), audit)
+    removeAppDeck(deckName)
+    navigate('/decks', { state: { tab: 'drafts' } })
+  }
 
   useEffect(() => {
     if (!commanderInitialized && Object.keys(imageMap).length > 0) {
@@ -249,6 +280,25 @@ export default function DeckDetailPage() {
             </div>
           )}
 
+          {appDeck && (
+            <div className="card mb-6">
+              <h2 className="text-lg font-bold mb-1">Aus einem Entwurf übernommen</h2>
+              <p className="text-sm text-fg-2 leading-relaxed mb-3">
+                Dieses Deck gibt es nur hier, nicht in ManaBox. Deine freien Exemplare gelten als darin verbaut.
+                Für ManaBox: Tab „✏️ Editor“ → „Exportieren“ → „CSV für ManaBox“ – sobald es dort mit gleichem Namen
+                existiert, zählt die ManaBox-Version.
+              </p>
+              {missingCards.length > 0 ? (
+                <p className="text-sm mb-3" style={{ color: 'var(--gold)' }}>
+                  Fehlen noch ({missingCards.reduce((sum, c) => sum + c.quantity, 0)}): {missingCards.map(c => (c.quantity > 1 ? `${c.quantity} ${c.name}` : c.name)).join(', ')}
+                </p>
+              ) : (
+                <p className="text-sm mb-3" style={{ color: 'var(--g)' }}>Alle Karten aus deiner Sammlung vorhanden.</p>
+              )}
+              <button type="button" onClick={backToDraft} className="btn-secondary text-sm px-4 min-h-[40px]">Wieder zum Entwurf machen</button>
+            </div>
+          )}
+
           <DeckLockCard deckName={deckName} />
 
           {loadingImages && (
@@ -257,19 +307,26 @@ export default function DeckDetailPage() {
 
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
             {deckCards.map((card, index) => {
-              const resolved = imageMap[card.scryfallId]
-              return (
+              const resolved = imageMap[card.scryfallId] || nameImages[card.name]
+              const tile = (
                 <CardTile
                   key={`${card.scryfallId || card.name}-${index}`}
                   size="small"
                   card={{
                     name: card.name,
                     image: resolved?.image,
-                    colors: resolved?.colors,
-                    eur: card.purchasePrice
+                    colors: resolved?.colors ?? resolved?.colorIdentity,
+                    eur: card.purchasePrice || resolved?.eur
                   }}
                 />
               )
+              // Still missing (deck taken over from a draft): faded, with a note.
+              return card.missing ? (
+                <div key={`missing-${card.name}-${index}`} title="Fehlt in deiner Sammlung">
+                  <div style={{ opacity: 0.45 }}>{tile}</div>
+                  <p className="text-[11px] font-semibold mt-0.5" style={{ color: 'var(--gold)' }}>fehlt{card.quantity > 1 ? ` (${card.quantity}×)` : ''}</p>
+                </div>
+              ) : tile
             })}
           </div>
         </>

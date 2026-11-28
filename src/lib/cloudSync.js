@@ -17,7 +17,9 @@ const SYNCED_KEYS = [
   // Players met at the game table — they may play this player's decks (lib/table/players.js)
   'mtg_known_players',
   // Decks kept out of friends' reach at the game table (lib/deckLocks.js)
-  'mtg_deck_locks'
+  'mtg_deck_locks',
+  // Decks taken over from drafts, laid over the ManaBox collection (lib/appDecks.js)
+  'mtg_app_decks'
 ]
 
 // Two devices (PC + tablet): the server numbers every saved snapshot. This device remembers

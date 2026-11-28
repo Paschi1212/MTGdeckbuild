@@ -29,7 +29,8 @@ const SYNCED_KEYS = [
   'mtg_brain_outbox',
   'mtg_bridge_remote',
   'mtg_known_players',
-  'mtg_deck_locks'
+  'mtg_deck_locks',
+  'mtg_app_decks'
 ]
 
 export const handler = async (event) => {

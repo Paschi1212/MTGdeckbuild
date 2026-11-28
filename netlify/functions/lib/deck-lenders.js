@@ -34,15 +34,22 @@ export function buildLenderEntry(email, name, data) {
     if (locks.has(id)) continue
     decks.push({ id, source: 'manabox', label: deckName, commander: text(commanders[deckName], 200), cards })
   }
+  // Decks taken over from drafts — playable like the others, the full list (missing copies too).
+  for (const deck of Array.isArray(data?.mtg_app_decks) ? data.mtg_app_decks : []) {
+    const id = `manabox:${deck?.name}`
+    if (!deck?.name || manabox.has(deck.name) || locks.has(id) || !deck.cards?.length) continue
+    decks.push({ id, source: 'manabox', label: text(deck.name, 200), commander: text(deck.commander || commanders[deck.name], 200), cards: deck.cards.filter(card => card?.name).map(card => asCard(card, card.count)) })
+  }
   for (const draft of Array.isArray(data?.mtg_draft_decks) ? data.mtg_draft_decks : []) {
     const id = `draft:${draft?.id}`
-    if (!draft?.id || locks.has(id) || !draft.cards?.length) continue
+    if (!draft?.id || locks.has(id) || !draft.cards?.some(card => !card?.side)) continue
     decks.push({
       id,
       source: 'draft',
       label: text(draft.name || draft.commander || 'Entwurf', 200),
       commander: text(draft.commander, 200),
-      cards: draft.cards.filter(card => card?.name).map(card => asCard(card, card.count))
+      // The sideboard stays home.
+      cards: draft.cards.filter(card => card?.name && !card.side).map(card => asCard(card, card.count))
     })
   }
 

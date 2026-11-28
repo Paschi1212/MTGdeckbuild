@@ -245,6 +245,13 @@ farbiges Element in Listen; alles andere bleibt ruhig.
 
 ## Muster: Deck-Übersicht
 
+- **In meine Decks übernehmen** (Knopf unter jedem Entwurf, `lib/appDecks.js`): Rückfrage nennt
+  „x von y Karten hast du frei“, was fehlt und dass das Sideboard nicht mitkommt; danach ist der Entwurf
+  ein Deck unter „Meine Decks“ (Kachel: „Aus Entwurf übernommen · n fehlen noch“). Gespeichert getrennt
+  vom ManaBox-Upload (`mtg_app_decks`, synchronisiert), beim Laden über die Sammlung gelegt: freie
+  Exemplare wandern aus den Ordnern ins Deck (Summen bleiben gleich), Fehlendes erscheint blass mit
+  „fehlt“. Commander, Spielplan und Analyse kommen mit. Deckseite: Hinweis + „Wieder zum Entwurf
+  machen“. Existiert in ManaBox ein Deck gleichen Namens, gilt dieses. Verleih am Spieltisch inklusive.
 - **Deck importieren** (Knopf neben „Neues Deck selbst bauen“, `DeckImportDialog`): Reiter *Datei*
   (Ziehen oder wählen: Archidekt .txt/.csv, Moxfield-Export, ManaBox-CSV – bei mehreren Ordnern wird
   einer gewählt –, MTG-Arena-Liste, MTGO .dek), *Text* (einfügen) und *Link* (Archidekt über
