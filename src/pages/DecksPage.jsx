@@ -5,7 +5,7 @@ import { getCommanderOverride } from '../lib/commanderOverrides'
 import CommanderColors from '../components/CommanderColors'
 import { loadDraftDecks, deleteDraftDeck, saveDraftDeck, draftStorageKey } from '../lib/draftDecks'
 import { getSavedAudit } from '../lib/deckAudit'
-import { parseDeckListText } from '../lib/deckListImport'
+import DeckImportDialog from '../components/DeckImportDialog'
 
 function formatDate(iso) {
   try {
@@ -37,30 +37,11 @@ export default function DecksPage() {
   const [drafts, setDrafts] = useState(loadDraftDecks)
 
   const [showImport, setShowImport] = useState(false)
-  const [importText, setImportText] = useState('')
-  const [importCommander, setImportCommander] = useState('')
-  const [importError, setImportError] = useState('')
-
-  // Importing an externally-built deck (Moxfield, Archidekt, EDHREC export, ...) as a draft
-  // lets the Editor's existing "🛒 kaufen" / "📦 bei <Freund>" badges check it against the
-  // user's own and friends' collections — the whole point of this feature, not just storage.
-  const handleImport = () => {
-    const parsed = parseDeckListText(importText)
-    if (parsed.cards.length === 0) {
-      setImportError('Keine Karten erkannt — bitte eine gültige Decklist einfügen (z.B. "1 Sol Ring" pro Zeile).')
-      return
-    }
-    const commander = importCommander.trim() || parsed.commander || ''
-    const saved = saveDraftDeck({
-      name: commander || 'Importiertes Deck',
-      commander,
-      cards: parsed.cards.map(c => ({ name: c.name, count: c.count, price: 0 })),
-      strategyNote: ''
-    })
+  // Importing an externally-built deck (Archidekt, Moxfield, ManaBox, Arena …) as a draft lets
+  // the Editor check it against the user's own and friends' collections.
+  const handleImport = ({ name, commander, cards }) => {
+    const saved = saveDraftDeck({ name, commander, cards, strategyNote: '' })
     setShowImport(false)
-    setImportText('')
-    setImportCommander('')
-    setImportError('')
     navigate('/edit-deck', {
       state: { draftId: saved.id, commander: saved.commander, cards: saved.cards, strategyNote: saved.strategyNote }
     })
@@ -99,13 +80,18 @@ export default function DecksPage() {
         <TabButton active={tab === 'drafts'} onClick={() => setTab('drafts')}>
           Entwürfe{drafts.length > 0 ? ` (${drafts.length})` : ''}
         </TabButton>
-        <button
-          type="button"
-          onClick={() => navigate('/select-commander', { state: { step: 'manual' } })}
-          className="btn-secondary ml-auto text-sm px-4 min-h-[40px]"
-        >
-          Neues Deck selbst bauen
-        </button>
+        <div className="ml-auto flex flex-wrap gap-2 justify-end">
+          <button type="button" onClick={() => setShowImport(true)} className="btn-secondary text-sm px-4 min-h-[40px]">
+            Deck importieren
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/select-commander', { state: { step: 'manual' } })}
+            className="btn-secondary text-sm px-4 min-h-[40px]"
+          >
+            Neues Deck selbst bauen
+          </button>
+        </div>
       </div>
 
       {tab === 'decks' && (
@@ -148,51 +134,10 @@ export default function DecksPage() {
       )}
 
       {tab === 'drafts' && (
-        <div className="card mb-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-bold mb-1">📋 Decklist importieren</h2>
-              <p className="text-xs text-cmd-muted">
-                Ein extern gebautes Deck (Moxfield, Archidekt, EDHREC, ...) als .txt einfügen — landet als Entwurf,
-                den du im Editor gegen deine Sammlung und Freundes-Sammlungen abgleichen kannst.
-              </p>
-            </div>
-            <button onClick={() => setShowImport(v => !v)} className="btn-secondary text-xs px-3 py-2 whitespace-nowrap flex-shrink-0 ml-4">
-              {showImport ? '✕ Abbrechen' : '+ Importieren'}
-            </button>
-          </div>
-
-          {showImport && (
-            <div className="mt-4 space-y-3">
-              <input
-                type="text"
-                placeholder="Commander (optional, wird aus der Liste erkannt wenn markiert)"
-                value={importCommander}
-                onChange={(e) => setImportCommander(e.target.value)}
-                className="w-full text-fg rounded-xl p-3 text-sm"
-                style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--border)' }}
-              />
-              <textarea
-                value={importText}
-                onChange={(e) => setImportText(e.target.value)}
-                placeholder={'1 Sol Ring\n1 Isshin, Two Heavens as One *CMDR*\n4x Island\n...'}
-                className="w-full text-fg rounded-xl p-3 text-sm font-mono h-48 resize-y"
-                style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--border)' }}
-              />
-              {importError && <p className="text-xs" style={{ color: 'var(--r)' }}>{importError}</p>}
-              <button onClick={handleImport} disabled={!importText.trim()} className="btn-primary w-full text-sm">
-                Importieren & im Editor öffnen
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {tab === 'drafts' && (
         drafts.length === 0 ? (
           <div className="card">
             <p className="text-cmd-muted mb-4">
-              Noch keine gespeicherten Entwürfe. Bau ein Deck über "Commander" → Chat-Aufbau und klick auf "Speichern", oder importiere oben eine Decklist.
+              Noch keine gespeicherten Entwürfe. Bau ein Deck über "Commander" → Chat-Aufbau und klick auf "Speichern", oder hol dir eins über „Deck importieren“.
             </p>
             <button onClick={() => navigate('/select-commander')} className="btn-primary">
               🧙 Zu Commander
@@ -257,6 +202,7 @@ export default function DecksPage() {
           </>
         )
       )}
+      {showImport && <DeckImportDialog onClose={() => setShowImport(false)} onImport={handleImport} />}
     </div>
   )
 }

@@ -239,6 +239,14 @@ farbiges Element in Listen; alles andere bleibt ruhig.
 
 ## Muster: Deck-Übersicht
 
+- **Deck importieren** (Knopf neben „Neues Deck selbst bauen“, `DeckImportDialog`): Reiter *Datei*
+  (Ziehen oder wählen: Archidekt .txt/.csv, Moxfield-Export, ManaBox-CSV – bei mehreren Ordnern wird
+  einer gewählt –, MTG-Arena-Liste, MTGO .dek), *Text* (einfügen) und *Link* (Archidekt über
+  `import-deck`; Moxfield sperrt automatische Abrufe → Hinweis auf dessen Export). Vorschau vor dem
+  Speichern: Name, Commander (erkannt, sonst die legendären Karten der Liste zum Antippen oder Suche),
+  Karten x/100, „Hast du frei“, „Fehlen“, Zukauf ca. €, nicht gefundene Namen. Ergebnis: ein Entwurf,
+  direkt im Editor. Parser in `lib/deckListImport.js` (Archidekt-Kategorien `[Commander{top}]`,
+  `{noDeck}`, Arena-„About/Name“, CSV-Spalten nach Namen).
 - **Commander-Farben** unter dem Commander-Feld (`CommanderColors`): Manasymbole der Farbidentität
   plus Name der Kombination („Grixis · Blau, Schwarz, Rot“, „Mono-Grün“, „Farblos“).
 - **Probetisch-Platzwechsel** wird unten kurz angesagt („Du sitzt jetzt bei …“), damit es nicht so
