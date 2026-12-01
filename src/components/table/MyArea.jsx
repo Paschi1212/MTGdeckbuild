@@ -45,6 +45,12 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
       setMenu({ title: `${card.name} · Spielmarke`, x, y, items })
       return
     }
+    if (from === 'hand') {
+      const shown = (board?.revealed || []).includes(card.iid)
+      items.push(shown
+        ? { label: 'Nicht mehr zeigen', onClick: () => act({ type: 'hideRevealed', iids: [card.iid] }) }
+        : { label: 'Allen zeigen (aufdecken)', onClick: () => act({ type: 'reveal', iids: [card.iid] }) })
+    }
     if (from !== 'battlefield') items.push({ label: from === 'command' ? 'Wirken (aufs Spielfeld)' : from === 'hand' ? 'Ausspielen' : 'Aufs Spielfeld', onClick: () => move(card, 'battlefield') })
     if (from !== 'hand') items.push({ label: 'Auf die Hand', onClick: () => move(card, 'hand') })
     if (from !== 'graveyard') items.push({ label: from === 'hand' ? 'Abwerfen (Friedhof)' : 'Auf den Friedhof', onClick: () => move(card, 'graveyard') })
@@ -55,7 +61,7 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
       items.push({ label: 'Unter die Bibliothek', onClick: () => move(card, 'library', 'bottom') })
     }
     setMenu({ title: `${card.name} · ${ZONE_LABEL[from]}`, x, y, items })
-  }, [act, move, onShowCard])
+  }, [act, move, onShowCard, board?.revealed])
 
   // Drop: whatever own zone is under the pointer.
   const drop = useCallback((card, from, clientX, clientY, offset, width) => {
@@ -138,6 +144,9 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
         { label: 'Oberste Karte ansehen', onClick: () => setViewer({ top: 1 }) },
         { label: 'Oberste … ansehen (Scry, Surveil)', onClick: () => setPrompt({ title: 'Wie viele oberste Karten ansehen?', initial: 2, max: board.library.length, confirmLabel: 'Ansehen', onConfirm: (n) => setViewer({ top: n }) }) },
         { label: 'Durchsuchen', onClick: () => setViewer('search') },
+        { label: 'Oberste Karte aufdecken', onClick: () => act({ type: 'revealTop', count: 1 }) },
+        { label: 'Oberste … aufdecken', onClick: () => setPrompt({ title: 'Wie viele oberste Karten allen zeigen?', initial: 3, max: board.library.length, confirmLabel: 'Aufdecken', onConfirm: (n) => act({ type: 'revealTop', count: n }) }) },
+        { label: board.topOpen ? 'Oberste Karte wieder verdeckt' : 'Mit offener oberster Karte spielen', onClick: () => act({ type: 'topOpen' }) },
         { label: 'Karten fräsen …', onClick: () => setPrompt({ title: 'Wie viele Karten fräsen?', initial: 1, max: board.library.length, confirmLabel: 'Fräsen', onConfirm: (n) => act({ type: 'mill', count: n }) }) },
         { label: 'Mischen', onClick: () => act({ type: 'shuffle' }) },
         { label: 'Mulligan (neue 7 Karten)', onClick: () => act({ type: 'mulligan' }), danger: true }
@@ -147,6 +156,7 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
 
   const pileActions = (from) => (card) => (
     <>
+      {from === 'search' && <SmallButton onClick={() => act({ type: 'reveal', iids: [card.iid] })}>Zeigen</SmallButton>}
       {from !== 'hand' && <SmallButton onClick={() => move(card, 'hand')}>Hand</SmallButton>}
       <SmallButton onClick={() => { move(card, 'battlefield'); if (from !== 'search') setViewer(null) }}>Spielfeld</SmallButton>
       {from !== 'graveyard' && <SmallButton onClick={() => move(card, 'graveyard')}>Friedhof</SmallButton>}
@@ -157,6 +167,8 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
 
   if (!board) return null
   const topOfGrave = board.graveyard[board.graveyard.length - 1]
+  const revealedSet = new Set(board.revealed || [])
+  const revealedCards = [...board.hand, ...board.library].filter(card => revealedSet.has(card.iid))
   const topOfExile = board.exile[board.exile.length - 1]
 
   return (
@@ -193,10 +205,12 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
           </div>
 
           <div data-dropzone={zone('library')} className="flex flex-col items-center gap-1">
-            <button type="button" onClick={libraryMenu} title="Bibliothek: ziehen, ansehen, durchsuchen, mischen …">
-              <CardBack width={PILE_CARD_W} count={board.library.length} label={`Bibliothek, ${board.library.length} Karten`} />
+            <button type="button" onClick={libraryMenu} title="Bibliothek: ziehen, ansehen, durchsuchen, aufdecken, mischen …">
+              {board.topOpen && board.library[0]
+                ? <TableCard card={board.library[0]} width={PILE_CARD_W} onHover={onHover} />
+                : <CardBack width={PILE_CARD_W} count={board.library.length} label={`Bibliothek, ${board.library.length} Karten`} />}
             </button>
-            <span className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>Bibliothek ▾</span>
+            <span className="text-[11px]" style={{ color: board.topOpen ? 'var(--gold)' : 'var(--color-text-muted)' }}>{board.topOpen ? 'oben offen ▾' : 'Bibliothek ▾'}</span>
           </div>
 
           <div data-dropzone={zone('graveyard')} className="flex flex-col items-center gap-1">
@@ -251,8 +265,20 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
               </span>
             </div>
           )}
+          {revealedCards.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 mb-2 px-3 py-1.5 text-xs" style={{ border: '1px solid var(--gold)', borderRadius: 'var(--radius-sm)' }}>
+              <span className="font-semibold" style={{ color: 'var(--gold)' }}>Alle sehen:</span>
+              <span className="text-fg">{revealedCards.map(card => card.name).join(', ')}</span>
+              <button type="button" onClick={() => act({ type: 'hideRevealed' })} className="ml-auto underline" style={{ color: 'var(--color-text-secondary)' }}>Wieder verdecken</button>
+            </div>
+          )}
           <div className="text-xs mb-1" style={{ color: 'var(--color-text-muted)' }}>
-            {label ? `Hand von ${label}` : 'Deine Hand'} ({board.hand.length}) – nur hier sichtbar
+            {board.hand.length > 0 && (
+              <button type="button" onClick={() => act({ type: 'reveal', iids: board.hand.map(card => card.iid) })} className="float-right underline" style={{ color: 'var(--color-text-secondary)' }} title="Alle Handkarten für alle aufdecken">
+                Hand zeigen
+              </button>
+            )}
+            {label ? `Hand von ${label}` : 'Deine Hand'} ({board.hand.length}) – nur hier sichtbar, außer du zeigst Karten
             {isActive && phase === 'playing' && board.hand.length > 7 && (
               <span className="font-semibold" style={{ color: 'var(--gold)' }}> · mehr als 7: am Zugende wirfst du auf 7 ab</span>
             )}

@@ -268,6 +268,16 @@ farbiges Element in Listen; alles andere bleibt ruhig.
   darunter die Phasen untereinander mit einer goldenen Markierung, die zur nächsten Phase gleitet
   (`.phase-rail-marker`, ohne Animation bei `prefers-reduced-motion`), unten „Weiter“ / „Zug abgeben“.
   Darunter (Tablet hoch, Handy) bleibt die waagerechte Phasenreihe in der Zugleiste.
+- **Aufdecken:** Handkarte → „Allen zeigen“, über der Hand „Hand zeigen“; Bibliothek ▾ → „Oberste Karte
+  aufdecken“, „Oberste … aufdecken“, „Mit offener oberster Karte spielen“ (Stapel zeigt die Karte, „oben
+  offen ▾“ in Gold); beim Durchsuchen „Zeigen“. Eigene Leiste „Alle sehen: … · Wieder verdecken“ (Gold-
+  Rahmen); bei Mitspielern „Zeigt“ mit den Karten und „Bibliothek oben offen“. Gezeigtes verschwindet,
+  sobald die Karte die Zone verlässt oder gemischt wird (board.revealed / topOpen).
+- **Vollbild** (Knopf in der Spielleiste): Browser-Vollbild, ohne Seitenkopf, Sync-Hinweis und Seiten-
+  ränder (`html.table-focus`); Esc oder „Vollbild beenden“.
+- **Schließen/Neuladen** einer laufenden Partie fragt nach (nicht im Live Tester); verloren geht nichts:
+  „Deine Partien“ oben auf der Spieltisch-Seite führt mit „Weiterspielen“ zurück, Verpasstes kommt von
+  den Mitspielern.
 - **Gegner-Board groß:** „⤢ Groß“ oder Klick aufs Spielfeld öffnet es bildschirmfüllend; Reiter bzw.
   ← → wechseln zwischen den Mitspielern, Esc schließt.
 - **Zugreihenfolge im Spiel ändern** nur über das kleine ⇅ neben „Runde“ – bewusst unauffällig.

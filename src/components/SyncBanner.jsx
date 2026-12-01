@@ -27,7 +27,7 @@ export default function SyncBanner() {
   return (
     <div
       role="alert"
-      className="mb-6 p-4 flex flex-col sm:flex-row sm:items-center gap-3"
+      className="sync-banner mb-6 p-4 flex flex-col sm:flex-row sm:items-center gap-3"
       style={{
         background: 'var(--color-surface)',
         border: '1px solid var(--color-border)',

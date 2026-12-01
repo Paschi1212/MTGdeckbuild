@@ -52,6 +52,29 @@ export default function OpponentBoard({ seat, seats, player, snapshot, isActive,
           </button>
         )}
       </div>
+      {/* Cards this player shows from hand or library, and an open top card. */}
+      {(board.revealed?.length > 0 || board.libraryTop) && (
+        <div className="flex flex-wrap items-end gap-2 px-2 pb-2">
+          {board.revealed?.length > 0 && (
+            <div>
+              <p className="text-[11px] mb-1 font-semibold" style={{ color: 'var(--gold)' }}>Zeigt</p>
+              <div className="flex flex-wrap gap-1">
+                {board.revealed.map(card => (
+                  <span key={card.iid} title={card.from === 'hand' ? 'von der Hand' : 'aus der Bibliothek'}>
+                    <TableCard card={card} width={large ? 80 : 50} onHover={onHover} onContextMenu={showBig ? (event) => showBig(event, card) : undefined} />
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+          {board.libraryTop && (
+            <div>
+              <p className="text-[11px] mb-1" style={{ color: 'var(--color-text-muted)' }}>Bibliothek oben offen</p>
+              <TableCard card={board.libraryTop} width={large ? 80 : 50} onHover={onHover} onContextMenu={showBig ? (event) => showBig(event, board.libraryTop) : undefined} />
+            </div>
+          )}
+        </div>
+      )}
       {viewing && (
         <ZoneViewer
           title={`${viewing === 'graveyard' ? 'Friedhof' : 'Exil'} von ${seat.name}`}

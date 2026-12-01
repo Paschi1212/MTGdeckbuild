@@ -101,7 +101,10 @@ export function sagaChapters(entry) {
 let tokenSerial = 0
 const tokenId = () => `tok-${Date.now().toString(36)}-${(tokenSerial++).toString(36)}`
 
+// Hand and library stay secret — except cards the player reveals (`board.revealed`: iids, until
+// hidden again or the card leaves) and, while `board.topOpen` (Future Sight & co.), the top card.
 export function publicSnapshot(board) {
+  const revealed = new Set(board.revealed || [])
   return {
     battlefield: board.battlefield.map(publicCard),
     graveyard: board.graveyard.map(publicCard),
@@ -109,7 +112,12 @@ export function publicSnapshot(board) {
     command: board.command.map(publicCard),
     hand: board.hand.length,
     library: board.library.length,
-    mulligans: board.mulligans || 0
+    mulligans: board.mulligans || 0,
+    revealed: [
+      ...board.hand.filter(card => revealed.has(card.iid)).map(card => ({ ...publicCard(card), from: 'hand' })),
+      ...board.library.filter(card => revealed.has(card.iid)).map(card => ({ ...publicCard(card), from: 'library' }))
+    ],
+    libraryTop: board.topOpen && board.library[0] ? publicCard(board.library[0]) : null
   }
 }
 
@@ -148,7 +156,7 @@ export function applyAction(board, action) {
       const { zone: from, card } = found
       const { to, at } = action
       if (from === to && to !== 'battlefield') return { board, note: null }
-      const next = { ...board, [from]: board[from].filter(c => c.iid !== action.iid) }
+      const next = { ...board, [from]: board[from].filter(c => c.iid !== action.iid), revealed: (board.revealed || []).filter(iid => iid !== action.iid) }
       if (card.token && to !== 'battlefield') {
         return { board: next, note: `${card.name} (Spielmarke) verschwindet` }
       }
@@ -274,13 +282,45 @@ export function applyAction(board, action) {
       if (!drawn.length) return { board, note: null }
       return { board: { ...board, library: board.library.slice(drawn.length), hand: [...board.hand, ...drawn] }, note: drawn.length === 1 ? 'zieht eine Karte' : `zieht ${drawn.length} Karten` }
     }
-    case 'shuffle':
-      return { board: { ...board, library: shuffle(board.library) }, note: 'mischt die Bibliothek' }
+    case 'shuffle': {
+      // Shuffled cards are secret again.
+      const inLibrary = new Set(board.library.map(c => c.iid))
+      return { board: { ...board, library: shuffle(board.library), revealed: (board.revealed || []).filter(iid => !inLibrary.has(iid)) }, note: 'mischt die Bibliothek' }
+    }
     case 'mulligan': {
       const library = shuffle([...board.library, ...board.hand])
       const count = (board.mulligans || 0) + 1
-      return { board: { ...board, library: library.slice(7), hand: library.slice(0, 7), mulligans: count }, note: `nimmt einen Mulligan (${count}.)` }
+      return { board: { ...board, library: library.slice(7), hand: library.slice(0, 7), mulligans: count, revealed: [] }, note: `nimmt einen Mulligan (${count}.)` }
     }
+    case 'reveal': {
+      // { iids } from hand or library → everyone sees them until hidden or the card moves on.
+      const cards = [...board.hand, ...board.library].filter(card => (action.iids || []).includes(card.iid))
+      if (!cards.length) return { board, note: null }
+      const fromHand = cards.every(card => board.hand.includes(card))
+      const all = fromHand && cards.length === board.hand.length && cards.length > 1
+      return {
+        board: { ...board, revealed: [...new Set([...(board.revealed || []), ...cards.map(card => card.iid)])] },
+        note: all ? `zeigt die ganze Hand: ${cards.map(c => c.name).join(', ')}` : `zeigt ${cards.map(c => c.name).join(', ')} ${fromHand ? 'von der Hand' : 'aus der Bibliothek'}`
+      }
+    }
+    case 'revealTop': {
+      // { count } → the top cards of the library, face up for everyone.
+      const cards = board.library.slice(0, Math.max(1, action.count || 1))
+      if (!cards.length) return { board, note: null }
+      return {
+        board: { ...board, revealed: [...new Set([...(board.revealed || []), ...cards.map(card => card.iid)])] },
+        note: cards.length === 1 ? `deckt die oberste Karte der Bibliothek auf: ${cards[0].name}` : `deckt die obersten ${cards.length} Karten auf: ${cards.map(c => c.name).join(', ')}`
+      }
+    }
+    case 'hideRevealed': {
+      // { iids? } → hide these again (all without iids).
+      if (!(board.revealed || []).length) return { board, note: null }
+      const revealed = action.iids ? board.revealed.filter(iid => !action.iids.includes(iid)) : []
+      return { board: { ...board, revealed }, note: null }
+    }
+    case 'topOpen':
+      // Playing with the top card of the library revealed (Future Sight, Courser of Kruphix …).
+      return { board: { ...board, topOpen: !board.topOpen }, note: board.topOpen ? 'spielt nicht mehr mit offener oberster Karte' : 'spielt mit offener oberster Karte der Bibliothek' }
     case 'mill': {
       const milled = board.library.slice(0, action.count || 1)
       if (!milled.length) return { board, note: null }

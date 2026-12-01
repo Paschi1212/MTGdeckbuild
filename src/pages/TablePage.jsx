@@ -4,11 +4,39 @@ import { useOpenLobbies, rememberHosting, MAX_PLAYERS_CHOICES } from '../lib/tab
 import { randomId } from '../lib/table/realtime'
 import { firstName } from '../lib/table/players'
 import { loadOwnDecks, fetchBorrowedDecks } from '../lib/table/decks'
+import { listGameRecords, forgetGameRecord } from '../lib/table/game'
 import PracticeSetup from '../components/table/PracticeSetup'
 import DeckLocksPanel from '../components/table/DeckLocksPanel'
 
 
 // "Spieltisch": open lobbies of everyone on the site, live — join one or open your own.
+// Games kept in this browser (closed by accident, or to continue later): back with one click —
+// the game picks up where it was, including what the others did meanwhile.
+function RunningGames({ onOpen }) {
+  const [games, setGames] = useState(() => listGameRecords().slice(0, 6))
+  if (!games.length) return null
+  const kind = (record) => (record.solo ? 'Live Tester' : record.practice ? 'Probetisch' : 'Partie')
+  const when = (time) => (time ? new Date(time).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')
+  const forget = (id) => { forgetGameRecord(id); setGames(prev => prev.filter(game => game.id !== id)) }
+  return (
+    <section className="mb-6">
+      <h2 className="text-lg font-bold mb-2">Deine Partien</h2>
+      <ul className="grid sm:grid-cols-2 xl:grid-cols-3 gap-2">
+        {games.map(({ id, record }) => (
+          <li key={id} className="card flex items-center gap-3" style={{ padding: '0.75rem 1rem' }}>
+            <div className="min-w-0 flex-1">
+              <p className="m-0 text-xs" style={{ color: 'var(--color-text-muted)' }}>{kind(record)} · zuletzt {when(record.savedAt)}</p>
+              <p className="m-0 text-sm font-semibold text-fg truncate">{record.seats.map(seat => seat.name).join(', ')}</p>
+            </div>
+            <button type="button" onClick={() => onOpen(id)} className="btn-primary text-sm px-3 min-h-[40px]">Weiterspielen</button>
+            <button type="button" onClick={() => forget(id)} className="text-xs underline" style={{ color: 'var(--color-text-muted)' }} title="Aus dieser Liste entfernen">Entfernen</button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 export default function TablePage({ user }) {
   const navigate = useNavigate()
   const me = useMemo(() => ({ playerId: user.playerId, name: firstName(user.name) }), [user])
@@ -53,6 +81,8 @@ export default function TablePage({ user }) {
           </p>
         </div>
       )}
+
+      <RunningGames onOpen={(id) => navigate(`/spieltisch/${id}`)} />
 
       <div className="grid lg:grid-cols-[1fr_320px] gap-6 items-start">
         <section>

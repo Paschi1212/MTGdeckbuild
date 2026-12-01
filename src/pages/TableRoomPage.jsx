@@ -290,11 +290,35 @@ function LobbyView({ lobbyId, me, onStarted, onSpectate }) {
 // ── Game ──────────────────────────────────────────────────────────────────────────────────
 
 function GameView({ lobbyId, me }) {
+  // Vollbild: browser fullscreen and the site's header and banners hidden (html.table-focus).
+  const [focus, setFocus] = useState(false)
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.toggle('table-focus', focus)
+    if (focus && !document.fullscreenElement) root.requestFullscreen?.().catch(() => {})
+    if (!focus && document.fullscreenElement) document.exitFullscreen?.().catch(() => {})
+    return () => root.classList.remove('table-focus')
+  }, [focus])
+  useEffect(() => {
+    // Esc leaves the browser's fullscreen — the focus view goes with it.
+    const onChange = () => { if (!document.fullscreenElement) setFocus(false) }
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
   // Holztisch / Grüner Filz / Standard — chosen under Einstellungen (src/themes.css).
   const [tableLook, setTableLook] = useState(getTableLook)
   useEffect(() => subscribeAppearance(() => setTableLook(getTableLook())), [])
   const navigate = useNavigate()
   const { record, state, online, status, dispatch, boards: publicBoards, publishBoard, practice } = useGame(lobbyId, me)
+  const warnOnClose = Boolean(record && !record.solo)
+  // Closing or reloading the tab mid-game asks first. Nothing is lost either way: the game stays
+  // in this browser and continues under "Deine Partien" on the game table page.
+  useEffect(() => {
+    if (!warnOnClose) return undefined
+    const warn = (event) => { event.preventDefault(); event.returnValue = '' }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [warnOnClose])
   const [waitedLong, setWaitedLong] = useState(false)
   const [detailsFor, setDetailsFor] = useState(null)
   const [zoomFor, setZoomFor] = useState(null) // another player's board, big
@@ -519,6 +543,9 @@ function GameView({ lobbyId, me }) {
             canSet={Boolean(mySeat || practice)}
             onSet={(mode, minutes) => seatDispatch('timer', mode ? { mode, minutes } : { mode: null })}
           />
+          <button type="button" onClick={() => setFocus(v => !v)} className="btn-secondary text-sm px-4 min-h-[44px]" aria-pressed={focus} title={focus ? 'Vollbild beenden (Esc)' : 'Nur der Tisch: ohne Menü und Leisten der Seite'}>
+            {focus ? 'Vollbild beenden' : 'Vollbild'}
+          </button>
           <button type="button" onClick={() => setShowLog(v => !v)} className="btn-secondary text-sm px-4 min-h-[44px]" aria-pressed={showLog}>Verlauf</button>
           <button type="button" onClick={leaveTable} className="btn-secondary text-sm px-4 min-h-[44px]">{solo ? 'Live Tester schließen' : 'Tisch verlassen'}</button>
         </div>

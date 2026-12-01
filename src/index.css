@@ -297,3 +297,9 @@
 @media (prefers-reduced-motion: reduce) {
   .phase-rail-marker { transition: none; }
 }
+
+/* Game table "Vollbild" (TableRoomPage): only the table — no site header, banners or page margins. */
+html.table-focus { --nav-h: 0px; }
+html.table-focus .site-header,
+html.table-focus .sync-banner { display: none !important; }
+html.table-focus main { padding: 6px 8px !important; }

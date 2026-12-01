@@ -40,6 +40,26 @@ export function loadGameRecord(gameId) {
 }
 
 // Returns whether it was stored — a practice table or Live Tester can't open without it.
+/** This browser's games, newest first: [{ id, record }] — to get back to the table after closing it. */
+export function listGameRecords() {
+  try {
+    return Object.keys(localStorage)
+      .filter(key => key.startsWith(GAME_PREFIX))
+      .map(key => ({ id: key.slice(GAME_PREFIX.length), record: JSON.parse(localStorage.getItem(key) || 'null') }))
+      .filter(entry => entry.record?.seats?.length)
+      .sort((a, b) => (b.record.savedAt || 0) - (a.record.savedAt || 0))
+  } catch {
+    return []
+  }
+}
+
+export function forgetGameRecord(gameId) {
+  try {
+    localStorage.removeItem(GAME_PREFIX + gameId)
+    localStorage.removeItem('mtg_table_boards:' + gameId)
+  } catch { /* storage blocked */ }
+}
+
 export function saveGameRecord(gameId, record) {
   // Room is made if needed (old games, boards and drafts go first — src/lib/storage.js).
   const saved = safeSetItem(GAME_PREFIX + gameId, JSON.stringify({ ...record, savedAt: Date.now() }))
