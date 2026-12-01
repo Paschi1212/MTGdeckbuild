@@ -8,6 +8,7 @@ import TokenPicker from './TokenPicker'
 import CounterEditor from './CounterEditor'
 import HandRow from './HandRow'
 import { BF_W, CARD_W, ZONE_LABEL } from '../../lib/table/board'
+import { isInstantOrSorcery } from '../../lib/table/combat'
 
 const PILE_CARD_W = 58
 const LONG_PRESS_MS = 450
@@ -19,7 +20,7 @@ const DRAG_THRESHOLD = 6
 // long-press or right-click any card for everything else.
 // `phase`: 'setup' shows the opening-hand strip (keep / mulligan); `turnControls`
 // ({ label, onAdvance, onPass }) is set while it is this seat's turn.
-export default function MyArea({ seat, seats, player, board, act, isActive, isMonarch, dispatch, onDetails, onHover, onShowCard, label, phase, turnControls }) {
+export default function MyArea({ seat, seats, player, board, act, isActive, isMonarch, dispatch, onDetails, onHover, onShowCard, label, phase, turnControls, arena = false }) {
   const [drag, setDrag] = useState(null) // { card, from, w, h, offset, x, y }
   const [menu, setMenu] = useState(null)
   const [viewer, setViewer] = useState(null) // 'graveyard' | 'exile' | 'search' | { top: n }
@@ -51,6 +52,8 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
         ? { label: 'Nicht mehr zeigen', onClick: () => act({ type: 'hideRevealed', iids: [card.iid] }) }
         : { label: 'Allen zeigen (aufdecken)', onClick: () => act({ type: 'reveal', iids: [card.iid] }) })
     }
+    // Arena mode: an instant or sorcery is cast (the others may answer), then lands in the graveyard.
+    if (arena && from === 'hand' && isInstantOrSorcery(card)) items.push({ label: 'Wirken (Spontanzauber/Hexerei)', onClick: () => act({ type: 'move', iid: card.iid, to: 'graveyard', cast: true }) })
     if (from !== 'battlefield') items.push({ label: from === 'command' ? 'Wirken (aufs Spielfeld)' : from === 'hand' ? 'Ausspielen' : 'Aufs Spielfeld', onClick: () => move(card, 'battlefield') })
     if (from !== 'hand') items.push({ label: 'Auf die Hand', onClick: () => move(card, 'hand') })
     if (from !== 'graveyard') items.push({ label: from === 'hand' ? 'Abwerfen (Friedhof)' : 'Auf den Friedhof', onClick: () => move(card, 'graveyard') })
@@ -61,7 +64,7 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
       items.push({ label: 'Unter die Bibliothek', onClick: () => move(card, 'library', 'bottom') })
     }
     setMenu({ title: `${card.name} · ${ZONE_LABEL[from]}`, x, y, items })
-  }, [act, move, onShowCard, board?.revealed])
+  }, [act, move, onShowCard, board?.revealed, arena])
 
   // Drop: whatever own zone is under the pointer.
   const drop = useCallback((card, from, clientX, clientY, offset, width) => {

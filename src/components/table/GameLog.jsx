@@ -43,6 +43,16 @@ function describe(entry, nameOf, commanderOf) {
     case 'begin': return `Das Spiel beginnt – ${nameOf(entry.first)} fängt an`
     case 'timer': return entry.mode ? `${nameOf(entry.by)} stellt den Timer: ${entry.minutes} Min. ${entry.mode === 'turn' ? 'pro Zug' : 'für die Partie'}` : `${nameOf(entry.by)} schaltet den Timer aus`
     case 'order': return `Neue Zugreihenfolge: ${(entry.order || []).map(nameOf).join(' → ')}`
+    case 'arena': return entry.value ? `${nameOf(entry.by)} schaltet den Arena-Modus ein` : `${nameOf(entry.by)} schaltet den Arena-Modus aus`
+    case 'attack': return `${nameOf(entry.by)} greift an: ${(entry.attackers || []).map(a => `${a.name} → ${nameOf(a.target)}`).join(', ')}`
+    case 'block': {
+      const blocks = Object.values(entry.blocks || {}).flat()
+      return blocks.length ? `${nameOf(entry.defender)} blockt mit ${blocks.map(b => b.name).join(', ')}` : `${nameOf(entry.defender)} blockt nicht`
+    }
+    case 'combatDone': return `Kampfschaden: ${(entry.result?.lines || []).join(' · ') || 'kein Schaden'}`
+    case 'cast': return `${nameOf(entry.owner || entry.by)} wirkt ${entry.card?.name || 'einen Zauber'}`
+    case 'respond': return `${nameOf(entry.as || entry.by)} antwortet auf ${entry.card?.name || 'den Zauber'}`
+    case 'countered': return `${entry.card?.name || 'Ein Zauber'} von ${nameOf(entry.caster)} wird neutralisiert`
     default: return null
   }
 }

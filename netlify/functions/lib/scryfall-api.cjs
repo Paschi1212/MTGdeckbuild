@@ -238,7 +238,11 @@ async function getBulkPrices(cardNames) {
             // The printed cost, not just CMC — CMC counts X as 0, so an {X}{X}{U}{U} card shows
             // up as "CMC 2" and the model concluded it "has no X in its mana cost".
             manaCost: card.mana_cost ?? card.card_faces?.[0]?.mana_cost ?? '',
-            reserved: Boolean(card.reserved)
+            reserved: Boolean(card.reserved),
+            // For combat at the game table (Arena mode): printed power/toughness and keyword abilities.
+            power: card.power ?? card.card_faces?.[0]?.power ?? null,
+            toughness: card.toughness ?? card.card_faces?.[0]?.toughness ?? null,
+            keywords: card.keywords || []
           }
           result[name] = entry
           cache.set(`name:${name.toLowerCase()}`, { data: entry, timestamp: Date.now() })

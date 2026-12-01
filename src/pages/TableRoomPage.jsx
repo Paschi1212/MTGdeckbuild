@@ -18,6 +18,10 @@ import CleanupDiscard, { MAX_HAND_SIZE } from '../components/table/CleanupDiscar
 import TableTimer from '../components/table/TableTimer'
 import CardLightbox from '../components/table/CardLightbox'
 import { getTableLook, subscribeAppearance } from '../lib/appearance'
+import ArenaCombat from '../components/table/ArenaCombat'
+import SpellStack from '../components/table/SpellStack'
+import { findCard } from '../lib/table/board'
+import { isLand } from '../lib/table/combat'
 
 // Where a turn runs on by itself (see GameView): untap → upkeep → draw → main phase 1.
 const AUTO_NEXT_STEP = { untap: 'upkeep', upkeep: 'draw', draw: 'main1' }
@@ -394,6 +398,23 @@ function GameView({ lobbyId, me }) {
     return () => clearTimeout(timer)
   }, [state.phase, turn.auto, turn.key, turn.step, turn.player, turn.firstTurn, runsActiveBoard, manualSteps, act, dispatch, seats.length, autoKey])
 
+  // Arena mode combat: creatures that died go to the graveyard (a commander back to the command
+  // zone), each by the browser that runs its board — once per combat, also after a reload.
+  const combatResult = state.combat?.result
+  const combatId = state.combat?.id
+  useEffect(() => {
+    if (!combatResult?.deaths?.length) return
+    for (const death of combatResult.deaths) {
+      const key = `${combatId}:death:${death.iid}`
+      if (handled.current.has(key) || !controlled.some(seat => seat.playerId === death.owner)) continue
+      handled.current.add(key)
+      try { localStorage.setItem(autoKey, JSON.stringify([...handled.current].slice(-200))) } catch {}
+      if (ownBoards[death.owner]?.battlefield.some(card => card.iid === death.iid)) {
+        act(death.owner, { type: 'move', iid: death.iid, to: death.commander ? 'command' : 'graveyard' })
+      }
+    }
+  }, [combatResult, combatId, controlled, ownBoards, act, autoKey])
+
   // Practice: you sit at one seat at a time — by default the one whose turn it is.
   const [viewSeat, setViewSeat] = useState(null)
   const [followTurn, setFollowTurn] = useState(true)
@@ -456,6 +477,25 @@ function GameView({ lobbyId, me }) {
     window.close() // the tab the editor opened — back to the deck
     navigate('/decks') // if the browser keeps the tab open
   }
+
+  // Arena mode (online): playing a card from hand or the command zone — not a land — is a spell
+  // the others may answer; instants and sorceries are cast with "Wirken" (onto the graveyard).
+  const actWithCast = (owner, action) => {
+    if (state.arena && !practice && action.type === 'move') {
+      const found = ownBoards[owner] && findCard(ownBoards[owner], action.iid)
+      const fromHandOrCommand = found && (found.zone === 'hand' || found.zone === 'command')
+      const casts = fromHandOrCommand && ((action.to === 'battlefield' && !isLand(found.card)) || (action.to === 'graveyard' && action.cast))
+      if (casts) dispatch('cast', { owner, card: { iid: found.card.iid, name: found.card.name, image: found.card.image || null } })
+    }
+    act(owner, action)
+  }
+  // The caster marks their spell as countered: it's off the stack, the card onto the graveyard.
+  const onCountered = (item) => {
+    dispatch('countered', { castId: item.id })
+    if (ownBoards[item.by]?.battlefield.some(card => card.iid === item.card.iid)) act(item.by, { type: 'move', iid: item.card.iid, to: 'graveyard' })
+  }
+  const arenaSend = (type, fields, as) => dispatch(type, { ...fields, by: as || mySeatId })
+  const toMain2 = () => dispatch('step', { step: 'main2', turnKey: turn.key, by: turn.player })
 
   // "Zug abgeben": the next one in the turn order (cards may have changed it) is up.
   const passTurn = () => {
@@ -543,6 +583,11 @@ function GameView({ lobbyId, me }) {
             canSet={Boolean(mySeat || practice)}
             onSet={(mode, minutes) => seatDispatch('timer', mode ? { mode, minutes } : { mode: null })}
           />
+          {(mySeat || practice) && !solo && (
+            <button type="button" onClick={() => seatDispatch('arena', { value: !state.arena })} aria-pressed={state.arena} className="btn-secondary text-sm px-4 min-h-[44px]" title="Arena-Modus: Kampf mit Angreifern und Blockern, Antwortfenster für Zauber – gilt für alle am Tisch" style={state.arena ? { borderColor: 'var(--r)', color: 'var(--r)' } : undefined}>
+              {state.arena ? 'Arena-Modus an' : 'Arena-Modus'}
+            </button>
+          )}
           <button type="button" onClick={() => setFocus(v => !v)} className="btn-secondary text-sm px-4 min-h-[44px]" aria-pressed={focus} title={focus ? 'Vollbild beenden (Esc)' : 'Nur der Tisch: ohne Menü und Leisten der Seite'}>
             {focus ? 'Vollbild beenden' : 'Vollbild'}
           </button>
@@ -573,6 +618,24 @@ function GameView({ lobbyId, me }) {
             {practice && ' Am Probetisch wechselst du oben über „Du sitzt bei“ zu den anderen Starthänden.'}
           </p>
         </div>
+      )}
+
+      {state.arena && !setup && turn.step === 'combat' && (
+        <ArenaCombat
+          state={state}
+          seats={seats}
+          controlled={controlled.map(seat => seat.playerId)}
+          boards={ownBoards}
+          send={arenaSend}
+          act={act}
+          nameOf={nameOf}
+          onHover={onHover}
+          onSkip={toMain2}
+          onDone={toMain2}
+        />
+      )}
+      {state.arena && !practice && mySeat && (
+        <SpellStack state={state} ids={seats.map(seat => seat.playerId)} me={mySeat.playerId} nameOf={nameOf} send={(type, fields) => dispatch(type, fields)} onCountered={onCountered} onHover={onHover} />
       )}
 
       <div className="lg:grid lg:grid-cols-[156px_minmax(0,1fr)] lg:gap-3 lg:items-start">
@@ -623,7 +686,8 @@ function GameView({ lobbyId, me }) {
                 seats={seats}
                 player={state.players[mySeat.playerId]}
                 board={ownBoards[mySeat.playerId]}
-                act={(action) => act(mySeat.playerId, action)}
+                act={(action) => actWithCast(mySeat.playerId, action)}
+                arena={state.arena}
                 isActive={mySeat.playerId === active?.playerId}
                 isMonarch={state.monarch === mySeat.playerId}
                 dispatch={seatDispatch}

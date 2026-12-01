@@ -62,8 +62,9 @@ export function createBoard(deck, idPrefix) {
   }
 }
 
-const publicCard = ({ iid, name, image, tapped, x, y, commander, token, counters, pt, saga }) => ({
+const publicCard = ({ iid, name, image, tapped, x, y, commander, token, counters, pt, saga, type }) => ({
   iid, name, image, tapped: Boolean(tapped), x, y, commander: Boolean(commander),
+  ...(type ? { type } : {}),
   ...(saga ? { saga } : {}),
   ...(token ? { token: true } : {}),
   ...(pt ? { pt } : {}),
@@ -420,7 +421,7 @@ export function useOwnBoards(gameId, controlled, { publish, onAction }) {
   useEffect(() => {
     // Tokens bring their picture along (or have none on purpose) — never looked up by name.
     const all = Object.values(boardsRef.current).flatMap(board => ZONES.flatMap(zone => board[zone])).filter(card => !card.token)
-    if (all.every(card => card.image && 'saga' in card)) return undefined
+    if (all.every(card => card.image && 'saga' in card && 'type' in card)) return undefined
     let cancelled = false
     loadCardData({
       ids: all.map(card => card.scryfallId).filter(Boolean),
@@ -430,11 +431,12 @@ export function useOwnBoards(gameId, controlled, { publish, onAction }) {
         for (const [owner, board] of Object.entries(boardsRef.current)) {
           let changed = false
           const fill = (card) => {
-            if (card.token || (card.image && 'saga' in card)) return card
+            if (card.token || (card.image && 'saga' in card && 'type' in card)) return card
             const entry = (card.scryfallId && byId[card.scryfallId]) || byName[card.name]
             if (!entry?.image) return card
             changed = true
-            return { ...card, image: card.image || entry.image, saga: sagaChapters(entry) }
+            // type: the card type line — the Arena mode tells creatures, lands and instants apart by it.
+            return { ...card, image: card.image || entry.image, saga: sagaChapters(entry), type: entry.typeLine || '' }
           }
           const next = Object.fromEntries(ZONES.map(zone => [zone, board[zone].map(fill)]))
           if (changed) commit(owner, { ...board, ...next })

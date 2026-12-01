@@ -278,6 +278,19 @@ farbiges Element in Listen; alles andere bleibt ruhig.
 - **Schließen/Neuladen** einer laufenden Partie fragt nach (nicht im Live Tester); verloren geht nichts:
   „Deine Partien“ oben auf der Spieltisch-Seite führt mit „Weiterspielen“ zurück, Verpasstes kommt von
   den Mitspielern.
+- **Arena-Modus** (Knopf „Arena-Modus“ in der Spielleiste, gilt für alle am Tisch, Ereignis `arena`):
+  - *Kampf* (Schritt „Kampf“, `ArenaCombat`, rot umrandetes Panel über den Brettern): der Aktive tippt
+    Angreifer an (Ziel je Angreifer, „alle → X“), „Mit n angreifen“ tappt sie (nicht mit Wachsamkeit);
+    jeder Angegriffene ordnet seine ungetappten Kreaturen als Blocker zu (Hinweise Fliegend/Reichweite,
+    Bedrohlich) und bestätigt; „Schaden verrechnen“ (lib/table/combat.js: Erstschlag, Doppelschlag,
+    Trampelschaden, Todesberührung, Lebensverknüpfung, Unzerstörbar) → Leben/Commander-Schaden als
+    Ereignisse, Tote legt jeder Browser von seinem Brett ab (Commander in die Commandzone). Stärke/
+    Widerstand von Scryfall + Marken, im Panel per ± anpassbar (Pump-Zauber). „Nicht angreifen“ und
+    „Weiter zu Hauptphase 2“ springen weiter.
+  - *Antwortfenster* (online, `SpellStack`, unten rechts): Ausspielen aus Hand/Commandzone (keine
+    Länder) und „Wirken (Spontanzauber/Hexerei)“ öffnen bei allen anderen „X wirkt Y – Antworten /
+    Passen“ (15 s, dann automatisch passen); Stapel mit „wartet auf …“, der Wirkende kann
+    „neutralisiert“ setzen (Karte auf den Friedhof). Kartentexte führen die Spieler weiter selbst aus.
 - **Gegner-Board groß:** „⤢ Groß“ oder Klick aufs Spielfeld öffnet es bildschirmfüllend; Reiter bzw.
   ← → wechseln zwischen den Mitspielern, Esc schließt.
 - **Zugreihenfolge im Spiel ändern** nur über das kleine ⇅ neben „Runde“ – bewusst unauffällig.

@@ -89,6 +89,9 @@ const byTime = (a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1)
  *   order  – turn order (player ids); starts as the seating, cards may change it
  *   turn   – { player, round, startedAt }: whose turn it is, since when
  *   timer  – optional clock: { mode: 'turn' | 'game', minutes } or null; startedAt – game start
+ *   arena  – Arena mode on: combat with declared attackers/blockers and a response window
+ *   combat – this turn's combat (Arena mode): { id, turnKey, attacker, attackers, blocks, done, stats, result }
+ *   stack  – spells cast in Arena mode, newest last: { id, by, card, passed, responding, countered, ts }
  */
 export function foldGame(seats, events, startingLife = STARTING_LIFE) {
   const players = Object.fromEntries((seats || []).map(seat => [seat.playerId, {
@@ -104,6 +107,9 @@ export function foldGame(seats, events, startingLife = STARTING_LIFE) {
   let phase = events.some(event => event.type === 'turn') ? 'playing' : 'setup'
   let timer = null
   let startedAt = null
+  let arena = false
+  let combat = null
+  let stack = []
   const log = []
 
   for (const event of [...events].sort(byTime)) {
@@ -172,12 +178,67 @@ export function foldGame(seats, events, startingLife = STARTING_LIFE) {
       case 'note':
         // What a player did with their cards ("spielt Sol Ring") — log only.
         break
+      case 'arena':
+        arena = Boolean(event.value)
+        break
+      case 'attack':
+        // { turnKey, attackers: [creature + owner + target] } — an empty list: no attack this turn.
+        combat = { id: event.id, turnKey: event.turnKey, attacker: event.by, attackers: event.attackers || [], blocks: {}, done: {}, stats: {}, result: null }
+        if (!combat.attackers.length) continue
+        break
+      case 'block':
+        // { combatId, defender, blocks: { attackerIid: [blocker creatures] } }
+        if (!combat || combat.id !== event.combatId) continue
+        combat = { ...combat, blocks: { ...combat.blocks, ...(event.blocks || {}) }, done: { ...combat.done, [event.defender]: true } }
+        break
+      case 'combatStat':
+        // { combatId, iid, power, toughness } — a pump spell, an anthem … set by the players.
+        if (!combat || combat.id !== event.combatId) continue
+        combat = { ...combat, stats: { ...combat.stats, [event.iid]: { power: event.power, toughness: event.toughness } } }
+        continue
+      case 'combatDone':
+        // { combatId, result } — the damage was dealt (its life changes are their own events).
+        if (!combat || combat.id !== event.combatId) continue
+        combat = { ...combat, result: event.result || {} }
+        break
+      case 'cast':
+        // { card: { iid, name, image }, owner } — a spell on the stack; the others may respond.
+        stack = [...stack, { id: event.id, by: event.owner || event.by, card: event.card || {}, passed: {}, responding: {}, countered: false, ts: event.ts }]
+        break
+      case 'pass':
+      case 'respond':
+      case 'countered': {
+        const index = stack.findIndex(item => item.id === event.castId)
+        if (index === -1) continue
+        const item = stack[index]
+        const who = event.as || event.by
+        const next = event.type === 'pass'
+          ? { ...item, passed: { ...item.passed, [who]: true } }
+          : event.type === 'respond'
+            ? { ...item, responding: { ...item.responding, [who]: true } }
+            : { ...item, countered: true }
+        stack = stack.map((entry, i) => (i === index ? next : entry))
+        if (event.type === 'pass') continue
+        entry.card = item.card
+        entry.caster = item.by
+        break
+      }
       default:
         continue // unknown types (newer version) are skipped, never fatal
     }
     log.push(entry)
   }
-  return { players, monarch, order, turn, phase, log, timer, startedAt }
+  // Combat belongs to the turn it was declared in.
+  if (combat && combat.turnKey !== turn.key) combat = null
+  return { players, monarch, order, turn, phase, log, timer, startedAt, arena, combat, stack }
+}
+
+/**
+ * A spell still waiting for answers: every other player in the game must pass (or it was countered).
+ * `ids`: the players at the table.
+ */
+export function openSpells(state, ids) {
+  return (state.stack || []).filter(item => !item.countered && ids.some(id => id !== item.by && !state.players[id]?.out && !item.passed[id]))
 }
 
 /** Who comes after the active player in the turn order (skipping those who are out). */
