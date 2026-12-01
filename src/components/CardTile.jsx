@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import CardImage from './CardImage'
 
 const COLOR_VARS = {
   W: 'var(--w)',
@@ -30,7 +31,7 @@ export function CardZoomModal({ card, letters = [], onClose }) {
       >
         <div className="bg-black/20">
           {card.image ? (
-            <img src={card.image} alt={card.name} className="w-full h-auto" />
+            <CardImage name={card.name} src={card.image} className="w-full h-auto" />
           ) : (
             <div className="aspect-[5/7] flex items-center justify-center text-cmd-muted">Kein Bild gefunden</div>
           )}
@@ -83,7 +84,7 @@ export default function CardTile({ card, onClick, size = 'default' }) {
         style={{ aspectRatio: '5 / 7', marginBottom: isSmall ? 6 : 10 }}
       >
         {card.image ? (
-          <img src={card.image} alt={card.name} className="w-full h-full object-cover" loading="lazy" />
+          <CardImage name={card.name} src={card.image} className="w-full h-full object-cover" loading="lazy" />
         ) : (
           <span className="text-cmd-muted text-xs px-2 text-center">Kein Bild gefunden</span>
         )}

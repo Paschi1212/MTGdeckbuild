@@ -8,6 +8,7 @@ import { readApiError } from '../lib/apiError'
 import { BASIC_LAND_NAMES } from '../lib/cardType'
 import { useAiJobProgress, describeAiProgress } from '../hooks/useAiJobProgress'
 import { useCommanderColors } from './CommanderColors'
+import CardImage from './CardImage'
 
 // check-cards takes up to 400 cards per request; a big friend's binder is checked in parts.
 const CHUNK = 400
@@ -187,7 +188,7 @@ export default function FriendCardSearch({ commander, deckName, storageKey, deck
                 {result.picks.map(pick => (
                   <li key={pick.card} className="flex gap-3 py-3" style={{ borderColor: 'var(--color-border)' }}>
                     {pick.image
-                      ? <img src={pick.image} alt="" loading="lazy" className="w-16 flex-shrink-0 self-start" style={{ borderRadius: 4 }} />
+                      ? <CardImage name={pick.card} src={pick.image} alt="" loading="lazy" className="w-16 flex-shrink-0 self-start" style={{ borderRadius: 4 }} />
                       : <span className="w-16 h-[90px] flex-shrink-0" style={{ background: 'var(--color-surface)', borderRadius: 4 }} />}
                     <div className="min-w-0 text-sm">
                       <div className="font-semibold text-fg">

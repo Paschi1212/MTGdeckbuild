@@ -5,6 +5,7 @@ import { MODES, sortPool } from '../../lib/draft/packs'
 import { saveDraftDeck } from '../../lib/draftDecks'
 import ManaCost from '../ManaCost'
 import PoolStats, { pipCounts } from './PoolStats'
+import CardImage from '../CardImage'
 
 const BASICS = [
   { name: 'Plains', color: 'W', label: 'Ebene' },
@@ -127,7 +128,7 @@ export default function DraftDeckBuilder({ draftId, me, view, isHost, draft, onH
       style={{ outline: inDeck && outside(card.ci) ? '2px solid var(--r)' : 'none', outlineOffset: 1, borderRadius: 6 }}
     >
       {card.img
-        ? <img src={card.img} alt={card.n} loading="lazy" className="w-full block" style={{ borderRadius: 6 }} />
+        ? <CardImage name={card.n} src={card.img} loading="lazy" className="w-full block" style={{ borderRadius: 6 }} />
         : <span className="flex items-center justify-center text-center text-[11px] p-1 aspect-[5/7]" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 6 }}>{card.n}</span>}
       <VariantBadge card={card} small />
     </button>

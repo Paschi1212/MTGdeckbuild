@@ -9,6 +9,7 @@ import { readApiError } from '../lib/apiError'
 import { useAiMode } from '../hooks/useAiMode'
 import { useAiJobProgress, describeAiProgress } from '../hooks/useAiJobProgress'
 import ManaCost from '../components/ManaCost'
+import CardImage from '../components/CardImage'
 
 const JOB_KEY = 'cardfit'
 const LAST_KEY = 'mtg_card_fit_last'
@@ -367,7 +368,7 @@ export default function CardFitPage() {
                     return (
                       <li key={pick.card} className="flex gap-3 py-3" style={{ borderColor: 'var(--color-border)' }}>
                         {pick.image
-                          ? <img src={pick.image} alt="" loading="lazy" className="w-16 flex-shrink-0 self-start" style={{ borderRadius: 4 }} />
+                          ? <CardImage name={pick.card} src={pick.image} alt="" loading="lazy" className="w-16 flex-shrink-0 self-start" style={{ borderRadius: 4 }} />
                           : <span className="w-16 h-[90px] flex-shrink-0" style={{ background: 'var(--color-surface)', borderRadius: 4 }} />}
                         <div className="min-w-0 text-sm">
                           <div className="font-semibold text-fg">

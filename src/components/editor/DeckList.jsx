@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import ManaCost from '../ManaCost'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
+import CardImage from '../CardImage'
 
 const PREVIEW_WIDTH = 230
 const PREVIEW_HEIGHT = 320
@@ -154,7 +155,7 @@ function ImageTile({ card, cutReason, onUpdateCount, onRemove, onMove, onZoom, d
         aria-label={`${card.name} vergrößern`}
       >
         {card.image
-          ? <img src={card.image} alt="" loading="lazy" className="w-full h-full object-cover" />
+          ? <CardImage name={card.name} src={card.image} alt="" loading="lazy" className="w-full h-full object-cover" />
           : <span className="absolute inset-0 flex items-center justify-center p-2 text-xs text-center" style={{ color: 'var(--color-text-secondary)' }}>{card.name}</span>}
         {card.count > 1 && (
           <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 text-xs font-bold tabular-nums" style={{ background: 'rgba(0,0,0,0.78)', color: '#fff', borderRadius: 3 }}>

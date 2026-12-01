@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CARD_COUNTERS, counterLabel } from '../../lib/table/board'
+import CardImage from '../CardImage'
 
 // "Marken …" for one card on your battlefield: the usual counters with −/+, plus any other
 // kind by name (e.g. "Öl", "Wissen"). Changes apply at once and everyone sees them on the card.
@@ -30,7 +31,7 @@ export default function CounterEditor({ card, onChange, onClose }) {
         aria-label={`Marken auf ${card.name}`}
       >
         <div className="flex items-center gap-3">
-          {card.image && <img src={card.image} alt="" className="w-14 flex-shrink-0" style={{ borderRadius: 4 }} />}
+          {card.image && <CardImage name={card.token ? null : card.name} src={card.image} alt="" className="w-14 flex-shrink-0" style={{ borderRadius: 4 }} />}
           <div className="min-w-0">
             <h3 className="font-bold text-fg leading-tight">Marken</h3>
             <p className="text-sm truncate" style={{ color: 'var(--color-text-secondary)' }}>{card.name}</p>

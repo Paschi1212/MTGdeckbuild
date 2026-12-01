@@ -1,3 +1,4 @@
+import CardImage from './CardImage'
 // "Folgefenster" for a commander search — a grid with real card images, so picking between
 // several versions of the same character (e.g. multiple commander-eligible Vraska
 // planeswalkers) doesn't come down to guessing from bare names alone.
@@ -34,7 +35,7 @@ export default function CommanderSearchResultsModal({ query, results, onSelect, 
                 >
                   <div className="aspect-[5/7] w-full bg-black/30">
                     {card.image && (
-                      <img src={card.image} alt={card.name} className="w-full h-full object-cover" loading="lazy" />
+                      <CardImage name={card.name} src={card.image} className="w-full h-full object-cover" loading="lazy" />
                     )}
                   </div>
                   <div className="text-xs text-fg font-medium p-2 truncate" title={card.name}>

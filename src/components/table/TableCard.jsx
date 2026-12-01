@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { BF_W, BF_H, CARD_W, counterLabel, roman } from '../../lib/table/board'
+import CardImage from '../CardImage'
 
 // What a card's counters read like on the table: "+3/+3", "Loyalität 4", "Ladung 2".
 function counterBadges(counters, saga = 0) {
@@ -44,7 +45,7 @@ export function TableCard({ card, width, interactive = false, onPointerDown, onC
         style={{ width, height, transform: `translate(-50%, -50%) rotate(${(card.tapped ? 90 : 0) + (card.rotated ? 180 : 0)}deg)`, transition: 'transform 0.15s ease' }}
       >
         {card.image ? (
-          <img src={card.image} alt={card.name} draggable={false} className="w-full h-full object-cover block" style={{ borderRadius: radius, boxShadow: '0 1px 3px rgba(0,0,0,0.5)' }} />
+          <CardImage name={card.token ? null : card.name} src={card.image} draggable={false} className="w-full h-full object-cover block" style={{ borderRadius: radius, boxShadow: '0 1px 3px rgba(0,0,0,0.5)' }} />
         ) : (
           <div
             className="w-full h-full flex items-center justify-center text-center leading-tight p-1"
@@ -186,7 +187,8 @@ export function HoverPreview({ preview }) {
   const left = preview.x + 24 + width > window.innerWidth ? preview.x - 24 - width : preview.x + 24
   const top = Math.min(Math.max(preview.y - height / 2, 8), window.innerHeight - height - 8)
   return (
-    <img
+    <CardImage
+      name={preview.card.token ? null : preview.card.name}
       src={preview.card.image}
       alt=""
       className="fixed z-[120] pointer-events-none"

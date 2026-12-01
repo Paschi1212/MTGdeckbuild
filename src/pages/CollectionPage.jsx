@@ -5,6 +5,7 @@ import { loadCollection } from '../lib/collection'
 import { loadSecondaryCollections } from '../lib/secondaryCollections'
 import { loadCardData } from '../lib/cardData'
 import { canBeCommander } from '../lib/cardType'
+import CardImage from '../components/CardImage'
 
 const COLOR_OPTIONS = [
   { id: 'W', hex: '#F8F6D8' },
@@ -79,7 +80,7 @@ function CardModal({ card, resolved, copies, onClose, onPrev, onNext }) {
       >
         <div className="bg-black/20">
           {resolved?.image ? (
-            <img src={resolved.image} alt={card.name} className="w-full h-auto" />
+            <CardImage name={card.name} src={resolved.image} className="w-full h-auto" />
           ) : (
             <div className="aspect-[5/7] flex items-center justify-center text-cmd-muted">Kein Bild gefunden</div>
           )}

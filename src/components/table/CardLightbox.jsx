@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { counterLabel } from '../../lib/table/board'
+import CardImage from '../CardImage'
 
 // One card big enough to read every word — from the card menu ("Groß anzeigen") or a right-click
 // on someone else's card. Click anywhere or Esc closes it. Double-faced cards: "Andere Seite
@@ -26,9 +27,10 @@ export default function CardLightbox({ card, onClose }) {
       onContextMenu={(event) => { event.preventDefault(); onClose() }}
     >
       {face.image ? (
-        <img
-          src={face.image.replace('/normal/', '/large/')}
-          alt={face.name}
+        <CardImage
+          name={card.token ? null : face.name}
+          src={face.image}
+          large
           className="block max-w-[92vw] w-auto"
           style={{ height: 'min(80vh, 700px)', borderRadius: 18, boxShadow: '0 12px 40px rgba(0,0,0,0.6)', transform: face.rotated ? 'rotate(180deg)' : 'none' }}
         />

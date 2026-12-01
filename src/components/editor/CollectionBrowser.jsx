@@ -3,6 +3,7 @@ import { loadCardData } from '../../lib/cardData'
 import { locationsFromIndex, formatCardLocations } from '../../lib/collection'
 import { canBeCommander } from '../../lib/cardType'
 import ManaCost from '../ManaCost'
+import CardImage from '../CardImage'
 
 const TYPES = [
   ['Creature', 'Kreatur'], ['Instant', 'Spontanzauber'], ['Sorcery', 'Hexerei'], ['Artifact', 'Artefakt'],
@@ -268,7 +269,7 @@ export default function CollectionBrowser({ collection, availableQuantities, loc
                         <div className="relative">
                           <button type="button" onClick={() => onZoom({ name: row.name, image: info?.image || null })} className="block w-full" aria-label={`${row.name} groß anzeigen`}>
                             {info?.image
-                              ? <img src={info.image} alt="" loading="lazy" className="w-full block" style={{ borderRadius: 7 }} />
+                              ? <CardImage name={row.name} src={info.image} alt="" loading="lazy" className="w-full block" style={{ borderRadius: 7 }} />
                               : <span className="flex items-center justify-center text-center text-xs p-2 aspect-[5/7]" style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border)', borderRadius: 7, color: 'var(--color-text)' }}>{row.name}</span>}
                           </button>
                           <button

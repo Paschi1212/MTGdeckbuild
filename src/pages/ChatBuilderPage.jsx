@@ -5,6 +5,7 @@ import { loadCollection, getAvailableQuantities, getAvailableCardNames } from '.
 import { BASIC_LAND_NAMES, classifyType } from '../lib/cardType'
 import { getSecondaryAvailability } from '../lib/secondaryCollections'
 import { saveDraftDeck } from '../lib/draftDecks'
+import CardImage from '../components/CardImage'
 
 const TYPE_ORDER = ['Creature', 'Planeswalker', 'Battle', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Land', 'Sonstige']
 // Every free card — the build should see the whole collection, not a slice of it.
@@ -249,7 +250,7 @@ export default function ChatBuilderPage({ initialCommander, initialMessage, init
           {commanderCard ? (
             <div className="card flex gap-4 items-center">
               {commanderCard.image && (
-                <img src={commanderCard.image} alt={commanderCard.name} className="w-16 h-auto rounded-lg flex-shrink-0" />
+                <CardImage name={commanderCard.name} src={commanderCard.image} className="w-16 h-auto rounded-lg flex-shrink-0" />
               )}
               <div>
                 <div className="text-xs text-cmd-muted uppercase tracking-wide">Commander</div>
@@ -319,7 +320,7 @@ export default function ChatBuilderPage({ initialCommander, initialMessage, init
                         >
                           <div className="w-7 h-10 rounded overflow-hidden bg-black/30 flex-shrink-0">
                             {card.image && (
-                              <img src={card.image} alt={card.name} className="w-full h-full object-cover" loading="lazy" />
+                              <CardImage name={card.name} src={card.image} className="w-full h-full object-cover" loading="lazy" />
                             )}
                           </div>
                           <div className="flex-1 min-w-0">

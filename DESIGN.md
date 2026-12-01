@@ -62,6 +62,17 @@ Symbole.
 - In `.play-mat` schalten die Tokens auf hell-auf-dunkel um – Beschriftungen, Stapel und Menüs
   in der Matte folgen automatisch. Die Vorschauen auf der Einstellungsseite nutzen dieselben Klassen.
 
+## Kartensprache (Einstellungen, src/lib/cardLanguage.js, src/components/CardImage.jsx)
+
+- Englisch (Standard) oder Deutsch, pro Gerät. Nur die Bilder wechseln (und der gedruckte deutsche
+  Name als alt-Text); intern bleiben die englischen Namen – Suche, Decklisten, EDHREC, Importe, Spieltisch.
+- Jedes Kartenbild läuft über `<CardImage name src>`: bei Deutsch sammelt es die Namen der gerade
+  gezeigten Karten (120 ms), fragt sie gebündelt bei `/.netlify/functions/german-cards` an (Scryfall
+  `lang:de (!"A" or !"B")`, ganze Kartennamen vor Seitennamen) und merkt sich die Antworten 30 Tage
+  (IndexedDB `mtg-card-de`). Kein deutscher Druck oder Ladefehler → englisches Bild.
+- Am Spieltisch sieht jeder seine eigene Wahl (übertragen werden die englischen Bilder). Spielmarken
+  und Commander-Artcrops in Kopfleisten bleiben englisch.
+
 ## Signaturelement
 
 **Manakosten als Pips** (`src/components/ManaCost.jsx`): jede Karte zeigt ihre Kosten wie gedruckt –

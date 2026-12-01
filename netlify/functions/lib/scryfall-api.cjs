@@ -425,7 +425,81 @@ async function searchCardNames(query) {
   }
 }
 
+/**
+ * German printings for card names (English, as everywhere in the app): { [name]: { image,
+ * printedName } | null } — null when Scryfall has no German print (Secret Lair, many Universes
+ * Beyond and promos are English only). A name of one face ("Insectile Aberration") gets that face.
+ * Several names per search (`lang:de (!"A" or !"B")`), paced like every Scryfall call; kept for a week.
+ */
+const GERMAN_TTL = 7 * 24 * 60 * 60 * 1000
+const MAX_QUERY_CHARS = 700
+
+async function getGermanPrints(names) {
+  const unique = [...new Set(names.filter(name => typeof name === 'string' && name.trim()).map(name => name.trim()))]
+  const result = {}
+  const todo = []
+  for (const name of unique) {
+    const cached = cache.get(`de:${name.toLowerCase()}`)
+    if (cached && Date.now() - cached.timestamp < GERMAN_TTL) result[name] = cached.data
+    else todo.push(name)
+  }
+
+  // Exact-name searches, as many per request as fit into the query.
+  const batches = []
+  let batch = []
+  let length = 0
+  for (const name of todo) {
+    const term = `!"${name.split(' // ')[0].replace(/"/g, '')}"`
+    if (batch.length && (length + term.length + 4 > MAX_QUERY_CHARS || batch.length >= 25)) { batches.push(batch); batch = []; length = 0 }
+    batch.push({ name, term })
+    length += term.length + 4
+  }
+  if (batch.length) batches.push(batch)
+
+  for (const group of batches) {
+    if (isScryfallBlocked()) break
+    const q = `lang:de (${group.map(entry => entry.term).join(' or ')})`
+    // lower-case English name → { image, printedName }. A whole card's name wins over a face of
+    // another card with the same name ("Swords to Plowshares" is also the second half of a newer card).
+    const found = new Map()
+    const byFace = new Map()
+    let url = `${SCRYFALL_BASE}/cards/search?q=${encodeURIComponent(q)}&unique=cards`
+    try {
+      for (let page = 0; url && page < 3; page++) {
+        const response = await fetchWithRetry(url, { headers: SCRYFALL_HEADERS })
+        if (response.status === 404) break // none of them in German
+        if (!response.ok) throw new Error(`Scryfall ${response.status}`)
+        const data = await response.json()
+        for (const card of data.data || []) {
+          const faces = card.card_faces || []
+          const frontImage = card.image_uris?.normal ?? faces[0]?.image_uris?.normal
+          const whole = { image: frontImage, printedName: card.printed_name || faces.map(f => f.printed_name).filter(Boolean).join(' // ') || null }
+          if (!found.has(card.name.toLowerCase())) found.set(card.name.toLowerCase(), whole)
+          faces.forEach((face, index) => {
+            const image = card.image_uris ? frontImage : face.image_uris?.normal
+            if (face.name && image && !byFace.has(face.name.toLowerCase())) byFace.set(face.name.toLowerCase(), { image, printedName: face.printed_name || null, ...(index > 0 && card.image_uris ? { rotated: card.layout === 'flip' } : {}) })
+          })
+        }
+        url = data.has_more ? data.next_page : null
+      }
+    } catch (error) {
+      console.error('[Scryfall] German prints:', error.message)
+      continue // not cached — asked again next time
+    }
+    for (const { name } of group) {
+      const lower = name.toLowerCase()
+      const front = name.split(' // ')[0].toLowerCase()
+      const hit = found.get(lower) || byFace.get(lower) || found.get(front) || byFace.get(front) || null
+      const data = hit?.image ? hit : null
+      result[name] = data
+      cache.set(`de:${name.toLowerCase()}`, { data, timestamp: Date.now() })
+    }
+  }
+  return result
+}
+
 module.exports = {
+  getGermanPrints,
   SCRYFALL_BASE,
   SCRYFALL_HEADERS,
   fetchWithRetry,

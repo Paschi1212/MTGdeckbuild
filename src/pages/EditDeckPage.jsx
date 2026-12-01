@@ -19,6 +19,7 @@ import CollectionBrowser from '../components/editor/CollectionBrowser'
 import ManaCost from '../components/ManaCost'
 import CommanderSearchInput from '../components/CommanderSearchInput'
 import { useCommanderColors, ColorPips } from '../components/CommanderColors'
+import CardImage from '../components/CardImage'
 
 const CMC_BUCKETS = ['0', '1', '2', '3', '4', '5', '6', '7+']
 const DECK_TARGET = 99
@@ -852,7 +853,7 @@ export default function EditDeckPage(embeddedState) {
         <div className="flex items-center gap-3 lg:gap-6">
           {commanderCard?.image && (
             <button type="button" onClick={() => setZoomedCard(commanderCard)} className="flex-shrink-0" aria-label={`${commanderCard.name} vergrößern`}>
-              <img src={commanderCard.image} alt="" className="w-9 md:w-10 rounded-sm block" />
+              <CardImage name={commanderCard.name} src={commanderCard.image} alt="" className="w-9 md:w-10 rounded-sm block" />
             </button>
           )}
           <div className="min-w-0 flex-1">

@@ -4,6 +4,7 @@ import CardSearch from '../components/editor/CardSearch'
 import { useCommanderColors, ColorPips, colorIdentityLabel } from '../components/CommanderColors'
 import { loadCommanderCard } from '../lib/table/decks'
 import { loadCollection, getAvailableQuantities } from '../lib/collection'
+import CardImage from '../components/CardImage'
 
 const POWER_LEVELS = [
   ['Casual', 'Thema und Spaß vor Effizienz'],
@@ -155,7 +156,7 @@ export default function StrategyPage() {
   return (
     <div className="max-w-3xl mx-auto">
       <header className="flex items-center gap-4 mb-6">
-        {commanderCard?.image && <img src={commanderCard.image} alt="" className="w-16 rounded-md flex-shrink-0" />}
+        {commanderCard?.image && <CardImage name={commanderCard.name} src={commanderCard.image} alt="" className="w-16 rounded-md flex-shrink-0" />}
         <div className="min-w-0">
           <p className="text-sm m-0" style={{ color: 'var(--color-text-muted)' }}>Neues Deck</p>
           <h1 className="m-0 truncate">{commanderCard?.name || commander}</h1>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { CARD_LANGUAGES, setCardLanguage, useCardLanguage } from '../lib/cardLanguage'
 import { STYLES, TABLE_LOOKS, getStyle, getTableLook, setStyle, setTableLook, subscribeAppearance, preloadStyleFonts } from '../lib/appearance'
 import { useTheme } from '../hooks/useTheme'
 
@@ -92,6 +93,7 @@ function TablePreview({ id }) {
 export default function SettingsPage() {
   const [style, setStyleState] = useState(getStyle)
   const [table, setTableState] = useState(getTableLook)
+  const cardLanguage = useCardLanguage()
   const { theme, setTheme, followsSystem } = useTheme()
 
   useEffect(() => {
@@ -105,7 +107,7 @@ export default function SettingsPage() {
     <div className="max-w-4xl mx-auto">
       <h1>Einstellungen</h1>
       <p className="mb-8 -mt-2" style={{ color: 'var(--color-text-secondary)' }}>
-        Wie die Seite auf diesem Gerät aussieht. Änderungen gelten sofort; deine Daten bleiben davon unberührt.
+        Wie die Seite auf diesem Gerät aussieht – auch in welcher Sprache die Karten erscheinen. Änderungen gelten sofort; deine Daten bleiben davon unberührt.
       </p>
 
       <section className="mb-10">
@@ -141,6 +143,35 @@ export default function SettingsPage() {
           ))}
         </div>
         <p className="text-sm mt-2" style={{ color: 'var(--color-text-muted)' }}>Jeder Stil hat eine helle und eine dunkle Fassung.</p>
+      </section>
+
+      <section className="mb-10">
+        <h2>Kartensprache</h2>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kartensprache">
+          {CARD_LANGUAGES.map(option => (
+            <button
+              key={option.id}
+              type="button"
+              role="radio"
+              aria-checked={cardLanguage === option.id}
+              onClick={() => setCardLanguage(option.id)}
+              title={option.hint}
+              className="px-5 min-h-[44px] text-sm font-semibold"
+              style={{
+                background: cardLanguage === option.id ? 'var(--color-accent)' : 'var(--color-surface)',
+                color: cardLanguage === option.id ? 'var(--color-bg)' : 'var(--color-text)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 'var(--radius-sm)'
+              }}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <p className="text-sm mt-2" style={{ color: 'var(--color-text-muted)' }}>
+          {CARD_LANGUAGES.find(option => option.id === cardLanguage)?.hint} Gilt für die Kartenbilder überall – Sammlung, Decks,
+          Draft und Spieltisch (deine Mitspieler sehen ihre eigene Wahl). Suche, Decklisten und Importe bleiben bei den englischen Namen.
+        </p>
       </section>
 
       <section className="mb-10">

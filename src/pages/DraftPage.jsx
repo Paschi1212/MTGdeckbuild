@@ -12,6 +12,7 @@ import DraftDeckBuilder from '../components/draft/DraftDeckBuilder'
 import DraftPod from '../components/draft/DraftPod'
 import PoolStats from '../components/draft/PoolStats'
 import { secondsForPick } from '../lib/draft/engine'
+import CardImage from '../components/CardImage'
 
 const RARITY_LABEL = { m: 'Mythic', r: 'Rare', u: 'Uncommon', c: 'Common' }
 
@@ -253,7 +254,7 @@ function DraftBoard({ view, meId, onPick, onHover }) {
                       style={{ outline: on ? '3px solid var(--gold)' : 'none', outlineOffset: 2, borderRadius: 9, transition: 'opacity 0.15s ease' }}
                     >
                       {card.img
-                        ? <img src={card.img} alt={card.n} loading="lazy" className="w-full block" style={{ borderRadius: 9, opacity: dimmed ? 0.45 : 1 }} />
+                        ? <CardImage name={card.n} src={card.img} loading="lazy" className="w-full block" style={{ borderRadius: 9, opacity: dimmed ? 0.45 : 1 }} />
                         : <span className="flex items-center justify-center text-center text-xs p-2 aspect-[5/7]" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 9 }}>{card.n}</span>}
                       {on && (
                         <span className="absolute -top-2 left-1/2 -translate-x-1/2 text-[11px] font-bold px-2 py-0.5 whitespace-nowrap" style={{ background: 'var(--gold)', color: '#1d1f24', borderRadius: 3 }}>
