@@ -4,6 +4,7 @@ import { randomId } from '../../lib/table/realtime'
 import { saveGameRecord } from '../../lib/table/game'
 import { STORAGE_FULL } from '../../lib/table/solo'
 import { loadCommanderCard, deckCardCount, groupDecksByOwner } from '../../lib/table/decks'
+import ModePicker from './ModePicker'
 
 const MAX_SEATS = 6
 
@@ -17,6 +18,7 @@ export default function PracticeSetup({ decks }) {
   const [picked, setPicked] = useState([])
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState(null)
+  const [gameMode, setGameMode] = useState('standard')
 
   const toggle = (key) => setPicked(prev => (prev.includes(key)
     ? prev.filter(k => k !== key)
@@ -42,6 +44,7 @@ export default function PracticeSetup({ decks }) {
     const gameId = `probe-${randomId(8)}`
     const saved = saveGameRecord(gameId, {
       practice: true,
+      mode: gameMode,
       seats,
       startedAt: Date.now(),
       events: [],
@@ -94,6 +97,10 @@ export default function PracticeSetup({ decks }) {
                 </ul>
               </div>
             ))}
+          </div>
+          <div>
+            <span className="text-sm block mb-1" style={{ color: 'var(--color-text-secondary)' }}>Spielmodus</span>
+            <ModePicker value={gameMode} onChange={setGameMode} disabled={{ treachery: 'Treachery braucht für jeden ein eigenes Gerät – nicht am Probetisch' }} />
           </div>
           <button type="button" onClick={start} disabled={picked.length < 2 || starting} className="btn-primary w-full min-h-[44px]">
             {starting ? 'Decke den Tisch …' : picked.length < 2 ? 'Mindestens 2 Decks wählen' : `Probetisch mit ${picked.length} Decks starten`}

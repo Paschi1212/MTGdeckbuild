@@ -7,6 +7,7 @@ import { loadOwnDecks, fetchBorrowedDecks } from '../lib/table/decks'
 import { listGameRecords, forgetGameRecord } from '../lib/table/game'
 import PracticeSetup from '../components/table/PracticeSetup'
 import DeckLocksPanel from '../components/table/DeckLocksPanel'
+import ModePicker, { modeLabel } from '../components/table/ModePicker'
 
 
 // "Spieltisch": open lobbies of everyone on the site, live — join one or open your own.
@@ -46,6 +47,14 @@ export default function TablePage({ user }) {
   const [name, setName] = useState(`Runde von ${me.name}`)
   const [maxPlayers, setMaxPlayers] = useState(4)
   const [isPrivate, setIsPrivate] = useState(false)
+  const [gameMode, setGameMode] = useState('standard')
+  // Treachery is played with 4 to 8.
+  const playerChoices = gameMode === 'treachery' ? [4, 5, 6, 7, 8] : MAX_PLAYERS_CHOICES
+  const chooseMode = (mode) => {
+    setGameMode(mode)
+    if (mode === 'treachery') setMaxPlayers(n => Math.max(n, 4))
+    else setMaxPlayers(n => Math.min(n, MAX_PLAYERS_CHOICES[MAX_PLAYERS_CHOICES.length - 1]))
+  }
   const own = useMemo(() => loadOwnDecks(), [])
   // Friends' decks — playable at the practice table too.
   const [friendsDecks, setFriendsDecks] = useState([])
@@ -54,7 +63,7 @@ export default function TablePage({ user }) {
   const createLobby = (event) => {
     event.preventDefault()
     const lobbyId = randomId()
-    rememberHosting(lobbyId, { name: name.trim() || `Runde von ${me.name}`, maxPlayers, private: isPrivate, createdAt: Date.now() })
+    rememberHosting(lobbyId, { name: name.trim() || `Runde von ${me.name}`, maxPlayers, private: isPrivate, gameMode, createdAt: Date.now() })
     navigate(`/spieltisch/${lobbyId}`)
   }
 
@@ -110,6 +119,7 @@ export default function TablePage({ user }) {
                       <div className="font-semibold text-fg">{lobby.name}</div>
                       <div className="text-xs mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
                         Gastgeber {lobby.hostName} · <span className="tabular-nums">{players.length}/{lobby.maxPlayers}</span> Spieler
+                        {lobby.gameMode && lobby.gameMode !== 'standard' && <> · <strong className="font-semibold" style={{ color: 'var(--color-text-secondary)' }}>{modeLabel(lobby.gameMode)}</strong></>}
                       </div>
                       {players.length > 0 && (
                         <div className="text-sm mt-2 leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
@@ -140,9 +150,13 @@ export default function TablePage({ user }) {
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="w-full text-fg rounded-xl p-2.5 text-sm" />
           </label>
           <div>
+            <span className="text-sm block mb-1" style={{ color: 'var(--color-text-secondary)' }}>Spielmodus</span>
+            <ModePicker value={gameMode} onChange={chooseMode} />
+          </div>
+          <div>
             <span className="text-sm block mb-1" style={{ color: 'var(--color-text-secondary)' }}>Spieler</span>
             <div className="flex gap-2">
-              {MAX_PLAYERS_CHOICES.map(n => (
+              {playerChoices.map(n => (
                 <button
                   key={n}
                   type="button"

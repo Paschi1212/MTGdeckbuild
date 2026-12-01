@@ -96,7 +96,7 @@ const byTime = (a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1)
  *   combat – this turn's combat (Arena mode): { id, turnKey, attacker, attackers, blocks, done, stats, result }
  *   stack  – spells cast in Arena mode, newest last: { id, by, card, passed, responding, countered, ts }
  */
-export function foldGame(seats, events, startingLife = STARTING_LIFE) {
+export function foldGame(seats, events, startingLife = STARTING_LIFE, initialMode = 'standard') {
   const players = Object.fromEntries((seats || []).map(seat => [seat.playerId, {
     life: startingLife, counters: {}, commanderDamage: {}, tax: 0, out: false, kept: false
   }]))
@@ -110,7 +110,8 @@ export function foldGame(seats, events, startingLife = STARTING_LIFE) {
   let phase = events.some(event => event.type === 'turn') ? 'playing' : 'setup'
   let timer = null
   let startedAt = null
-  let mode = 'standard'
+  // Chosen before the game (lobby / practice table); older games switched it with events.
+  let mode = ['standard', 'arena', 'treachery'].includes(initialMode) ? initialMode : 'standard'
   let treachery = { keys: {}, deal: null, unveiled: {} }
   let combat = null
   let stack = []
@@ -328,7 +329,7 @@ export function useGame(gameId, me) {
   }, [gameId])
 
   // Adds events not seen yet (and the seating, if this browser had none).
-  const merge = useCallback((incoming = [], seats = null, startedAt = null) => {
+  const merge = useCallback((incoming = [], seats = null, startedAt = null, mode = null) => {
     const current = recordRef.current
     const known = new Set((current?.events || []).map(event => event.id))
     const fresh = incoming.filter(event => event?.id && !known.has(event.id))
@@ -337,6 +338,7 @@ export function useGame(gameId, me) {
       ...(current || {}),
       seats: current?.seats || seats,
       startedAt: current?.startedAt || startedAt,
+      mode: current?.mode || mode || undefined,
       events: [...(current?.events || []), ...fresh]
     })
   }, [commit])
@@ -354,7 +356,7 @@ export function useGame(gameId, me) {
       if (!current?.seats) return
       const events = current.events || []
       for (let i = 0; i < Math.max(events.length, 1); i += SYNC_CHUNK) {
-        channelRef.current?.send('sync-reply', { to: playerId, seats: current.seats, startedAt: current.startedAt, events: events.slice(i, i + SYNC_CHUNK) })
+        channelRef.current?.send('sync-reply', { to: playerId, seats: current.seats, startedAt: current.startedAt, mode: current.mode, events: events.slice(i, i + SYNC_CHUNK) })
       }
     }
     const channel = joinChannel(`game:${gameId}`, {
@@ -375,7 +377,7 @@ export function useGame(gameId, me) {
           // Boards are sent whole: the newcomer just needs everyone's latest one.
           if (myBoardRef.current) channelRef.current?.send('board', myBoardRef.current)
         },
-        'sync-reply': ({ to, seats, startedAt, events }) => { if (to === me.playerId) merge(events || [], seats, startedAt) },
+        'sync-reply': ({ to, seats, startedAt, mode, events }) => { if (to === me.playerId) merge(events || [], seats, startedAt, mode) },
         react: (raw) => showReactionRef.current(raw)
       }
     })
@@ -422,7 +424,7 @@ export function useGame(gameId, me) {
   }, [me.playerId])
 
   // A draft game starts at 20 life (40 in a commander draft) — set by the draft (record.startingLife).
-  const state = useMemo(() => foldGame(record?.seats, record?.events || [], record?.startingLife || STARTING_LIFE), [record])
+  const state = useMemo(() => foldGame(record?.seats, record?.events || [], record?.startingLife || STARTING_LIFE, record?.mode), [record])
 
   return { record, state, online: practice ? (record?.seats || []) : online, status, dispatch, boards, publishBoard, practice, reactions, sendReaction }
 }

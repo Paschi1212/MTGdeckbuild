@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
-import { useLobby, hostingSettings, forgetHosting } from '../lib/table/lobby'
+import { useLobby, hostingSettings, forgetHosting, rememberHosting } from '../lib/table/lobby'
 import { useGame, loadGameRecord, saveGameRecord, nextTurn, nextStep, TURN_STEPS } from '../lib/table/game'
 import { loadOwnDecks, fetchBorrowedDecks, groupDecksByOwner, loadCommanderCard, deckCardCount, artCrop } from '../lib/table/decks'
 import { firstName, rememberPlayers } from '../lib/table/players'
@@ -17,7 +17,8 @@ import BoardZoom from '../components/table/BoardZoom'
 import CleanupDiscard, { MAX_HAND_SIZE } from '../components/table/CleanupDiscard'
 import TableTimer from '../components/table/TableTimer'
 import CardLightbox from '../components/table/CardLightbox'
-import ModePicker from '../components/table/ModePicker'
+import ModePicker, { ModeBadge } from '../components/table/ModePicker'
+import { MIN_PLAYERS as TREACHERY_MIN, MAX_PLAYERS as TREACHERY_MAX } from '../lib/table/treachery'
 import TreacheryPanel from '../components/table/TreacheryPanel'
 import ReactionPicker from '../components/table/ReactionPicker'
 import ReactionLayer from '../components/table/ReactionLayer'
@@ -56,7 +57,7 @@ function CommanderThumb({ image, size = 'md' }) {
 
 function LobbyView({ lobbyId, me, onStarted, onSpectate }) {
   const navigate = useNavigate()
-  const hosting = useMemo(() => hostingSettings(lobbyId), [lobbyId])
+  const [hosting, setHosting] = useState(() => hostingSettings(lobbyId))
   const own = useMemo(() => loadOwnDecks(), [])
   const [borrowed, setBorrowed] = useState([])
   const [deckKey, setDeckKey] = useState('')
@@ -88,6 +89,7 @@ function LobbyView({ lobbyId, me, onStarted, onSpectate }) {
     saveGameRecord(lobbyId, {
       seats: payload.seats,
       startedAt: payload.startedAt,
+      mode: payload.gameMode || 'standard',
       events: [],
       // The full list of the deck this player brought — for the card table (step 2).
       myDeck: mySeat && selected ? { label: selected.label, commander: selected.commander, cards: selected.cards } : null
@@ -155,6 +157,15 @@ function LobbyView({ lobbyId, me, onStarted, onSpectate }) {
   const overCapacity = myIndex >= maxPlayers
   const readyCount = members.filter(member => member.ready).length
   const canReady = Boolean(selected && (commanderCard?.name || selected.commander) && deckCardCount(selected) > 0)
+  // The game mode: the host chose it when opening the lobby and can still change it here.
+  const gameMode = (isHost ? hosting?.gameMode : lobby?.gameMode) || 'standard'
+  const setGameMode = (mode) => {
+    const next = { ...hosting, gameMode: mode, maxPlayers: mode === 'treachery' ? Math.max(hosting.maxPlayers || 4, TREACHERY_MIN) : hosting.maxPlayers }
+    rememberHosting(lobbyId, next)
+    setHosting(next)
+  }
+  const seatedReady = Math.min(readyCount, maxPlayers)
+  const treacheryBlocked = gameMode === 'treachery' && (seatedReady < TREACHERY_MIN || seatedReady > TREACHERY_MAX)
 
   // Nobody hosts this lobby (any more): wrong link, host left, or the game already runs.
   if (!isHost && !host && waitedLong && status === 'SUBSCRIBED') {
@@ -191,6 +202,11 @@ function LobbyView({ lobbyId, me, onStarted, onSpectate }) {
 
       <div className="grid lg:grid-cols-[1fr_360px] gap-6 items-start">
         <section className="card">
+          <div className="mb-4 pb-4" style={{ borderBottom: '1px solid var(--color-border)' }}>
+            <h2 className="text-lg font-bold mb-2">Spielmodus</h2>
+            <ModePicker value={gameMode} onChange={setGameMode} readOnly={!isHost} />
+            {!isHost && <p className="text-xs mt-1 m-0" style={{ color: 'var(--color-text-muted)' }}>Legt der Gastgeber fest.</p>}
+          </div>
           <h2 className="text-lg font-bold mb-3">Am Tisch</h2>
           {members.length === 0 ? (
             <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Verbinde …</p>
@@ -221,11 +237,13 @@ function LobbyView({ lobbyId, me, onStarted, onSpectate }) {
 
           {isHost && (
             <div className="mt-4 pt-4" style={{ borderTop: '1px solid var(--color-border)' }}>
-              <button type="button" onClick={start} disabled={readyCount < 2} className="btn-primary w-full min-h-[48px]">
+              <button type="button" onClick={start} disabled={readyCount < 2 || treacheryBlocked} className="btn-primary w-full min-h-[48px]">
                 Partie starten{readyCount >= 2 ? ` (${Math.min(readyCount, maxPlayers)} Spieler)` : ''}
               </button>
               <p className="text-xs mt-2" style={{ color: 'var(--color-text-muted)' }}>
-                {readyCount < 2
+                {treacheryBlocked
+                  ? `Treachery braucht ${TREACHERY_MIN} bis ${TREACHERY_MAX} bereite Spieler – gerade sind es ${seatedReady}.`
+                  : readyCount < 2
                   ? 'Sobald mindestens zwei Spieler bereit sind, kannst du starten.'
                   : readyCount < members.length ? 'Wer nicht bereit ist, schaut zu.' : 'Alle sind bereit. Die Sitzreihenfolge wird ausgelost.'}
               </p>
@@ -527,7 +545,6 @@ function GameView({ lobbyId, me }) {
   const allKept = seats.every(seat => state.players[seat.playerId]?.kept)
   // Treachery: online only, 4–8 at the table, chosen before the start; the Leader takes the first turn.
   const treacheryMode = state.mode === 'treachery'
-  const treacheryPossible = !practice && !solo && seats.length >= 4 && seats.length <= 8
   const waitingForDeal = treacheryMode && !state.treachery.deal
   const startGame = () => {
     if (waitingForDeal) return
@@ -596,12 +613,7 @@ function GameView({ lobbyId, me }) {
             onSet={(mode, minutes) => seatDispatch('timer', mode ? { mode, minutes } : { mode: null })}
           />
           {(mySeat || practice) && !solo && (
-            <ModePicker
-              mode={state.mode}
-              onChange={(value) => seatDispatch('mode', { value })}
-              treachery={treacheryPossible && setup ? 'ok' : treacheryMode ? 'locked' : practice ? 'Treachery braucht eigene Browser – nicht am Probetisch' : !setup ? 'Treachery wird vor dem Spielstart gewählt' : 'Treachery braucht 4 bis 8 Spieler'}
-              locked={treacheryMode && !setup}
-            />
+            <ModeBadge mode={state.mode} />
           )}
           {mySeat && !practice && !solo && <ReactionPicker onSend={sendReaction} onMutedChange={setOthersMuted} />}
           <button type="button" onClick={() => setFocus(v => !v)} className="btn-secondary text-sm px-4 min-h-[44px]" aria-pressed={focus} title={focus ? 'Vollbild beenden (Esc)' : 'Nur der Tisch: ohne Menü und Leisten der Seite'}>

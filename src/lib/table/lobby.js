@@ -97,12 +97,18 @@ export function useLobby(lobbyId, me, { hosting, onStart }) {
         maxPlayers: hosting.maxPlayers,
         createdAt: hosting.createdAt,
         // A draft lobby (lib/draft) is listed with the game lobbies, but opens /draft/<id>.
-        ...(hosting.kind === 'draft' ? { kind: 'draft', mode: hosting.mode, setNames: hosting.setNames } : {}),
+        ...(hosting.kind === 'draft' ? { kind: 'draft', mode: hosting.mode, setNames: hosting.setNames } : { gameMode: hosting.gameMode || 'standard' }),
         phase: 'open',
         players: members.map(member => ({ name: member.name, commander: member.deck?.commander || null }))
       }
     })
   }, [hosting, lobbyId, me.name, members])
+
+  // The host changed a setting (the game mode): everyone in the lobby sees it.
+  useEffect(() => {
+    if (hosting) lobbyChannel.current?.track(presenceFor(mine))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hosting])
 
   const update = useCallback((patch) => {
     setMine(prev => {
@@ -120,7 +126,7 @@ export function useLobby(lobbyId, me, { hosting, onStart }) {
       .map(member => ({ playerId: member.playerId, name: member.name, deck: member.deck, sort: crypto.getRandomValues(new Uint32Array(1))[0] }))
       .sort((a, b) => a.sort - b.sort)
       .map(({ sort, ...seat }) => seat)
-    const payload = { seats, startedAt: Date.now() }
+    const payload = { seats, startedAt: Date.now(), gameMode: hosting?.gameMode || 'standard' }
     lobbyChannel.current?.send('start', payload)
     listChannel.current?.track(null)
     onStartRef.current?.(payload)

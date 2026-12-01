@@ -278,11 +278,15 @@ farbiges Element in Listen; alles andere bleibt ruhig.
 - **Schließen/Neuladen** einer laufenden Partie fragt nach (nicht im Live Tester); verloren geht nichts:
   „Deine Partien“ oben auf der Spieltisch-Seite führt mit „Weiterspielen“ zurück, Verpasstes kommt von
   den Mitspielern.
-- **Spielmodus** (`ModePicker` in der Spielleiste, Segmentschalter Standard | Arena | Treachery, gilt
-  für alle am Tisch, Ereignis `mode`; ältere Partien kennen noch `arena`). Standard = alles von Hand.
+- **Spielmodus** wird vor dem Start gewählt (`ModePicker`, Standard | Arena | Treachery, Hinweis zum
+  gewählten Modus darunter): beim „Lobby öffnen“ (Treachery stellt die Spielerzahl auf 4–8 um), in der
+  Lobby kann der Gastgeber ihn noch ändern (Gäste sehen ihn gesperrt, die Lobbyliste nennt Arena/
+  Treachery), am Probetisch Standard oder Arena. Er steht im Spielstand (`record.mode`, auch per
+  sync-reply für Zuschauer); am Tisch nur noch als Anzeige (`ModeBadge`). Ältere Partien schalteten
+  per Ereignis `mode`/`arena` um – das wird weiter verstanden. Standard = alles von Hand.
 - **Treachery** (`TreacheryPanel`, lila umrandet über den Brettern; lib/table/treachery.js; Daten und
   Bilder aus der Rise1-App: src/data/treachery-identities.json, public/treachery/): nur online, 4–8
-  Spieler, nur vor dem Start wählbar und danach gesperrt.
+  Spieler (der Lobby-Start ist sonst gesperrt).
   - *Geheim über den offenen Kanal:* jeder Browser erzeugt einmal pro Partie ein ECDH-Schlüsselpaar
     (localStorage `mtg_treachery_key:<partie>:<spieler>`) und sendet den öffentlichen Teil (`tkey`,
     nicht im Verlauf); passt der veröffentlichte nicht zum gespeicherten, sendet er neu. „Identitäten
