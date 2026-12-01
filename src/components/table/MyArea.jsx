@@ -58,7 +58,7 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
     }
     // Arena mode: an instant or sorcery is cast (the others may answer), then lands in the graveyard.
     if (arena && from === 'hand' && isInstantOrSorcery(card)) items.push({ label: 'Wirken (Spontanzauber/Hexerei)', onClick: () => act({ type: 'move', iid: card.iid, to: 'graveyard', cast: true }) })
-    if (from !== 'battlefield') items.push({ label: from === 'command' ? 'Wirken (aufs Spielfeld)' : from === 'hand' ? 'Ausspielen' : 'Aufs Spielfeld', onClick: () => move(card, 'battlefield') })
+    if (from !== 'battlefield') items.push({ label: from === 'command' ? `Wirken (aufs Spielfeld)${player?.tax ? ` – Steuer +${player.tax}` : ''}` : from === 'hand' ? 'Ausspielen' : 'Aufs Spielfeld', onClick: () => move(card, 'battlefield') })
     if (from !== 'hand') items.push({ label: 'Auf die Hand', onClick: () => move(card, 'hand') })
     if (from !== 'graveyard') items.push({ label: from === 'hand' ? 'Abwerfen (Friedhof)' : 'Auf den Friedhof', onClick: () => move(card, 'graveyard') })
     if (from !== 'exile') items.push({ label: 'Ins Exil', onClick: () => move(card, 'exile') })
@@ -68,7 +68,7 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
       items.push({ label: 'Unter die Bibliothek', onClick: () => move(card, 'library', 'bottom') })
     }
     setMenu({ title: `${card.name} · ${ZONE_LABEL[from]}`, x, y, items })
-  }, [act, move, onShowCard, board?.revealed, arena])
+  }, [act, move, onShowCard, board?.revealed, arena, player?.tax])
 
   // Drop: whatever own zone is under the pointer.
   const drop = useCallback((card, from, clientX, clientY, offset, width) => {
@@ -210,7 +210,7 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
                 ? board.command.map(card => <TableCard key={card.iid} card={card} width={PILE_CARD_W} interactive onPointerDown={(e) => onCardPointerDown(e, card, 'command')} onContextMenu={(e) => onCardContextMenu(e, card, 'command')} onHover={onHover} />)
                 : <div style={{ width: PILE_CARD_W, height: PILE_CARD_W * 1.4, border: '1px dashed var(--color-border)', borderRadius: 4 }} />}
             </div>
-            <span className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>Commandzone</span>
+            <span className="text-[11px]" style={{ color: player?.tax ? 'var(--gold)' : 'var(--color-text-muted)' }} title="Commander-Steuer">Commandzone{player?.tax ? ` · +${player.tax}` : ''}</span>
           </div>
 
           <div data-dropzone={zone('library')} className="flex flex-col items-center gap-1">

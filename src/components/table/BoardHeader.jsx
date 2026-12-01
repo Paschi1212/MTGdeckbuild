@@ -21,6 +21,19 @@ function LifeButton({ label, onClick, title }) {
   )
 }
 
+// Commander tax (rule 903.8): {2} more for each earlier cast from the command zone. Counts up by
+// itself when the commander is cast from there; − / + for everything else (e.g. cast another way).
+function TaxCounter({ tax, name, onChange }) {
+  const step = { width: 20, height: 20, lineHeight: '18px', background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.22)', borderRadius: 4, color: '#fff', fontWeight: 700 }
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap" title="Commander-Steuer: zählt beim Wirken aus der Commandzone von selbst +2">
+      <button type="button" onClick={() => onChange(-2)} disabled={tax <= 0} style={{ ...step, opacity: tax <= 0 ? 0.35 : 1 }} aria-label={`${name}: Commander-Steuer −2`}>−</button>
+      <span className="font-semibold tabular-nums" style={{ color: tax > 0 ? '#f2cc60' : 'rgba(255,255,255,0.78)' }}>Steuer +{tax}</span>
+      <button type="button" onClick={() => onChange(2)} style={step} aria-label={`${name}: Commander-Steuer +2`}>+</button>
+    </span>
+  )
+}
+
 export default function BoardHeader({ seat, seats, player, isMe, isMonarch, online, dispatch, onDetails }) {
   if (!player) return null
   const deck = seat.deck || {}
@@ -44,7 +57,7 @@ export default function BoardHeader({ seat, seats, player, isMe, isMonarch, onli
         </div>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs mt-0.5" style={{ color: 'rgba(255,255,255,0.78)' }}>
           <span className="truncate max-w-[14rem]">{deck.commander || 'ohne Commander'}</span>
-          {player.tax > 0 && <span>Steuer +{player.tax}</span>}
+          {(isMe || player.tax > 0) && <TaxCounter tax={player.tax} name={seat.name} onChange={(delta) => dispatch('tax', { target: seat.playerId, delta })} />}
           {counters.map(counter => (
             <span key={counter.key} style={{ color: counter.lethal && player.counters[counter.key] >= counter.lethal ? '#ff7b72' : '#fff' }}>
               {counter.label} {player.counters[counter.key]}

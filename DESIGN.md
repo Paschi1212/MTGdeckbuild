@@ -325,6 +325,7 @@ farbiges Element in Listen; alles andere bleibt ruhig.
 - **Spielmarken:** Knopf „Spielmarke“ am eigenen Board → Schnellwahl (deutsche Namen, sucht exakt den
   englischen Token-Namen), Scryfall-Suche mit echten Bildern, eigene Spielmarke ohne Bild. Auf dem
   Tisch tragen sie oben links das Etikett „Spielmarke“; verlassen sie das Spielfeld, verschwinden sie.
+- **Commander-Steuer:** sichtbarer Zähler in der Kopfleiste jedes Bretts (eigenes immer, andere ab +2): − Steuer +N +, gold sobald > 0. Zählt beim Wirken aus der Commandzone von selbst +2; unter der Commandzone „Commandzone · +N“, im Kartenmenü „Wirken (aufs Spielfeld) – Steuer +N“.
 - **Doppelseitige Karten** (Transform, modale Karten, Schlachten; Kamigawa-Flipkarten als um 180°
   gedrehtes Bild): Kartenmenü „Umdrehen (Rückseite/Vorderseite)“ auf Spielfeld, Hand und Commandzone;
   kleines ⇄ oben rechts auf der Karte, gold = Rückseite oben (bewusst kein „1/2“ – liest sich wie
