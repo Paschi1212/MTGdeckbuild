@@ -44,6 +44,10 @@ function describe(entry, nameOf, commanderOf) {
     case 'timer': return entry.mode ? `${nameOf(entry.by)} stellt den Timer: ${entry.minutes} Min. ${entry.mode === 'turn' ? 'pro Zug' : 'für die Partie'}` : `${nameOf(entry.by)} schaltet den Timer aus`
     case 'order': return `Neue Zugreihenfolge: ${(entry.order || []).map(nameOf).join(' → ')}`
     case 'arena': return entry.value ? `${nameOf(entry.by)} schaltet den Arena-Modus ein` : `${nameOf(entry.by)} schaltet den Arena-Modus aus`
+    case 'mode': return `${nameOf(entry.by)} wählt den Spielmodus ${{ standard: 'Standard', arena: 'Arena', treachery: 'Treachery' }[entry.value] || entry.value}`
+    case 'treset': return `${nameOf(entry.by)} lässt die Identitäten neu verteilen`
+    case 'tdeal': return `${nameOf(entry.by)} verteilt die Identitäten – Leader ist ${nameOf(entry.leader?.player)}`
+    case 'unveil': return `${nameOf(entry.player)} ${entry.reason === 'out' ? 'scheidet aus und deckt auf' : 'enthüllt sich'}: ${identityById(entry.identity)?.name || '?'} (${ROLE_LABEL[identityById(entry.identity)?.role] || '?'})`
     case 'attack': return `${nameOf(entry.by)} greift an: ${(entry.attackers || []).map(a => `${a.name} → ${nameOf(a.target)}`).join(', ')}`
     case 'block': {
       const blocks = Object.values(entry.blocks || {}).flat()
@@ -56,6 +60,8 @@ function describe(entry, nameOf, commanderOf) {
     default: return null
   }
 }
+
+import { identityById, ROLE_LABEL } from '../../lib/table/treachery'
 
 export default function GameLog({ log, seats }) {
   const nameOf = (playerId) => seats.find(seat => seat.playerId === playerId)?.name || 'Jemand'

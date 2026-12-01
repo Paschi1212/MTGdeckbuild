@@ -17,6 +17,8 @@ import BoardZoom from '../components/table/BoardZoom'
 import CleanupDiscard, { MAX_HAND_SIZE } from '../components/table/CleanupDiscard'
 import TableTimer from '../components/table/TableTimer'
 import CardLightbox from '../components/table/CardLightbox'
+import ModePicker from '../components/table/ModePicker'
+import TreacheryPanel from '../components/table/TreacheryPanel'
 import { getTableLook, subscribeAppearance } from '../lib/appearance'
 import ArenaCombat from '../components/table/ArenaCombat'
 import SpellStack from '../components/table/SpellStack'
@@ -519,8 +521,14 @@ function GameView({ lobbyId, me }) {
   const advanceLabel = upcoming ? `Weiter: ${TURN_STEPS.find(s => s.key === upcoming).label}` : 'Zug abgeben'
   const jumpTo = (step) => seatDispatch('step', { step, turnKey: turn.key })
   const allKept = seats.every(seat => state.players[seat.playerId]?.kept)
+  // Treachery: online only, 4–8 at the table, chosen before the start; the Leader takes the first turn.
+  const treacheryMode = state.mode === 'treachery'
+  const treacheryPossible = !practice && !solo && seats.length >= 4 && seats.length <= 8
+  const waitingForDeal = treacheryMode && !state.treachery.deal
   const startGame = () => {
-    seatDispatch('begin', { first: state.order[0], phases: true })
+    if (waitingForDeal) return
+    const leader = treacheryMode ? state.treachery.deal.leader?.player : null
+    seatDispatch('begin', { first: leader && state.order.includes(leader) ? leader : state.order[0], phases: true })
     if (practice) setFollowTurn(true) // after checking every opening hand: back to following the turn
   }
   const statusOf = (playerId) => {
@@ -565,8 +573,8 @@ function GameView({ lobbyId, me }) {
         )}
         <div className="flex flex-wrap gap-2">
           {setup && (mySeat || practice) && (
-            <button type="button" onClick={startGame} className={allKept ? 'btn-primary text-sm px-5 min-h-[44px]' : 'btn-secondary text-sm px-5 min-h-[44px]'} title={allKept ? '' : 'Noch nicht alle haben ihre Starthand behalten'}>
-              {allKept ? 'Spiel starten' : 'Trotzdem starten'}
+            <button type="button" onClick={startGame} disabled={waitingForDeal} className={allKept ? 'btn-primary text-sm px-5 min-h-[44px]' : 'btn-secondary text-sm px-5 min-h-[44px]'} title={waitingForDeal ? 'Erst die Identitäten verteilen' : allKept ? '' : 'Noch nicht alle haben ihre Starthand behalten'}>
+              {waitingForDeal ? 'Erst Identitäten verteilen' : allKept ? 'Spiel starten' : 'Trotzdem starten'}
             </button>
           )}
           {/* On large screens these sit in the phase rail at the left edge */}
@@ -584,9 +592,12 @@ function GameView({ lobbyId, me }) {
             onSet={(mode, minutes) => seatDispatch('timer', mode ? { mode, minutes } : { mode: null })}
           />
           {(mySeat || practice) && !solo && (
-            <button type="button" onClick={() => seatDispatch('arena', { value: !state.arena })} aria-pressed={state.arena} className="btn-secondary text-sm px-4 min-h-[44px]" title="Arena-Modus: Kampf mit Angreifern und Blockern, Antwortfenster für Zauber – gilt für alle am Tisch" style={state.arena ? { borderColor: 'var(--r)', color: 'var(--r)' } : undefined}>
-              {state.arena ? 'Arena-Modus an' : 'Arena-Modus'}
-            </button>
+            <ModePicker
+              mode={state.mode}
+              onChange={(value) => seatDispatch('mode', { value })}
+              treachery={treacheryPossible && setup ? 'ok' : treacheryMode ? 'locked' : practice ? 'Treachery braucht eigene Browser – nicht am Probetisch' : !setup ? 'Treachery wird vor dem Spielstart gewählt' : 'Treachery braucht 4 bis 8 Spieler'}
+              locked={treacheryMode && !setup}
+            />
           )}
           <button type="button" onClick={() => setFocus(v => !v)} className="btn-secondary text-sm px-4 min-h-[44px]" aria-pressed={focus} title={focus ? 'Vollbild beenden (Esc)' : 'Nur der Tisch: ohne Menü und Leisten der Seite'}>
             {focus ? 'Vollbild beenden' : 'Vollbild'}
@@ -613,11 +624,23 @@ function GameView({ lobbyId, me }) {
           </div>
           <p className="text-sm leading-relaxed self-center" style={{ color: 'var(--color-text-secondary)' }}>
             Jeder prüft unten seine Starthand und klickt <strong>Behalten</strong> oder <strong>Mulligan</strong>.
-            Die Reihenfolge ist ausgelost – für Treachery z. B. den Leader nach oben schieben.
+            Die Reihenfolge ist ausgelost{treacheryMode ? ' – bei Treachery fängt der Leader an, danach geht es in dieser Reihenfolge weiter.' : '.'}
             {' '}Sind alle bereit, startet <strong>Spiel starten</strong> die erste Runde.
             {practice && ' Am Probetisch wechselst du oben über „Du sitzt bei“ zu den anderen Starthänden.'}
           </p>
         </div>
+      )}
+
+      {treacheryMode && (
+        <TreacheryPanel
+          state={state}
+          seats={seats}
+          me={practice ? null : mySeat?.playerId || null}
+          gameId={lobbyId}
+          send={(type, fields) => dispatch(type, fields)}
+          nameOf={nameOf}
+          onShow={setShownCard}
+        />
       )}
 
       {state.arena && !setup && turn.step === 'combat' && (

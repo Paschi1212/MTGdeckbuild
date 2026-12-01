@@ -278,7 +278,22 @@ farbiges Element in Listen; alles andere bleibt ruhig.
 - **Schließen/Neuladen** einer laufenden Partie fragt nach (nicht im Live Tester); verloren geht nichts:
   „Deine Partien“ oben auf der Spieltisch-Seite führt mit „Weiterspielen“ zurück, Verpasstes kommt von
   den Mitspielern.
-- **Arena-Modus** (Knopf „Arena-Modus“ in der Spielleiste, gilt für alle am Tisch, Ereignis `arena`):
+- **Spielmodus** (`ModePicker` in der Spielleiste, Segmentschalter Standard | Arena | Treachery, gilt
+  für alle am Tisch, Ereignis `mode`; ältere Partien kennen noch `arena`). Standard = alles von Hand.
+- **Treachery** (`TreacheryPanel`, lila umrandet über den Brettern; lib/table/treachery.js; Daten und
+  Bilder aus der Rise1-App: src/data/treachery-identities.json, public/treachery/): nur online, 4–8
+  Spieler, nur vor dem Start wählbar und danach gesperrt.
+  - *Geheim über den offenen Kanal:* jeder Browser erzeugt einmal pro Partie ein ECDH-Schlüsselpaar
+    (localStorage `mtg_treachery_key:<partie>:<spieler>`) und sendet den öffentlichen Teil (`tkey`,
+    nicht im Verlauf); passt der veröffentlichte nicht zum gespeicherten, sendet er neu. „Identitäten
+    verteilen“ versiegelt je Spieler eine Identität (AES-GCM, `tdeal`, das erste zählt) – der
+    Verteilende kennt sie (wie ein Freund, der austeilt). „Neu verteilen“ (`treset`) nur vor dem Start.
+  - *Ablauf:* Rollenzahl nach 907.3c; Leader offen, er beginnt („Spiel starten“ ist bis zum Austeilen
+    gesperrt). „Enthüllen · {Kosten}“ fragt nach (Undercover-Hinweis) und veröffentlicht den Schlüssel
+    (`unveil`) – alle prüfen ihn gegen das Versiegelte: ✓ oder „✗ falsch“. Wer ausscheidet, deckt
+    automatisch auf. Siegbanner aus öffentlichen Fakten (Assassinen / Leader+Guardians / Verräter).
+  - Fan-Content-Hinweis unten im Panel (mtgtreachery.net).
+- **Arena-Modus** (Spielmodus „Arena“, Ereignis `mode`):
   - *Kampf* (Schritt „Kampf“, `ArenaCombat`, rot umrandetes Panel über den Brettern): der Aktive tippt
     Angreifer an (Ziel je Angreifer, „alle → X“), „Mit n angreifen“ tappt sie (nicht mit Wachsamkeit);
     jeder Angegriffene ordnet seine ungetappten Kreaturen als Blocker zu (Hinweise Fliegend/Reichweite,

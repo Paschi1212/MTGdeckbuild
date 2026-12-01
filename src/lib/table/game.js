@@ -89,7 +89,9 @@ const byTime = (a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1)
  *   order  – turn order (player ids); starts as the seating, cards may change it
  *   turn   – { player, round, startedAt }: whose turn it is, since when
  *   timer  – optional clock: { mode: 'turn' | 'game', minutes } or null; startedAt – game start
- *   arena  – Arena mode on: combat with declared attackers/blockers and a response window
+ *   mode   – 'standard' | 'arena' | 'treachery' (arena: combat + response window; treachery: hidden identities)
+ *   arena  – Arena mode on (mode 'arena')
+ *   treachery – { keys: { player: publicJwk }, deal: { epk, sealed, leader, counts, by }, unveiled: { player: { identity, key } } }
  *   combat – this turn's combat (Arena mode): { id, turnKey, attacker, attackers, blocks, done, stats, result }
  *   stack  – spells cast in Arena mode, newest last: { id, by, card, passed, responding, countered, ts }
  */
@@ -107,7 +109,8 @@ export function foldGame(seats, events, startingLife = STARTING_LIFE) {
   let phase = events.some(event => event.type === 'turn') ? 'playing' : 'setup'
   let timer = null
   let startedAt = null
-  let arena = false
+  let mode = 'standard'
+  let treachery = { keys: {}, deal: null, unveiled: {} }
   let combat = null
   let stack = []
   const log = []
@@ -179,7 +182,33 @@ export function foldGame(seats, events, startingLife = STARTING_LIFE) {
         // What a player did with their cards ("spielt Sol Ring") — log only.
         break
       case 'arena':
-        arena = Boolean(event.value)
+        // Older games switched only the Arena mode on and off.
+        mode = event.value ? 'arena' : 'standard'
+        break
+      case 'mode':
+        // Treachery is chosen before the game starts; Standard and Arena can be switched any time.
+        if (!['standard', 'arena', 'treachery'].includes(event.value)) continue
+        if ((event.value === 'treachery' || mode === 'treachery') && phase !== 'setup') continue
+        mode = event.value
+        break
+      case 'tkey':
+        // A player's public key for the sealed identities (lib/table/treachery.js) — not logged.
+        if (event.player && event.jwk) treachery = { ...treachery, keys: { ...treachery.keys, [event.player]: event.jwk } }
+        continue
+      case 'tdeal':
+        // The identities, sealed per player; the Leader face up. The first deal counts.
+        if (treachery.deal || !event.sealed) continue
+        treachery = { ...treachery, deal: { epk: event.epk, sealed: event.sealed, leader: event.leader, counts: event.counts, by: event.by } }
+        break
+      case 'treset':
+        // Deal again (before the start only) — e.g. someone couldn't open their identity.
+        if (!treachery.deal || phase !== 'setup') continue
+        treachery = { ...treachery, deal: null, unveiled: {} }
+        break
+      case 'unveil':
+        // { player, identity, key } — the key lets everyone check the claim against the sealed identity.
+        if (!treachery.deal || !event.player || treachery.unveiled[event.player]) continue
+        treachery = { ...treachery, unveiled: { ...treachery.unveiled, [event.player]: { identity: event.identity, key: event.key, reason: event.reason || null } } }
         break
       case 'attack':
         // { turnKey, attackers: [creature + owner + target] } — an empty list: no attack this turn.
@@ -230,7 +259,7 @@ export function foldGame(seats, events, startingLife = STARTING_LIFE) {
   }
   // Combat belongs to the turn it was declared in.
   if (combat && combat.turnKey !== turn.key) combat = null
-  return { players, monarch, order, turn, phase, log, timer, startedAt, arena, combat, stack }
+  return { players, monarch, order, turn, phase, log, timer, startedAt, mode, arena: mode === 'arena', treachery, combat, stack }
 }
 
 /**
