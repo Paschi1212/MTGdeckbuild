@@ -293,6 +293,15 @@ farbiges Element in Listen; alles andere bleibt ruhig.
     (`unveil`) – alle prüfen ihn gegen das Versiegelte: ✓ oder „✗ falsch“. Wer ausscheidet, deckt
     automatisch auf. Siegbanner aus öffentlichen Fakten (Assassinen / Leader+Guardians / Verräter).
   - Fan-Content-Hinweis unten im Panel (mtgtreachery.net).
+- **Reaktionen** („Reaktion“ in der Spielleiste, nur online mit eigenem Platz; `ReactionPicker`,
+  `ReactionLayer`, lib/table/reactions.js): Reiter *Schnell* (8 feste Sätze), *GIF* (GIPHY über
+  `/.netlify/functions/gif-search`, braucht die Netlify-Umgebungsvariable `GIPHY_API_KEY`, sonst ein
+  ruhiger Hinweis; pg-13, deutsche Suche, „Powered by GIPHY“) und *Sticker* (eigenes Bild → 256 px
+  WebP ≤ 60 KB, bis 12 Stück, mit dem Konto synchronisiert: `mtg_table_stickers`). Erscheint 4,5 s über
+  dem Brett des Absenders (sonst oben), Pop-Animation, bei reduzierter Bewegung nur Einblenden. Nur
+  Broadcast `react`, nie im Verlauf; Eingehendes wird geprüft (GIFs nur von GIPHY-Servern, Sticker nur
+  als kleines PNG/JPG/WebP), höchstens eine Reaktion je 2 s pro Spieler. „Reaktionen der anderen
+  ausblenden“ pro Gerät.
 - **Arena-Modus** (Spielmodus „Arena“, Ereignis `mode`):
   - *Kampf* (Schritt „Kampf“, `ArenaCombat`, rot umrandetes Panel über den Brettern): der Aktive tippt
     Angreifer an (Ziel je Angreifer, „alle → X“), „Mit n angreifen“ tappt sie (nicht mit Wachsamkeit);

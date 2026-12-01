@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { joinChannel, randomId } from './realtime'
+import { sanitizeReaction, REACTION_MS, MIN_GAP_MS } from './reactions'
 import { safeSetItem } from '../storage'
 
 // A running game at the table, kitchen-table style: nobody enforces rules, everybody can
@@ -312,6 +313,10 @@ export function useGame(gameId, me) {
   const myBoardRef = useRef(null)
   const [status, setStatus] = useState('connecting')
   const recordRef = useRef(record)
+  // Reactions on screen right now (lib/table/reactions.js) — not part of the game.
+  const [reactions, setReactions] = useState([])
+  const lastReaction = useRef({})
+  const showReactionRef = useRef(() => false)
   const channelRef = useRef(null)
   const saveTimer = useRef(null)
 
@@ -370,7 +375,8 @@ export function useGame(gameId, me) {
           // Boards are sent whole: the newcomer just needs everyone's latest one.
           if (myBoardRef.current) channelRef.current?.send('board', myBoardRef.current)
         },
-        'sync-reply': ({ to, seats, startedAt, events }) => { if (to === me.playerId) merge(events || [], seats, startedAt) }
+        'sync-reply': ({ to, seats, startedAt, events }) => { if (to === me.playerId) merge(events || [], seats, startedAt) },
+        react: (raw) => showReactionRef.current(raw)
       }
     })
     channelRef.current = channel
@@ -380,6 +386,25 @@ export function useGame(gameId, me) {
       if (recordRef.current) saveGameRecord(gameId, recordRef.current)
     }
   }, [gameId, me.playerId, me.name, merge, practice])
+
+  // A reaction pops up for a few seconds — one per sender at a time, not more often than every 2 s.
+  const showReaction = useCallback((raw) => {
+    const reaction = sanitizeReaction(raw, (recordRef.current?.seats || []).map(seat => seat.playerId))
+    if (!reaction) return false
+    const now = Date.now()
+    if (now - (lastReaction.current[reaction.by] || 0) < MIN_GAP_MS) return false
+    lastReaction.current[reaction.by] = now
+    const item = { ...reaction, key: randomId(8) }
+    setReactions(prev => [...prev.filter(r => r.by !== item.by), item])
+    setTimeout(() => setReactions(prev => prev.filter(r => r.key !== item.key)), REACTION_MS)
+    return true
+  }, [])
+  showReactionRef.current = showReaction
+  /** Sends a reaction { kind, id | url } to the table (and shows it here). */
+  const sendReaction = useCallback((reaction) => {
+    const message = { ...reaction, by: me.playerId }
+    if (showReaction(message)) channelRef.current?.send('react', message)
+  }, [me.playerId, showReaction])
 
   // `fields.by` may name another seat on the practice table (one person plays all of them).
   const dispatch = useCallback((type, fields) => {
@@ -399,5 +424,5 @@ export function useGame(gameId, me) {
   // A draft game starts at 20 life (40 in a commander draft) — set by the draft (record.startingLife).
   const state = useMemo(() => foldGame(record?.seats, record?.events || [], record?.startingLife || STARTING_LIFE), [record])
 
-  return { record, state, online: practice ? (record?.seats || []) : online, status, dispatch, boards, publishBoard, practice }
+  return { record, state, online: practice ? (record?.seats || []) : online, status, dispatch, boards, publishBoard, practice, reactions, sendReaction }
 }

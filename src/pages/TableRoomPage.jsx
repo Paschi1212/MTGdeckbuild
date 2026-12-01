@@ -19,6 +19,9 @@ import TableTimer from '../components/table/TableTimer'
 import CardLightbox from '../components/table/CardLightbox'
 import ModePicker from '../components/table/ModePicker'
 import TreacheryPanel from '../components/table/TreacheryPanel'
+import ReactionPicker from '../components/table/ReactionPicker'
+import ReactionLayer from '../components/table/ReactionLayer'
+import { reactionsMuted } from '../lib/table/reactions'
 import { getTableLook, subscribeAppearance } from '../lib/appearance'
 import ArenaCombat from '../components/table/ArenaCombat'
 import SpellStack from '../components/table/SpellStack'
@@ -315,7 +318,8 @@ function GameView({ lobbyId, me }) {
   const [tableLook, setTableLook] = useState(getTableLook)
   useEffect(() => subscribeAppearance(() => setTableLook(getTableLook())), [])
   const navigate = useNavigate()
-  const { record, state, online, status, dispatch, boards: publicBoards, publishBoard, practice } = useGame(lobbyId, me)
+  const { record, state, online, status, dispatch, boards: publicBoards, publishBoard, practice, reactions, sendReaction } = useGame(lobbyId, me)
+  const [othersMuted, setOthersMuted] = useState(reactionsMuted)
   const warnOnClose = Boolean(record && !record.solo)
   // Closing or reloading the tab mid-game asks first. Nothing is lost either way: the game stays
   // in this browser and continues under "Deine Partien" on the game table page.
@@ -599,6 +603,7 @@ function GameView({ lobbyId, me }) {
               locked={treacheryMode && !setup}
             />
           )}
+          {mySeat && !practice && !solo && <ReactionPicker onSend={sendReaction} onMutedChange={setOthersMuted} />}
           <button type="button" onClick={() => setFocus(v => !v)} className="btn-secondary text-sm px-4 min-h-[44px]" aria-pressed={focus} title={focus ? 'Vollbild beenden (Esc)' : 'Nur der Tisch: ohne Menü und Leisten der Seite'}>
             {focus ? 'Vollbild beenden' : 'Vollbild'}
           </button>
@@ -730,6 +735,8 @@ function GameView({ lobbyId, me }) {
           )}
         </div>
       </div>
+
+      {!practice && <ReactionLayer reactions={othersMuted ? reactions.filter(r => r.by === me.playerId) : reactions} nameOf={nameOf} />}
 
       {shownCard && <CardLightbox card={shownCard} onClose={() => setShownCard(null)} />}
 
