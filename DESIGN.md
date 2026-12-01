@@ -325,6 +325,15 @@ farbiges Element in Listen; alles andere bleibt ruhig.
 - **Spielmarken:** Knopf „Spielmarke“ am eigenen Board → Schnellwahl (deutsche Namen, sucht exakt den
   englischen Token-Namen), Scryfall-Suche mit echten Bildern, eigene Spielmarke ohne Bild. Auf dem
   Tisch tragen sie oben links das Etikett „Spielmarke“; verlassen sie das Spielfeld, verschwinden sie.
+- **Doppelseitige Karten** (Transform, modale Karten, Schlachten; Kamigawa-Flipkarten als um 180°
+  gedrehtes Bild): Kartenmenü „Umdrehen (Rückseite/Vorderseite)“ auf Spielfeld, Hand und Commandzone;
+  kleines ⇄ oben rechts auf der Karte, gold = Rückseite oben (bewusst kein „1/2“ – liest sich wie
+  Stärke/Widerstand). Name/Bild/Typ der Karte sind immer die obere Seite, `back` die andere – ältere
+  Tisch-Versionen bei Mitspielern zeigen so einfach die obere Seite. Außerhalb des Spielfelds wieder
+  Vorderseite oben (711.8). Im Kampf zählen die Werte der oberen Seite (`faceStats`). Großansicht:
+  „Andere Seite ansehen“, auch bei Karten der Mitspieler. Server liefert `back` (scryfall-api.cjs
+  `backFace`); der Browser-Kartencache lädt Einträge ohne `back` einmal neu, laufende Spielstände
+  werden beim nächsten Laden ergänzt.
 - **Marken auf Karten:** als Plaketten unten auf der Karte – +N/+N grün, −N/−N rot, Loyalität ◆ lila,
   alles andere grau mit Namen. +1/+1 und −1/−1 heben sich auf; beim Verlassen des Spielfelds fallen
   Marken ab.

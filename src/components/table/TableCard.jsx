@@ -41,7 +41,7 @@ export function TableCard({ card, width, interactive = false, onPointerDown, onC
     >
       <div
         className="absolute left-1/2 top-1/2"
-        style={{ width, height, transform: `translate(-50%, -50%) rotate(${card.tapped ? 90 : 0}deg)`, transition: 'transform 0.15s ease' }}
+        style={{ width, height, transform: `translate(-50%, -50%) rotate(${(card.tapped ? 90 : 0) + (card.rotated ? 180 : 0)}deg)`, transition: 'transform 0.15s ease' }}
       >
         {card.image ? (
           <img src={card.image} alt={card.name} draggable={false} className="w-full h-full object-cover block" style={{ borderRadius: radius, boxShadow: '0 1px 3px rgba(0,0,0,0.5)' }} />
@@ -61,6 +61,17 @@ export function TableCard({ card, width, interactive = false, onPointerDown, onC
           title="Spielmarke"
         >
           Spielmarke{card.image && card.pt ? ` ${card.pt}` : ''}
+        </span>
+      )}
+      {card.back?.image && !card.token && (
+        // Double-faced: turn it over in the card menu; gold = the back face is up. (No "1/2" — it
+        // would read like power/toughness.)
+        <span
+          className="absolute right-0 top-0 font-bold pointer-events-none"
+          style={{ fontSize: Math.max(7, width * 0.1), background: card.flipped ? 'var(--gold, #c99a2e)' : 'rgba(29,31,36,0.85)', color: card.flipped ? '#1d1f24' : '#e8eaed', borderRadius: '0 3px 0 3px', lineHeight: 1.4, padding: '0 3px' }}
+          title={card.flipped ? 'Doppelseitig – Rückseite oben' : 'Doppelseitig – im Kartenmenü umdrehen'}
+        >
+          ⇄
         </span>
       )}
       {counterBadges(card.counters, card.saga).length > 0 && (
@@ -179,7 +190,7 @@ export function HoverPreview({ preview }) {
       src={preview.card.image}
       alt=""
       className="fixed z-[120] pointer-events-none"
-      style={{ left, top, width, borderRadius: 12, boxShadow: '0 16px 40px rgba(0,0,0,0.6)', transform: preview.card.tapped ? 'none' : 'none' }}
+      style={{ left, top, width, borderRadius: 12, boxShadow: '0 16px 40px rgba(0,0,0,0.6)', transform: preview.card.rotated ? 'rotate(180deg)' : 'none' }}
     />
   )
 }

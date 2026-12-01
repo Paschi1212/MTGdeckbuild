@@ -62,9 +62,14 @@ export function createBoard(deck, idPrefix) {
   }
 }
 
-const publicCard = ({ iid, name, image, tapped, x, y, commander, token, counters, pt, saga, type }) => ({
+const publicCard = ({ iid, name, image, tapped, x, y, commander, token, counters, pt, saga, type, back, flipped, rotated, faceStats }) => ({
   iid, name, image, tapped: Boolean(tapped), x, y, commander: Boolean(commander),
   ...(type ? { type } : {}),
+  // Double-faced: name/image are the face that's up; the other one for "Andere Seite ansehen".
+  ...(back?.image ? { back: { name: back.name, image: back.image, ...(back.rotated ? { rotated: true } : {}) } } : {}),
+  ...(flipped ? { flipped: true } : {}),
+  ...(rotated ? { rotated: true } : {}),
+  ...(faceStats ? { faceStats } : {}),
   ...(saga ? { saga } : {}),
   ...(token ? { token: true } : {}),
   ...(pt ? { pt } : {}),
@@ -98,6 +103,31 @@ export function sagaChapters(entry) {
   }
   return final || 3
 }
+
+/**
+ * Double-faced cards: `name`, `image`, `type` are always the face that's up, `back` the other one
+ * ({ name, image, type, power, toughness, rotated }), `flipped` = the back face is up. So everything
+ * that shows or names a card — also an older version of the table at someone else's — just works.
+ * `faceStats`: printed power/toughness of the face that's up when it isn't the front (combat).
+ */
+export function turnOver(card) {
+  const { back } = card
+  if (!back?.image) return card
+  const { faceStats, rotated, ...rest } = card
+  const backStats = back.power != null || back.toughness != null ? { faceStats: { power: back.power, toughness: back.toughness } } : {}
+  return {
+    ...rest,
+    name: back.name,
+    image: back.image,
+    type: back.type ?? card.type,
+    ...(back.rotated ? { rotated: true } : {}),
+    ...(card.flipped ? {} : backStats),
+    back: { name: card.name, image: card.image, type: card.type, power: faceStats?.power ?? null, toughness: faceStats?.toughness ?? null, ...(rotated ? { rotated: true } : {}) },
+    flipped: !card.flipped
+  }
+}
+// Outside the battlefield a double-faced card is front face up again (rule 711.8).
+export const frontUp = (card) => (card.flipped ? turnOver(card) : card)
 
 let tokenSerial = 0
 const tokenId = () => `tok-${Date.now().toString(36)}-${(tokenSerial++).toString(36)}`
@@ -168,7 +198,7 @@ export function applyAction(board, action) {
         const entering = from !== 'battlefield' && card.saga ? { counters: { ...(card.counters || {}), lore: 1 } } : {}
         next.battlefield = [...next.battlefield, { ...card, ...entering, tapped, ...clampPos(spot.x, spot.y, tapped) }] // last = on top
       } else {
-        const { x, y, tapped, counters, ...rest } = card
+        const { x, y, tapped, counters, ...rest } = frontUp(card)
         next[to] = to === 'library' ? (at === 'bottom' ? [...next[to], rest] : [rest, ...next[to]]) : [...next[to], rest]
       }
       const name = card.name
@@ -202,7 +232,7 @@ export function applyAction(board, action) {
       const names = chosen.map(card => card.name).join(', ')
       const count = chosen.length === 1 ? 'eine Karte' : `${chosen.length} Karten`
       return {
-        board: { ...board, hand: board.hand.filter(card => !chosen.includes(card)), graveyard: [...board.graveyard, ...chosen] },
+        board: { ...board, hand: board.hand.filter(card => !chosen.includes(card)), graveyard: [...board.graveyard, ...chosen.map(frontUp)] },
         note: action.reason === 'cleanup' ? `wirft beim Aufräumen ${count} ab: ${names}` : `wirft ${names} ab`
       }
     }
@@ -231,6 +261,18 @@ export function applyAction(board, action) {
       const besideX = original.x + width + 8 <= BF_W - CARD_W ? original.x + width + 8 : original.x - CARD_W - 8
       const copy = { iid: tokenId(), name: original.name, image: original.image, pt: original.pt || null, token: true, tapped: false, ...clampPos(besideX, original.y, false) }
       return { board: { ...board, battlefield: [...board.battlefield, copy] }, note: `erschafft eine Kopie von ${original.name} (Spielmarke)` }
+    }
+    case 'flip': {
+      // Turn a double-faced card over (battlefield, hand, command zone).
+      const found = findCard(board, action.iid)
+      if (!found?.card.back?.image) return { board, note: null }
+      const { zone, card } = found
+      const turned = turnOver(card)
+      const told = zone === 'battlefield' || zone === 'command'
+      return {
+        board: { ...board, [zone]: board[zone].map(c => (c.iid === card.iid ? turned : c)) },
+        note: told ? `dreht ${card.name.split(' // ')[0]} um: ${turned.name.split(' // ')[0]}` : null
+      }
     }
     case 'counter': {
       // { iid, key, delta } — +1/+1 and −1/−1 counters cancel each other out (rule 704.5q).
@@ -421,7 +463,7 @@ export function useOwnBoards(gameId, controlled, { publish, onAction }) {
   useEffect(() => {
     // Tokens bring their picture along (or have none on purpose) — never looked up by name.
     const all = Object.values(boardsRef.current).flatMap(board => ZONES.flatMap(zone => board[zone])).filter(card => !card.token)
-    if (all.every(card => card.image && 'saga' in card && 'type' in card)) return undefined
+    if (all.every(card => card.image && 'saga' in card && 'type' in card && 'back' in card)) return undefined
     let cancelled = false
     loadCardData({
       ids: all.map(card => card.scryfallId).filter(Boolean),
@@ -431,12 +473,16 @@ export function useOwnBoards(gameId, controlled, { publish, onAction }) {
         for (const [owner, board] of Object.entries(boardsRef.current)) {
           let changed = false
           const fill = (card) => {
-            if (card.token || (card.image && 'saga' in card && 'type' in card)) return card
+            if (card.token || (card.image && 'saga' in card && 'type' in card && 'back' in card)) return card
             const entry = (card.scryfallId && byId[card.scryfallId]) || byName[card.name]
             if (!entry?.image) return card
             changed = true
             // type: the card type line — the Arena mode tells creatures, lands and instants apart by it.
-            return { ...card, image: card.image || entry.image, saga: sagaChapters(entry), type: entry.typeLine || '' }
+            // back: the other face of a double-faced card (null: none) — only for cards not turned yet.
+            const back = 'back' in card ? card.back : entry.back?.image
+              ? { name: entry.back.name, image: entry.back.image, type: entry.back.typeLine || '', power: entry.back.power ?? null, toughness: entry.back.toughness ?? null, ...(entry.back.rotated ? { rotated: true } : {}) }
+              : ('back' in entry ? null : undefined)
+            return { ...card, image: card.image || entry.image, saga: 'saga' in card ? card.saga : sagaChapters(entry), type: 'type' in card ? card.type : entry.typeLine || '', ...(back !== undefined ? { back } : {}) }
           }
           const next = Object.fromEntries(ZONES.map(zone => [zone, board[zone].map(fill)]))
           if (changed) commit(owner, { ...board, ...next })

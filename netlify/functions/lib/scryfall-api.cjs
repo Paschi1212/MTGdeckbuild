@@ -100,6 +100,21 @@ async function getCardData(cardName) {
 }
 
 /**
+ * The other face of a double-faced card (transform, modal DFC, battle …), which has its own
+ * picture: { name, image, typeLine, power, toughness }. Kamigawa flip cards share one picture
+ * turned around (rotated: true). Split cards and adventures have one face — null. Always set
+ * (null when there is none), so the browser's card cache can tell old entries apart.
+ */
+function backFace(card) {
+  const face = card.card_faces?.[1]
+  if (!face) return null
+  const stats = { name: face.name, typeLine: face.type_line || '', power: face.power ?? null, toughness: face.toughness ?? null }
+  if (!card.image_uris && face.image_uris?.normal) return { ...stats, image: face.image_uris.normal }
+  if (card.layout === 'flip' && card.image_uris?.normal) return { ...stats, image: card.image_uris.normal, rotated: true }
+  return null
+}
+
+/**
  * Get card price in EUR
  */
 async function getCardPrice(cardName) {
@@ -120,7 +135,11 @@ async function getCardPrice(cardName) {
     colorIdentity: (data.color_identity ?? []).join(' '),
     oracleText: data.oracle_text ?? data.card_faces?.[0]?.oracle_text ?? '',
     manaCost: data.mana_cost ?? data.card_faces?.[0]?.mana_cost ?? '',
-    reserved: Boolean(data.reserved)
+    reserved: Boolean(data.reserved),
+    power: data.power ?? data.card_faces?.[0]?.power ?? null,
+    toughness: data.toughness ?? data.card_faces?.[0]?.toughness ?? null,
+    keywords: data.keywords || [],
+    back: backFace(data)
   }
 }
 
@@ -242,7 +261,8 @@ async function getBulkPrices(cardNames) {
             // For combat at the game table (Arena mode): printed power/toughness and keyword abilities.
             power: card.power ?? card.card_faces?.[0]?.power ?? null,
             toughness: card.toughness ?? card.card_faces?.[0]?.toughness ?? null,
-            keywords: card.keywords || []
+            keywords: card.keywords || [],
+            back: backFace(card)
           }
           result[name] = entry
           cache.set(`name:${name.toLowerCase()}`, { data: entry, timestamp: Date.now() })
@@ -313,7 +333,8 @@ async function getCardsByIds(scryfallIds) {
             // For searching the collection by rules text (both faces of a double-faced card).
             oracleText: card.oracle_text ?? (card.card_faces || []).map(f => f.oracle_text).filter(Boolean).join(' // '),
             // On Wizards' Reserved List (never reprinted) — a filter in the collection.
-            reserved: Boolean(card.reserved)
+            reserved: Boolean(card.reserved),
+            back: backFace(card)
           }
           result[card.id] = entry
           cache.set(`id:${card.id}`, { data: entry, timestamp: Date.now() })

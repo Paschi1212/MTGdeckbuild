@@ -46,8 +46,9 @@ export async function loadCombatStats(cards) {
       name: card.name,
       image: card.image || null,
       commander: Boolean(card.commander),
-      power: num(entry ? entry.power : tokenPower) + bonus,
-      toughness: num(entry ? entry.toughness : tokenToughness) + bonus,
+      // A double-faced card turned over: the printed values of that face (board.js turnOver).
+      power: num(card.faceStats ? card.faceStats.power : entry ? entry.power : tokenPower) + bonus,
+      toughness: num(card.faceStats ? card.faceStats.toughness : entry ? entry.toughness : tokenToughness) + bonus,
       keywords: (entry?.keywords || []).map(k => k.toLowerCase())
     }
   })

@@ -33,6 +33,10 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
 
   const menuFor = useCallback((card, from, x, y) => {
     const items = [{ label: 'Groß anzeigen', onClick: () => onShowCard?.(card) }]
+    // Double-faced cards: turn over (also in hand and command zone — modal cards are played from either face).
+    if (card.back?.image && (from === 'battlefield' || from === 'hand' || from === 'command')) {
+      items.push({ label: card.flipped ? 'Umdrehen (Vorderseite)' : 'Umdrehen (Rückseite)', onClick: () => act({ type: 'flip', iid: card.iid }) })
+    }
     if (from === 'battlefield') {
       items.push({ label: card.tapped ? 'Enttappen' : 'Tappen', onClick: () => act({ type: 'tap', iid: card.iid }) })
       if (card.saga) items.push({ label: 'Kapitelmarke +1', onClick: () => act({ type: 'counter', iid: card.iid, key: 'lore', delta: 1 }) })
