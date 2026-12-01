@@ -144,8 +144,9 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
         { label: 'Oberste Karte ansehen', onClick: () => setViewer({ top: 1 }) },
         { label: 'Oberste … ansehen (Scry, Surveil)', onClick: () => setPrompt({ title: 'Wie viele oberste Karten ansehen?', initial: 2, max: board.library.length, confirmLabel: 'Ansehen', onConfirm: (n) => setViewer({ top: n }) }) },
         { label: 'Durchsuchen', onClick: () => setViewer('search') },
-        { label: 'Oberste Karte aufdecken', onClick: () => act({ type: 'revealTop', count: 1 }) },
-        { label: 'Oberste … aufdecken', onClick: () => setPrompt({ title: 'Wie viele oberste Karten allen zeigen?', initial: 3, max: board.library.length, confirmLabel: 'Aufdecken', onConfirm: (n) => act({ type: 'revealTop', count: n }) }) },
+        // Revealing opens the cards right away: everyone sees them, you sort them (top, bottom, hand …).
+        { label: 'Oberste Karte aufdecken', onClick: () => { act({ type: 'revealTop', count: 1 }); setViewer({ top: 1, reveal: true }) } },
+        { label: 'Oberste … aufdecken', onClick: () => setPrompt({ title: 'Wie viele oberste Karten allen zeigen?', initial: 3, max: board.library.length, confirmLabel: 'Aufdecken', onConfirm: (n) => { act({ type: 'revealTop', count: n }); setViewer({ top: n, reveal: true }) } }) },
         { label: board.topOpen ? 'Oberste Karte wieder verdeckt' : 'Mit offener oberster Karte spielen', onClick: () => act({ type: 'topOpen' }) },
         { label: 'Karten fräsen …', onClick: () => setPrompt({ title: 'Wie viele Karten fräsen?', initial: 1, max: board.library.length, confirmLabel: 'Fräsen', onConfirm: (n) => act({ type: 'mill', count: n }) }) },
         { label: 'Mischen', onClick: () => act({ type: 'shuffle' }) },
@@ -341,9 +342,11 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
       {viewer?.top && (
         <TopCardsViewer
           cards={board.library.slice(0, viewer.top)}
+          revealed={Boolean(viewer.reveal)}
           onHover={onHover}
-          onClose={() => setViewer(null)}
-          onDone={(result) => { act({ type: 'arrangeTop', ...result }); setViewer(null) }}
+          // Closed without sorting: the revealed cards stay on top, face down again.
+          onClose={() => { if (viewer.reveal) act({ type: 'hideRevealed', iids: board.library.slice(0, viewer.top).map(card => card.iid) }); setViewer(null) }}
+          onDone={(result) => { act({ type: 'arrangeTop', ...result, revealed: Boolean(viewer.reveal) }); setViewer(null) }}
         />
       )}
     </section>

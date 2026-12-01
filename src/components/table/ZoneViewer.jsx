@@ -45,7 +45,12 @@ export function SmallButton({ children, onClick, title }) {
 }
 
 /** Looking at the top N: keep on top (in order), send to the bottom, or to the graveyard. */
-export function TopCardsViewer({ cards, onDone, onClose, onHover }) {
+// `revealed`: the cards are face up for everyone (revealed from the library) — same choices,
+// the heading says so.
+const CHOICES = ['keep', 'bottom', 'hand', 'field', 'grave', 'exile']
+const CHOICE_LABEL = { keep: 'oben', bottom: 'unten', hand: 'Hand', field: 'Spielfeld', grave: 'Friedhof', exile: 'Exil' }
+
+export function TopCardsViewer({ cards, onDone, onClose, onHover, revealed = false }) {
   const [decision, setDecision] = useState(() => Object.fromEntries(cards.map(card => [card.iid, 'keep'])))
   const [order, setOrder] = useState(cards.map(card => card.iid))
   const byId = Object.fromEntries(cards.map(card => [card.iid, card]))
@@ -56,22 +61,20 @@ export function TopCardsViewer({ cards, onDone, onClose, onHover }) {
     ;[next[index - 1], next[index]] = [next[index], next[index - 1]]
     return next
   })
-  const label = { keep: 'oben', bottom: 'unten', grave: 'Friedhof' }
+  const pick = (choice) => ordered.filter(card => decision[card.iid] === choice)
   const finish = () => onDone({
-    keep: ordered.filter(card => decision[card.iid] === 'keep'),
-    bottom: ordered.filter(card => decision[card.iid] === 'bottom'),
-    grave: ordered.filter(card => decision[card.iid] === 'grave')
+    keep: pick('keep'), bottom: pick('bottom'), hand: pick('hand'), field: pick('field'), grave: pick('grave'), exile: pick('exile')
   })
   return (
     <ZoneViewer
-      title="Oberste Karten der Bibliothek"
-      hint="Links liegt oben. Für jede Karte wählen: oben lassen, unter die Bibliothek oder auf den Friedhof."
+      title={revealed ? `Aufgedeckt – alle sehen ${cards.length === 1 ? 'diese Karte' : 'diese Karten'}` : 'Oberste Karten der Bibliothek'}
+      hint="Links liegt oben, ↑ ändert die Reihenfolge. Je Karte wählen, wohin sie kommt. Was nach unten geht, kommt in dieser Reihenfolge unter die Bibliothek (die letzte ganz unten)."
       cards={ordered}
       onClose={onClose}
       onHover={onHover}
       actions={(card, index) => (
         <>
-          {['keep', 'bottom', 'grave'].map(choice => (
+          {CHOICES.map(choice => (
             <button
               key={choice}
               type="button"
@@ -84,13 +87,13 @@ export function TopCardsViewer({ cards, onDone, onClose, onHover }) {
                 border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)'
               }}
             >
-              {label[choice]}
+              {CHOICE_LABEL[choice]}
             </button>
           ))}
           {index > 0 && <SmallButton onClick={() => moveUp(index)} title="Eine Position nach oben">↑</SmallButton>}
         </>
       )}
-      footer={<button type="button" onClick={finish} className="btn-primary text-sm px-5 min-h-[40px]">Fertig</button>}
+      footer={<button type="button" onClick={finish} className="btn-primary text-sm px-5 min-h-[40px]">{revealed ? 'Fertig – wieder verdecken' : 'Fertig'}</button>}
     />
   )
 }

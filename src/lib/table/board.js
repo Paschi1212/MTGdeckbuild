@@ -327,14 +327,49 @@ export function applyAction(board, action) {
       return { board: { ...board, library: board.library.slice(milled.length), graveyard: [...board.graveyard, ...milled] }, note: `fräst ${milled.length}: ${milled.map(c => c.name).join(', ')}` }
     }
     case 'arrangeTop': {
-      // After looking at the top cards: `keep` (in this order) back on top, `bottom` below, `grave` to the graveyard.
-      const { keep, bottom, grave } = action
-      const touched = new Set([...keep, ...bottom, ...grave].map(c => c.iid))
+      // After looking at (or revealing) the top cards: `keep` (in this order) back on top, `bottom`
+      // below (in this order), `grave` / `exile` / `hand` / `field` to those zones. `revealed`: the
+      // cards were face up for everyone — then the log may name them, and they're hidden again.
+      const { keep = [], bottom = [], grave = [], exile = [], hand = [], field = [], revealed } = action
+      const touched = new Set([...keep, ...bottom, ...grave, ...exile, ...hand, ...field].map(c => c.iid))
       const rest = board.library.filter(c => !touched.has(c.iid))
-      const total = keep.length + bottom.length + grave.length
+      const total = touched.size
+      let battlefield = board.battlefield
+      for (const card of field) {
+        const spot = freeSpot(battlefield)
+        battlefield = [...battlefield, { ...card, tapped: false, ...(card.saga ? { counters: { lore: 1 } } : {}), ...clampPos(spot.x, spot.y, false) }]
+      }
+      const names = (list) => list.map(c => c.name).join(', ')
+      const parts = revealed
+        ? [
+            keep.length && `${names(keep)} oben auf die Bibliothek`,
+            bottom.length && `${names(bottom)} unter die Bibliothek`,
+            hand.length && `${names(hand)} auf die Hand`,
+            field.length && `${names(field)} aufs Spielfeld`,
+            grave.length && `${names(grave)} auf den Friedhof`,
+            exile.length && `${names(exile)} ins Exil`
+          ]
+        : [
+            bottom.length && `${bottom.length} nach unten`,
+            hand.length && `${hand.length} auf die Hand`,
+            field.length && `${names(field)} aufs Spielfeld`,
+            grave.length && `${names(grave)} auf den Friedhof`,
+            exile.length && `${names(exile)} ins Exil`
+          ]
+      const told = parts.filter(Boolean).join(', ')
       return {
-        board: { ...board, library: [...keep, ...rest, ...bottom], graveyard: [...board.graveyard, ...grave] },
-        note: `schaut sich die obersten ${total} Karten an${bottom.length ? ` (${bottom.length} nach unten)` : ''}${grave.length ? `, ${grave.map(c => c.name).join(', ')} auf den Friedhof` : ''}`
+        board: {
+          ...board,
+          library: [...keep, ...rest, ...bottom],
+          graveyard: [...board.graveyard, ...grave],
+          exile: [...board.exile, ...exile],
+          hand: [...board.hand, ...hand],
+          battlefield,
+          revealed: (board.revealed || []).filter(iid => !touched.has(iid))
+        },
+        note: revealed
+          ? `legt die aufgedeckten Karten ab: ${told}`
+          : `schaut sich ${total === 1 ? 'die oberste Karte' : `die obersten ${total} Karten`} an${told ? ` (${told})` : ''}`
       }
     }
     default:
