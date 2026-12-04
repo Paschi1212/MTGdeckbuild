@@ -7,6 +7,7 @@ import NumberPrompt from './NumberPrompt'
 import TokenPicker from './TokenPicker'
 import CounterEditor from './CounterEditor'
 import HandRow from './HandRow'
+import CascadeDialog from './CascadeDialog'
 import { BF_W, CARD_W, ZONE_LABEL } from '../../lib/table/board'
 import { isInstantOrSorcery } from '../../lib/table/combat'
 
@@ -31,6 +32,16 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
   const zone = (name) => `${seat.playerId}:${name}`
 
   const move = useCallback((card, to, at) => act({ type: 'move', iid: card.iid, to, at }), [act])
+
+  // Cascade: cast the spell (an instant or sorcery resolves onto the graveyard, anything else onto
+  // the battlefield), then exile from the top until a cheaper nonland card. Unknown mana value: ask.
+  const castWithCascade = useCallback((card) => {
+    const start = (mv) => act({ type: 'cascade', mv, count: card.cascade || 1, source: card.name.split(' // ')[0] })
+    if (isInstantOrSorcery(card)) act({ type: 'move', iid: card.iid, to: 'graveyard', cast: true })
+    else move(card, 'battlefield')
+    if (typeof card.mv === 'number') start(card.mv)
+    else setPrompt({ title: `Manawert von ${card.name}?`, initial: 3, max: 20, confirmLabel: 'Kaskade', onConfirm: start })
+  }, [act, move])
 
   const menuFor = useCallback((card, from, x, y) => {
     const items = [{ label: 'Groß anzeigen', onClick: () => onShowCard?.(card) }]
@@ -88,6 +99,9 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
       setMenu({ title: `${card.name} · gehört ${whose}`, x, y, items })
       return
     }
+    if (card.cascade && (from === 'hand' || from === 'command')) {
+      items.push({ label: `Mit Kaskade wirken${card.cascade > 1 ? ` (${card.cascade}×)` : ''}${typeof card.mv === 'number' ? ` – Manawert ${card.mv}` : ''}`, onClick: () => castWithCascade(card) })
+    }
     if (from !== 'battlefield') items.push({ label: from === 'command' ? `Wirken (aufs Spielfeld)${player?.tax ? ` – Steuer +${player.tax}` : ''}` : from === 'hand' ? 'Ausspielen' : 'Aufs Spielfeld', onClick: () => move(card, 'battlefield') })
     if (from !== 'hand') items.push({ label: 'Auf die Hand', onClick: () => move(card, 'hand') })
     if (from !== 'graveyard') items.push({ label: from === 'hand' ? 'Abwerfen (Friedhof)' : 'Auf den Friedhof', onClick: () => move(card, 'graveyard') })
@@ -98,7 +112,7 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
       items.push({ label: 'Unter die Bibliothek', onClick: () => move(card, 'library', 'bottom') })
     }
     setMenu({ title: `${card.name} · ${ZONE_LABEL[from]}`, x, y, items })
-  }, [act, move, onShowCard, onGiveControl, seats, seat.playerId, board?.revealed, arena, player?.tax])
+  }, [act, move, castWithCascade, onShowCard, onGiveControl, seats, seat.playerId, board?.revealed, arena, player?.tax])
 
   // Drop: whatever own zone is under the pointer.
   const drop = useCallback((card, from, clientX, clientY, offset, width) => {
@@ -186,6 +200,8 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
         { label: 'Oberste … aufdecken', onClick: () => setPrompt({ title: 'Wie viele oberste Karten allen zeigen?', initial: 3, max: board.library.length, confirmLabel: 'Aufdecken', onConfirm: (n) => { act({ type: 'revealTop', count: n }); setViewer({ top: n, reveal: true }) } }) },
         { label: board.topOpen ? 'Oberste Karte wieder verdeckt' : 'Mit offener oberster Karte spielen', onClick: () => act({ type: 'topOpen' }) },
         { label: 'Karten fräsen …', onClick: () => setPrompt({ title: 'Wie viele Karten fräsen?', initial: 1, max: board.library.length, confirmLabel: 'Fräsen', onConfirm: (n) => act({ type: 'mill', count: n }) }) },
+        // For spells that only get cascade from elsewhere (Yidris, Averna, Maelstrom Nexus …).
+        { label: 'Kaskade …', onClick: () => setPrompt({ title: 'Kaskade: Manawert des gewirkten Zaubers?', initial: 4, max: 20, confirmLabel: 'Kaskade', onConfirm: (n) => act({ type: 'cascade', mv: n, count: 1 }) }) },
         { label: 'Mischen', onClick: () => act({ type: 'shuffle' }) },
         { label: 'Mulligan (neue 7 Karten)', onClick: () => act({ type: 'mulligan' }), danger: true }
       ]
@@ -342,6 +358,7 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
       )}
 
       <CardMenu menu={menu} onClose={() => setMenu(null)} />
+      <CascadeDialog board={board} playerName={label} onHover={onHover} onResolve={(cast) => act({ type: 'cascadeResolve', cast })} />
       <NumberPrompt prompt={prompt} onClose={() => setPrompt(null)} />
       {pickingToken && (
         <TokenPicker

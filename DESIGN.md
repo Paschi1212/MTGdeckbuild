@@ -196,6 +196,15 @@ farbiges Element in Listen; alles andere bleibt ruhig.
   Regel 400.3), Spielmarken verschwinden. Getappt-Status und Marken bleiben beim Wechsel; Commander-Schaden
   eines geliehenen Commanders zählt für den Besitzer. Das Board des Besitzers merkt sich die Karte
   (`lent`), damit sie vollständig zurückkommt.
+- **Kaskade (Regel 702.85, Aktionen `cascade` / `cascadeResolve` in lib/table/board.js):** Karten mit
+  Kaskade (Anzahl aus dem Regeltext, z. B. Maelstrom Wanderer 2×) haben auf der Hand und in der
+  Commandzone „Mit Kaskade wirken (2×) – Manawert 8“; für verliehene Kaskade (Yidris …) im
+  Bibliotheksmenü „Kaskade …“ mit Manawert-Eingabe. Die Karten gehen offen ins Exil, bis eine
+  Nichtland-Karte mit kleinerem Manawert kommt; Fenster mit Goldrahmen (Treffer gold, Rest gedimmt):
+  „X kostenlos wirken“ / „Nicht wirken“, der Rest zufällig unter die Bibliothek, weitere Kaskaden
+  laufen von selbst. Das Fenster bleibt bis zur Entscheidung (auch nach Neuladen, `board.cascade`).
+  Manawert kommt von Scryfall (`card.mv`); unbekannt = Treffer mit Hinweis „selbst prüfen“. Im
+  Arena-Modus geht der kostenlose Zauber auf den Stapel.
 - **Vorbereitung vor Runde 1:** goldumrandetes Feld mit der Zugreihenfolge (↑/↓, wer oben steht, fängt
   an) und dem Starthand-Status je Spieler; im eigenen Board „Behalten“ / „Mulligan“. „Spiel starten“ ist
   Hauptknopf, sobald alle behalten haben, sonst „Trotzdem starten“.

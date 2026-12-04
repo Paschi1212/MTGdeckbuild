@@ -106,6 +106,45 @@ export function sagaChapters(entry) {
   return final || 3
 }
 
+// Cascade (702.85): how many instances a card has — "Cascade, cascade" (Maelstrom Wanderer) = 2.
+// Reminder text in parentheses doesn't count; cards that only grant cascade (Yidris) have 0.
+export function cascadeCount(entry) {
+  let count = 0
+  for (const line of String(entry?.oracleText || '').replace(/\([^)]*\)/g, '').split(/\n| \/\/ /)) {
+    const words = line.trim().split(/\s*,\s*/)
+    if (words.length && words.every(word => /^cascade$/i.test(word))) count += words.length
+  }
+  return count
+}
+const isLandCard = (card) => /\bLand\b/.test(String(card?.type || '').split('//')[0])
+const isInstantOrSorceryCard = (card) => /\b(Instant|Sorcery)\b/.test(String(card?.type || '').split('//')[0])
+
+/**
+ * Cascade: exile from the top until a nonland card with mana value below `mv` (a card whose mana
+ * value isn't known also stops it — the player checks). → { board, note } with `board.cascade` =
+ * { mv, left, source, iids, hit } while the player decides.
+ */
+function revealCascade(board, mv, left, source) {
+  const exiled = []
+  let hit = null
+  for (const card of board.library) {
+    exiled.push(card)
+    if (!isLandCard(card) && (typeof card.mv !== 'number' || card.mv < mv)) { hit = card; break }
+  }
+  const label = `Kaskade${source ? ` (${source})` : ''}, Manawert unter ${mv}`
+  if (!exiled.length) return { board: { ...board, cascade: null }, note: `${label}: die Bibliothek ist leer` }
+  const misses = exiled.filter(card => card !== hit)
+  return {
+    board: {
+      ...board,
+      library: board.library.slice(exiled.length),
+      exile: [...board.exile, ...exiled],
+      cascade: { mv, left, source: source || null, iids: exiled.map(card => card.iid), hit: hit?.iid || null }
+    },
+    note: `${label}: ${misses.length ? `schickt ${misses.map(c => c.name).join(', ')} ins Exil${hit ? ' und ' : ''}` : ''}${hit ? `trifft ${hit.name}` : ' – keine passende Karte'}`
+  }
+}
+
 /**
  * Double-faced cards: `name`, `image`, `type` are always the face that's up, `back` the other one
  * ({ name, image, type, power, toughness, rotated }), `flipped` = the back face is up. So everything
@@ -218,6 +257,42 @@ export function applyAction(board, action) {
       else if (to === 'library') note = `legt ${from === 'hand' ? 'eine Karte' : name} ${at === 'bottom' ? 'unter' : 'oben auf'} die Bibliothek`
       else if (to === 'command') note = `bringt ${name} zurück in die Commandzone`
       return { board: next, note, castCommander: from === 'command' && to === 'battlefield' }
+    }
+    case 'cascade': {
+      // { mv, count, source } — a spell with cascade was cast (count: its instances of cascade).
+      if (board.cascade) return { board, note: null }
+      const mv = Math.max(0, Math.floor(Number(action.mv) || 0))
+      return revealCascade(board, mv, Math.max(0, (action.count || 1) - 1), action.source)
+    }
+    case 'cascadeResolve': {
+      // { cast } — cast the hit for free (or not); everything else exiled by this cascade goes to
+      // the bottom of the library in a random order. Then the next instance, if any.
+      const current = board.cascade
+      if (!current) return { board, note: null }
+      const exiled = board.exile.filter(card => current.iids.includes(card.iid))
+      const hit = action.cast ? exiled.find(card => card.iid === current.hit) : null
+      const rest = shuffle(exiled.filter(card => card !== hit))
+      let next = { ...board, exile: board.exile.filter(card => !current.iids.includes(card.iid)), library: [...board.library, ...rest], cascade: null }
+      const parts = []
+      if (hit) {
+        if (isInstantOrSorceryCard(hit)) {
+          next.graveyard = [...next.graveyard, hit]
+        } else {
+          const spot = freeSpot(next.battlefield)
+          next.battlefield = [...next.battlefield, { ...hit, tapped: false, ...(hit.saga ? { counters: { lore: 1 } } : {}), ...clampPos(spot.x, spot.y, false) }]
+        }
+        parts.push(`wirkt ${hit.name} kostenlos (Kaskade)`)
+      } else if (current.hit) {
+        parts.push(`wirkt ${exiled.find(card => card.iid === current.hit)?.name || 'die Karte'} nicht`)
+      }
+      if (rest.length) parts.push(`legt ${rest.length === 1 ? 'eine Karte' : `${rest.length} Karten in zufälliger Reihenfolge`} unter die Bibliothek`)
+      let note = parts.join(' · ')
+      if (current.left > 0) {
+        const again = revealCascade(next, current.mv, current.left - 1, current.source)
+        next = again.board
+        note = [note, again.note].filter(Boolean).join(' · ')
+      }
+      return { board: next, note, castFree: hit ? { iid: hit.iid, name: hit.name, image: hit.image || null } : null }
     }
     case 'loreTick': {
       // As the first main phase begins: a lore counter on each own Saga (714.3b).
@@ -443,7 +518,7 @@ export function applyAction(board, action) {
 // is back with its owner. The owner's board remembers the full card while it is away
 // (`board.lent`), so it comes back exactly as it was (Scryfall id, both faces).
 
-const TRANSFER_FIELDS = ['iid', 'name', 'image', 'scryfallId', 'tapped', 'counters', 'commander', 'token', 'pt', 'saga', 'type', 'back', 'flipped', 'rotated', 'faceStats', 'owner', 'ownerName']
+const TRANSFER_FIELDS = ['iid', 'name', 'image', 'scryfallId', 'tapped', 'counters', 'commander', 'token', 'pt', 'saga', 'type', 'back', 'flipped', 'rotated', 'faceStats', 'owner', 'ownerName', 'mv', 'cascade']
 /** The part of a card that travels with it to another board. */
 export function transferCard(card) {
   const result = {}
@@ -550,7 +625,7 @@ export function useOwnBoards(gameId, controlled, { publish, onAction }) {
   useEffect(() => {
     // Tokens bring their picture along (or have none on purpose) — never looked up by name.
     const all = Object.values(boardsRef.current).flatMap(board => ZONES.flatMap(zone => board[zone])).filter(card => !card.token)
-    if (all.every(card => card.image && 'saga' in card && 'type' in card && 'back' in card)) return undefined
+    if (all.every(card => card.image && 'saga' in card && 'type' in card && 'back' in card && 'mv' in card)) return undefined
     let cancelled = false
     loadCardData({
       ids: all.map(card => card.scryfallId).filter(Boolean),
@@ -560,7 +635,7 @@ export function useOwnBoards(gameId, controlled, { publish, onAction }) {
         for (const [owner, board] of Object.entries(boardsRef.current)) {
           let changed = false
           const fill = (card) => {
-            if (card.token || (card.image && 'saga' in card && 'type' in card && 'back' in card)) return card
+            if (card.token || (card.image && 'saga' in card && 'type' in card && 'back' in card && 'mv' in card)) return card
             const entry = (card.scryfallId && byId[card.scryfallId]) || byName[card.name]
             if (!entry?.image) return card
             changed = true
@@ -569,7 +644,10 @@ export function useOwnBoards(gameId, controlled, { publish, onAction }) {
             const back = 'back' in card ? card.back : entry.back?.image
               ? { name: entry.back.name, image: entry.back.image, type: entry.back.typeLine || '', power: entry.back.power ?? null, toughness: entry.back.toughness ?? null, ...(entry.back.rotated ? { rotated: true } : {}) }
               : ('back' in entry ? null : undefined)
-            return { ...card, image: card.image || entry.image, saga: 'saga' in card ? card.saga : sagaChapters(entry), type: 'type' in card ? card.type : entry.typeLine || '', ...(back !== undefined ? { back } : {}) }
+            // mv: mana value (cascade looks at it), cascade: how many instances of cascade the card has.
+            const mv = 'mv' in card ? card.mv : typeof entry.cmc === 'number' ? entry.cmc : null
+            const cascade = 'cascade' in card ? card.cascade : cascadeCount(entry)
+            return { ...card, image: card.image || entry.image, saga: 'saga' in card ? card.saga : sagaChapters(entry), type: 'type' in card ? card.type : entry.typeLine || '', mv, ...(cascade ? { cascade } : {}), ...(back !== undefined ? { back } : {}) }
           }
           const next = Object.fromEntries(ZONES.map(zone => [zone, board[zone].map(fill)]))
           if (changed) commit(owner, { ...board, ...next })
@@ -585,7 +663,7 @@ export function useOwnBoards(gameId, controlled, { publish, onAction }) {
     if (!board) return
     const result = applyAction(board, action)
     if (result.board !== board) commit(owner, result.board)
-    if (result.note || result.castCommander || result.handOff) onAction(owner, result)
+    if (result.note || result.castCommander || result.handOff || result.castFree) onAction(owner, result)
   }, [commit, onAction])
 
   // `transfers`: the table's control events (foldGame), oldest first.

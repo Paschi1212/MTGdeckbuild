@@ -362,8 +362,12 @@ function GameView({ lobbyId, me }) {
     : seats.filter(seat => seat.playerId === me.playerId).map(seat => ({ playerId: seat.playerId, deck: record?.myDeck }))
   ), [practice, seats, record, me.playerId])
 
+  // Arena mode online: a spell cast for free by cascade is a spell the others may answer too.
+  const castsOnStack = useRef(false)
+  castsOnStack.current = Boolean(state.arena && !practice)
   const onAction = useCallback((owner, result) => {
     if (result.note) dispatch('note', { text: result.note, by: owner })
+    if (result.castFree && castsOnStack.current) dispatch('cast', { owner, card: result.castFree })
     // Casting the commander from the command zone: the next cast costs 2 more.
     if (result.castCommander) dispatch('tax', { target: owner, delta: 2, by: owner })
     // A borrowed card left the battlefield: it goes to its owner's zone (their board puts it there).
