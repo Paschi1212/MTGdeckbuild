@@ -358,7 +358,7 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
       )}
 
       <CardMenu menu={menu} onClose={() => setMenu(null)} />
-      <CascadeDialog board={board} playerName={label} onHover={onHover} onResolve={(cast) => act({ type: 'cascadeResolve', cast })} />
+      <CascadeDialog board={board} playerName={label} onHover={onHover} onResolve={({ cast, picks }) => act({ type: 'cascadeResolve', cast, picks })} />
       <NumberPrompt prompt={prompt} onClose={() => setPrompt(null)} />
       {pickingToken && (
         <TokenPicker

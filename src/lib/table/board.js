@@ -116,6 +116,7 @@ export function cascadeCount(entry) {
   }
   return count
 }
+export const CASCADE_PICKS = ['cast', 'battlefield', 'tapped', 'hand', 'graveyard', 'exile', 'bottom']
 const isLandCard = (card) => /\bLand\b/.test(String(card?.type || '').split('//')[0])
 const isInstantOrSorceryCard = (card) => /\b(Instant|Sorcery)\b/.test(String(card?.type || '').split('//')[0])
 
@@ -265,25 +266,40 @@ export function applyAction(board, action) {
       return revealCascade(board, mv, Math.max(0, (action.count || 1) - 1), action.source)
     }
     case 'cascadeResolve': {
-      // { cast } — cast the hit for free (or not); everything else exiled by this cascade goes to
-      // the bottom of the library in a random order. Then the next instance, if any.
+      // { cast, picks } — cast the hit for free (or not); everything else exiled by this cascade
+      // goes to the bottom of the library in a random order. Then the next instance, if any.
+      // `picks` ({ iid: where }) overrides that per card for the exceptions the table can't know
+      // (Averna puts a land onto the battlefield tapped, a different card is cast, …):
+      // 'cast' | 'battlefield' | 'tapped' | 'hand' | 'graveyard' | 'exile' | 'bottom'.
       const current = board.cascade
       if (!current) return { board, note: null }
       const exiled = board.exile.filter(card => current.iids.includes(card.iid))
-      const hit = action.cast ? exiled.find(card => card.iid === current.hit) : null
-      const rest = shuffle(exiled.filter(card => card !== hit))
-      let next = { ...board, exile: board.exile.filter(card => !current.iids.includes(card.iid)), library: [...board.library, ...rest], cascade: null }
+      const picks = action.picks && typeof action.picks === 'object' ? action.picks : (action.cast && current.hit ? { [current.hit]: 'cast' } : {})
+      const where = (card) => (CASCADE_PICKS.includes(picks[card.iid]) ? picks[card.iid] : 'bottom')
+      // Only one spell is cast for free — the first one picked.
+      const hit = exiled.find(card => where(card) === 'cast') || null
+      const placed = exiled.filter(card => card !== hit && where(card) !== 'bottom' && where(card) !== 'cast')
+      const rest = shuffle(exiled.filter(card => card !== hit && !placed.includes(card)))
+      const stays = new Set(placed.filter(card => where(card) === 'exile').map(card => card.iid))
+      let next = { ...board, exile: board.exile.filter(card => !current.iids.includes(card.iid) || stays.has(card.iid)), library: [...board.library, ...rest], cascade: null }
       const parts = []
+      const toField = (card, tapped) => {
+        const spot = freeSpot(next.battlefield)
+        next.battlefield = [...next.battlefield, { ...card, tapped, ...(card.saga ? { counters: { lore: 1 } } : {}), ...clampPos(spot.x, spot.y, tapped) }]
+      }
       if (hit) {
-        if (isInstantOrSorceryCard(hit)) {
-          next.graveyard = [...next.graveyard, hit]
-        } else {
-          const spot = freeSpot(next.battlefield)
-          next.battlefield = [...next.battlefield, { ...hit, tapped: false, ...(hit.saga ? { counters: { lore: 1 } } : {}), ...clampPos(spot.x, spot.y, false) }]
-        }
+        if (isInstantOrSorceryCard(hit)) next.graveyard = [...next.graveyard, hit]
+        else toField(hit, false)
         parts.push(`wirkt ${hit.name} kostenlos (Kaskade)`)
-      } else if (current.hit) {
+      } else if (current.hit && !placed.some(card => card.iid === current.hit)) {
         parts.push(`wirkt ${exiled.find(card => card.iid === current.hit)?.name || 'die Karte'} nicht`)
+      }
+      for (const card of placed) {
+        const to = where(card)
+        if (to === 'battlefield' || to === 'tapped') { toField(card, to === 'tapped'); parts.push(`bringt ${card.name} ${to === 'tapped' ? 'getappt ' : ''}aufs Spielfeld`) }
+        else if (to === 'hand') { next.hand = [...next.hand, card]; parts.push(`nimmt ${card.name} auf die Hand`) }
+        else if (to === 'graveyard') { next.graveyard = [...next.graveyard, card]; parts.push(`legt ${card.name} auf den Friedhof`) }
+        else if (to === 'exile') parts.push(`lässt ${card.name} im Exil`)
       }
       if (rest.length) parts.push(`legt ${rest.length === 1 ? 'eine Karte' : `${rest.length} Karten in zufälliger Reihenfolge`} unter die Bibliothek`)
       let note = parts.join(' · ')

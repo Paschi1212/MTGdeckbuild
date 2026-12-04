@@ -202,7 +202,11 @@ farbiges Element in Listen; alles andere bleibt ruhig.
   Bibliotheksmenü „Kaskade …“ mit Manawert-Eingabe. Die Karten gehen offen ins Exil, bis eine
   Nichtland-Karte mit kleinerem Manawert kommt; Fenster mit Goldrahmen (Treffer gold, Rest gedimmt):
   „X kostenlos wirken“ / „Nicht wirken“, der Rest zufällig unter die Bibliothek, weitere Kaskaden
-  laufen von selbst. Das Fenster bleibt bis zur Entscheidung (auch nach Neuladen, `board.cascade`).
+  laufen von selbst. Für Ausnahmen (Averna: Land getappt aufs Spielfeld, Wirken einer anderen
+  Karte …) hat jede Karte eine Auswahl: Gratis wirken (nur eine, nicht bei Ländern) · Spielfeld ·
+  Spielfeld getappt · Hand · Friedhof · Im Exil lassen · Unter Bibliothek (`picks` an
+  `cascadeResolve`; alte Clients mit `cast` gehen weiter); gewählte Karten weiß umrandet, Knopf
+  wird zu „Auswahl übernehmen“. Das Fenster bleibt bis zur Entscheidung (auch nach Neuladen, `board.cascade`).
   Manawert kommt von Scryfall (`card.mv`); unbekannt = Treffer mit Hinweis „selbst prüfen“. Im
   Arena-Modus geht der kostenlose Zauber auf den Stapel.
 - **Extra-Züge und zusätzliche Kampfphasen (Regeln 500.7 / 500.8, Events `extraTurn`,
