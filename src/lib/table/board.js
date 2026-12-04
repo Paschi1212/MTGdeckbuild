@@ -462,7 +462,17 @@ export function applyAction(board, action) {
       // After looking at (or revealing) the top cards: `keep` (in this order) back on top, `bottom`
       // below (in this order), `grave` / `exile` / `hand` / `field` to those zones. `revealed`: the
       // cards were face up for everyone — then the log may name them, and they're hidden again.
-      const { keep = [], bottom = [], grave = [], exile = [], hand = [], field = [], revealed } = action
+      // Only cards still in the library count — it may have changed while the window was open (the
+      // automatic draw): a card drawn meanwhile must not come back as a copy.
+      const current = new Map(board.library.map(card => [card.iid, card]))
+      const still = (list = []) => list.filter(card => current.has(card.iid)).map(card => current.get(card.iid))
+      const keep = still(action.keep)
+      const bottom = still(action.bottom)
+      const grave = still(action.grave)
+      const exile = still(action.exile)
+      const hand = still(action.hand)
+      const field = still(action.field)
+      const { revealed } = action
       const touched = new Set([...keep, ...bottom, ...grave, ...exile, ...hand, ...field].map(c => c.iid))
       const rest = board.library.filter(c => !touched.has(c.iid))
       const total = touched.size

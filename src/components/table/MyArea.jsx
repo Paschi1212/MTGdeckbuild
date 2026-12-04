@@ -399,8 +399,7 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
           cards={board.library.slice(0, viewer.top)}
           revealed={Boolean(viewer.reveal)}
           onHover={onHover}
-          // Closed without sorting: the revealed cards stay on top, face down again.
-          onClose={() => { if (viewer.reveal) act({ type: 'hideRevealed', iids: board.library.slice(0, viewer.top).map(card => card.iid) }); setViewer(null) }}
+          // Also when closed at the top or beside the window: the choices count; revealed cards are face down again.
           onDone={(result) => { act({ type: 'arrangeTop', ...result, revealed: Boolean(viewer.reveal) }); setViewer(null) }}
         />
       )}

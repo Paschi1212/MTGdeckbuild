@@ -3,7 +3,9 @@ import { TableCard } from './TableCard'
 
 // A pile opened up: graveyard, exile (anyone's, read-only for others), searching your library,
 // or looking at its top cards. `actions(card)` → buttons per card; `footer` → buttons below.
-export default function ZoneViewer({ title, hint, cards, actions, footer, onClose, onHover }) {
+// `closeLabel`: the button at the top (and a click beside the window) — "Fertig" where closing
+// applies what was chosen.
+export default function ZoneViewer({ title, hint, cards, actions, footer, onClose, onHover, closeLabel = 'Schließen' }) {
   return (
     <div className="fixed inset-0 z-[110] flex items-center justify-center p-4" style={{ background: 'rgba(8,8,10,0.85)' }} onClick={onClose}>
       <div
@@ -16,7 +18,7 @@ export default function ZoneViewer({ title, hint, cards, actions, footer, onClos
             <h3 className="font-bold text-fg">{title} <span className="font-normal tabular-nums" style={{ color: 'var(--color-text-muted)' }}>({cards.length})</span></h3>
             {hint && <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-muted)' }}>{hint}</p>}
           </div>
-          <button type="button" onClick={onClose} className="btn-secondary text-sm px-4 min-h-[40px]">Schließen</button>
+          <button type="button" onClick={onClose} className="btn-secondary text-sm px-4 min-h-[40px]">{closeLabel}</button>
         </div>
         <div className="overflow-y-auto p-4">
           {cards.length === 0 ? (
@@ -50,7 +52,12 @@ export function SmallButton({ children, onClick, title }) {
 const CHOICES = ['keep', 'bottom', 'hand', 'field', 'grave', 'exile']
 const CHOICE_LABEL = { keep: 'oben', bottom: 'unten', hand: 'Hand', field: 'Spielfeld', grave: 'Friedhof', exile: 'Exil' }
 
-export function TopCardsViewer({ cards, onDone, onClose, onHover, revealed = false }) {
+// However the window is left — "Fertig" below, the button at the top, a click beside it — the
+// choices count (all "oben" = everything stays as it was). `onClose` is no longer used for that.
+export function TopCardsViewer({ cards: cardsNow, onDone, onHover, revealed = false }) {
+  // The cards as they were when the window opened — the library may change meanwhile (the automatic
+  // draw); board.js only moves what is still in the library.
+  const [cards] = useState(cardsNow)
   const [decision, setDecision] = useState(() => Object.fromEntries(cards.map(card => [card.iid, 'keep'])))
   const [order, setOrder] = useState(cards.map(card => card.iid))
   const byId = Object.fromEntries(cards.map(card => [card.iid, card]))
@@ -70,7 +77,8 @@ export function TopCardsViewer({ cards, onDone, onClose, onHover, revealed = fal
       title={revealed ? `Aufgedeckt – alle sehen ${cards.length === 1 ? 'diese Karte' : 'diese Karten'}` : 'Oberste Karten der Bibliothek'}
       hint="Links liegt oben, ↑ ändert die Reihenfolge. Je Karte wählen, wohin sie kommt. Was nach unten geht, kommt in dieser Reihenfolge unter die Bibliothek (die letzte ganz unten)."
       cards={ordered}
-      onClose={onClose}
+      onClose={finish}
+      closeLabel="Fertig"
       onHover={onHover}
       actions={(card, index) => (
         <>
