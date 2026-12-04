@@ -1,15 +1,17 @@
-import { TURN_STEPS } from '../../lib/table/game'
+import { TURN_STEPS, stepLabel } from '../../lib/table/game'
 import ManualStepsToggle from './ManualStepsToggle'
 
 // The steps of the current turn as a row; the current one stands out. The active player can
 // jump to a step by clicking it (e.g. straight to combat); everyone else just sees where the turn is.
 // Next to it each player's "Manuell" switch (on tablet and phone; the rail has it on desktop).
-export default function PhaseBar({ step, canControl, onJump, manual, onToggleManual }) {
-  const current = TURN_STEPS.findIndex(s => s.key === step)
+// `steps`: this turn's steps (with additional combat / main phases).
+export default function PhaseBar({ step, steps, canControl, onJump, manual, onToggleManual }) {
+  const list = (steps?.length ? steps : TURN_STEPS.map(s => s.key)).map(key => ({ key, label: stepLabel(steps, key) }))
+  const current = list.findIndex(s => s.key === step)
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <ol className="flex flex-wrap items-center gap-1" aria-label="Phasen des Zugs">
-        {TURN_STEPS.map((s, index) => {
+        {list.map((s, index) => {
           const isCurrent = index === current
           const done = index < current
           return (

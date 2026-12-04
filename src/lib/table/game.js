@@ -23,6 +23,23 @@ export const TURN_STEPS = [
   { key: 'end', label: 'Ende' }
 ]
 
+const BASE_STEPS = TURN_STEPS.map(s => s.key)
+// Additional phases (rule 500.8) get keys of their own: 'combat:<event id>', 'main:<event id>'.
+export const isCombatStep = (key) => key === 'combat' || String(key || '').startsWith('combat:')
+const isMainStep = (key) => key === 'main1' || key === 'main2' || String(key || '').startsWith('main:')
+/** The label of a step in this turn: combats and main phases are counted ("Kampf 2", "Hauptphase 3"). */
+export function stepLabel(steps, key) {
+  const list = steps?.length ? steps : BASE_STEPS
+  if (isCombatStep(key)) {
+    const n = list.filter(isCombatStep).indexOf(key) + 1
+    return n > 1 ? `Kampf ${n}` : 'Kampf'
+  }
+  if (isMainStep(key)) return `Hauptphase ${Math.max(1, list.filter(isMainStep).indexOf(key) + 1)}`
+  return TURN_STEPS.find(s => s.key === key)?.label || key
+}
+/** Arena combat belongs to one combat phase: the first one keeps the turn's key (older versions). */
+export const combatKeyOf = (turn) => (turn.step === 'combat' ? turn.key : `${turn.key}:${turn.step}`)
+
 export const PLAYER_COUNTERS = [
   { key: 'poison', label: 'Gift', lethal: 10 },
   { key: 'energy', label: 'Energie' },
@@ -107,7 +124,11 @@ export function foldGame(seats, events, startingLife = STARTING_LIFE, initialMod
   let order = ids
   // key: id of the event that began this turn (automation runs once per key and step);
   // auto: turns begun with phases (older games had none — nothing happens by itself there).
-  let turn = { player: ids[0] || null, round: 1, step: 'main1', key: null, auto: false, firstTurn: false }
+  // base: whose place in the turn order this turn stands for (an extra turn keeps the one before);
+  // steps: the steps of this turn, with additional combat / main phases inserted.
+  let turn = { player: ids[0] || null, round: 1, step: 'main1', key: null, auto: false, firstTurn: false, base: ids[0] || null, extra: false, steps: BASE_STEPS }
+  // Extra turns still to come (rule 500.7), oldest first — the newest is taken first.
+  let extraTurns = []
   // Games from before the setup phase existed have no 'begin' — they are already running.
   let phase = events.some(event => event.type === 'turn') ? 'playing' : 'setup'
   let timer = null
@@ -150,6 +171,8 @@ export function foldGame(seats, events, startingLife = STARTING_LIFE, initialMod
       case 'out':
         if (!player) continue
         player.out = Boolean(event.value)
+        // A player who leaves the game loses the extra turns still to come.
+        if (player.out) extraTurns = extraTurns.filter(item => item.target !== event.target)
         break
       case 'keep':
         if (!player) continue
@@ -167,14 +190,43 @@ export function foldGame(seats, events, startingLife = STARTING_LIFE, initialMod
       case 'begin':
         phase = 'playing'
         startedAt = event.ts
-        turn = { player: event.first || order[0], round: 1, step: event.phases ? 'untap' : 'main1', key: event.id, auto: Boolean(event.phases), firstTurn: true, startedAt: event.ts }
+        turn = { player: event.first || order[0], round: 1, step: event.phases ? 'untap' : 'main1', key: event.id, auto: Boolean(event.phases), firstTurn: true, startedAt: event.ts, base: event.first || order[0], extra: false, steps: BASE_STEPS }
         break
       case 'turn':
         phase = 'playing'
         // Older events name the seat index instead of the player.
         startedAt ??= event.ts
-        turn = { player: event.activePlayer || ids[event.seat] || ids[0], round: event.round, step: event.phases ? 'untap' : 'main1', key: event.id, auto: Boolean(event.phases), firstTurn: false, startedAt: event.ts }
+        {
+          const active = event.activePlayer || ids[event.seat] || ids[0]
+          // An extra turn: taken off the list; the turn order goes on from the turn before it.
+          if (event.extra) extraTurns = extraTurns.filter(item => item.id !== event.extra)
+          turn = { player: active, round: event.round, step: event.phases ? 'untap' : 'main1', key: event.id, auto: Boolean(event.phases), firstTurn: false, startedAt: event.ts, base: event.extra ? (turn.base || turn.player) : active, extra: Boolean(event.extra), steps: BASE_STEPS }
+        }
         break
+      case 'extraTurn':
+        // { target } — that player takes an extra turn after this one.
+        if (!player) continue
+        extraTurns = [...extraTurns, { id: event.id, target: event.target, by: event.by }]
+        break
+      case 'extraTurnCancel': {
+        // { extraId } — added by mistake.
+        const gone = extraTurns.find(item => item.id === event.extraId)
+        if (!gone) continue
+        extraTurns = extraTurns.filter(item => item !== gone)
+        entry.target = gone.target
+        break
+      }
+      case 'extraCombat': {
+        // { turnKey, after, withMain } — an additional combat phase (and main phase) directly after
+        // the step `after` of this turn; the newest comes first (rule 500.8).
+        if (event.turnKey !== turn.key) continue
+        const at = turn.steps.indexOf(event.after)
+        if (at === -1) continue
+        const added = [`combat:${event.id}`, ...(event.withMain ? [`main:${event.id}`] : [])]
+        turn = { ...turn, steps: [...turn.steps.slice(0, at + 1), ...added, ...turn.steps.slice(at + 1)] }
+        entry.afterLabel = stepLabel(turn.steps, event.after)
+        break
+      }
       case 'timer':
         // An optional clock for everyone: per turn or for the whole game (null = off).
         timer = event.mode === 'turn' || event.mode === 'game' ? { mode: event.mode, minutes: Math.max(1, Math.min(600, Number(event.minutes) || 0)) } : null
@@ -272,9 +324,11 @@ export function foldGame(seats, events, startingLife = STARTING_LIFE, initialMod
     }
     log.push(entry)
   }
-  // Combat belongs to the turn it was declared in.
-  if (combat && combat.turnKey !== turn.key) combat = null
-  return { players, monarch, order, turn, phase, log, timer, startedAt, mode, arena: mode === 'arena', treachery, combat, stack, transfers }
+  // Combat belongs to the turn it was declared in (extra combats: '<turn key>:<step>').
+  if (combat && combat.turnKey !== turn.key && !String(combat.turnKey).startsWith(`${turn.key}:`)) combat = null
+  // Extra turns of players who are out are never taken.
+  extraTurns = extraTurns.filter(item => !players[item.target]?.out)
+  return { players, monarch, order, turn, phase, log, timer, startedAt, mode, arena: mode === 'arena', treachery, combat, stack, transfers, extraTurns }
 }
 
 /**
@@ -289,7 +343,10 @@ export function openSpells(state, ids) {
 export function nextTurn(state) {
   const { order, turn, players } = state
   if (!order.length) return null
-  let index = Math.max(0, order.indexOf(turn.player))
+  // An extra turn comes first — the newest one (rule 500.7). The round stays.
+  const extra = (state.extraTurns || [])[state.extraTurns?.length - 1]
+  if (extra) return { activePlayer: extra.target, round: turn.round, phases: true, extra: extra.id }
+  let index = Math.max(0, order.indexOf(turn.base || turn.player))
   let round = turn.round
   for (let step = 0; step < order.length; step++) {
     index = (index + 1) % order.length
@@ -299,9 +356,9 @@ export function nextTurn(state) {
   return { activePlayer: order[index], round, phases: true }
 }
 
-export function nextStep(step) {
-  const index = TURN_STEPS.findIndex(s => s.key === step)
-  return TURN_STEPS[index + 1]?.key || null
+export function nextStep(step, steps = BASE_STEPS) {
+  const index = steps.indexOf(step)
+  return steps[index + 1] || null
 }
 
 /** Who is dead by the numbers (the table still decides — this only marks it). */

@@ -37,7 +37,10 @@ function describe(entry, nameOf, commanderOf) {
     case 'tax': return `${target}: Commander-Steuer ${signed(entry.delta)} → +${entry.after}`
     case 'out': return entry.value ? `${target} ist ausgeschieden` : `${target} ist zurück im Spiel`
     case 'monarch': return entry.target ? `${target} wird Monarch` : 'Niemand ist mehr Monarch'
-    case 'turn': return `Runde ${entry.round}: ${nameOf(entry.activePlayer)} ist am Zug`
+    case 'turn': return entry.extra ? `Extra-Zug: ${nameOf(entry.activePlayer)} ist am Zug` : `Runde ${entry.round}: ${nameOf(entry.activePlayer)} ist am Zug`
+    case 'extraTurn': return entry.by === entry.target ? `${target} bekommt einen Extra-Zug` : `${nameOf(entry.by)} gibt ${target} einen Extra-Zug`
+    case 'extraTurnCancel': return `${nameOf(entry.by)} streicht den Extra-Zug von ${target}`
+    case 'extraCombat': return `${nameOf(entry.by)}: zusätzliche Kampfphase${entry.withMain ? ' und Hauptphase' : ''} nach „${entry.afterLabel || 'dieser Phase'}“`
     case 'note': return `${nameOf(entry.by)} ${entry.text}`
     case 'keep': return entry.value === false ? `${target} überlegt noch einmal` : `${target} behält die Starthand`
     case 'begin': return `Das Spiel beginnt – ${nameOf(entry.first)} fängt an`

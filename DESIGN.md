@@ -205,6 +205,16 @@ farbiges Element in Listen; alles andere bleibt ruhig.
   laufen von selbst. Das Fenster bleibt bis zur Entscheidung (auch nach Neuladen, `board.cascade`).
   Manawert kommt von Scryfall (`card.mv`); unbekannt = Treffer mit Hinweis „selbst prüfen“. Im
   Arena-Modus geht der kostenlose Zauber auf den Stapel.
+- **Extra-Züge und zusätzliche Kampfphasen (Regeln 500.7 / 500.8, Events `extraTurn`,
+  `extraTurnCancel`, `extraCombat` in lib/table/game.js):** Knopf „Extra“ in der Zugleiste (mit
+  Zähler offener Extra-Züge). Extra-Zug „für X“: kommt direkt nach dem laufenden Zug, mehrere = der
+  zuletzt hinzugefügte zuerst; die Runde zählt nicht weiter, danach geht die Reihenfolge ab dem
+  letzten normalen Zug weiter (`turn.base`). Offene Extra-Züge stehen in der Liste mit „streichen“,
+  im Kopf „danach Extra-Zug: X“, während des Zugs „· Extra-Zug“; wer ausscheidet, verliert seine.
+  Zusätzliche Kampfphase: wird direkt nach dem aktuellen Schritt in `turn.steps` eingefügt
+  (`combat:<id>`, optional `main:<id>`), Phasenleiste zählt mit („Kampf 2“, „Hauptphase 3“);
+  Häkchen „alle eigenen Kreaturen enttappen“ (Board-Aktion `untapCreatures`). Im Arena-Modus hat
+  jede Kampfphase ihren eigenen Kampf (`combatKeyOf`). Alte Spielstände ohne `steps` laufen weiter.
 - **Vorbereitung vor Runde 1:** goldumrandetes Feld mit der Zugreihenfolge (↑/↓, wer oben steht, fängt
   an) und dem Starthand-Status je Spieler; im eigenen Board „Behalten“ / „Mulligan“. „Spiel starten“ ist
   Hauptknopf, sobald alle behalten haben, sonst „Trotzdem starten“.

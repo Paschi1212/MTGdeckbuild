@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { useLobby, hostingSettings, forgetHosting, rememberHosting } from '../lib/table/lobby'
-import { useGame, loadGameRecord, saveGameRecord, nextTurn, nextStep, TURN_STEPS } from '../lib/table/game'
+import { useGame, loadGameRecord, saveGameRecord, nextTurn, nextStep, stepLabel, isCombatStep } from '../lib/table/game'
+import ExtraTurnMenu from '../components/table/ExtraTurnMenu'
 import { loadOwnDecks, fetchBorrowedDecks, groupDecksByOwner, loadCommanderCard, deckCardCount, artCrop } from '../lib/table/decks'
 import { firstName, rememberPlayers } from '../lib/table/players'
 import PlayerPanel from '../components/table/PlayerPanel'
@@ -556,7 +557,8 @@ function GameView({ lobbyId, me }) {
     if (ownBoards[item.by]?.battlefield.some(card => card.iid === item.card.iid)) act(item.by, { type: 'move', iid: item.card.iid, to: 'graveyard' })
   }
   const arenaSend = (type, fields, as) => dispatch(type, { ...fields, by: as || mySeatId })
-  const toMain2 = () => dispatch('step', { step: 'main2', turnKey: turn.key, by: turn.player })
+  // After a combat: on to the step that follows it (an additional combat may come next).
+  const toMain2 = () => dispatch('step', { step: nextStep(turn.step, turn.steps) || 'main2', turnKey: turn.key, by: turn.player })
 
   // "Zug abgeben": the next one in the turn order (cards may have changed it) is up.
   const passTurn = () => {
@@ -572,14 +574,22 @@ function GameView({ lobbyId, me }) {
   }
   const myTurn = !setup && (practice || active?.playerId === me.playerId)
   // Next step, or — in the end step — the next player.
-  const upcoming = nextStep(turn.step)
+  const upcoming = nextStep(turn.step, turn.steps)
   const advance = () => {
     if (!upcoming) endTurn()
     else seatDispatch('step', { step: upcoming, turnKey: turn.key })
   }
-  const advanceLabel = upcoming ? `Weiter: ${TURN_STEPS.find(s => s.key === upcoming).label}` : 'Zug abgeben'
+  const advanceLabel = upcoming ? `Weiter: ${stepLabel(turn.steps, upcoming)}` : 'Zug abgeben'
   const jumpTo = (step) => seatDispatch('step', { step, turnKey: turn.key })
   const allKept = seats.every(seat => state.players[seat.playerId]?.kept)
+  // Extra turns (rule 500.7) and additional combat phases (500.8) — anyone at the table may add them.
+  const addExtraTurn = (target) => seatDispatch('extraTurn', { target })
+  const cancelExtraTurn = (extraId) => seatDispatch('extraTurnCancel', { extraId })
+  const addExtraCombat = ({ withMain, untap }) => {
+    seatDispatch('extraCombat', { turnKey: turn.key, after: turn.step, withMain })
+    if (untap && controlled.some(seat => seat.playerId === turn.player)) act(turn.player, { type: 'untapCreatures' })
+  }
+  const nextExtra = state.extraTurns?.[state.extraTurns.length - 1]
   // Treachery: online only, 4–8 at the table, chosen before the start; the Leader takes the first turn.
   const treacheryMode = state.mode === 'treachery'
   const waitingForDeal = treacheryMode && !state.treachery.deal
@@ -608,12 +618,13 @@ function GameView({ lobbyId, me }) {
             {status !== 'SUBSCRIBED' && ' · Verbindung wird hergestellt …'}
           </div>
           <div className="font-bold text-fg truncate">
-            {setup ? 'Starthände prüfen, Reihenfolge festlegen' : <>Am Zug: {active?.name}{active?.playerId === me.playerId && !practice && ' (du)'}</>}
+            {setup ? 'Starthände prüfen, Reihenfolge festlegen' : <>Am Zug: {active?.name}{active?.playerId === me.playerId && !practice && ' (du)'}{turn.extra && <span style={{ color: 'var(--gold)' }}> · Extra-Zug</span>}</>}
+            {!setup && nextExtra && <span className="text-xs font-normal ml-2" style={{ color: 'var(--gold)' }}>danach Extra-Zug: {nameOf(nextExtra.target)}</span>}
           </div>
         </div>
         {!setup && (
           <div className="order-last basis-full lg:hidden">
-            <PhaseBar step={turn.step} canControl={myTurn} onJump={jumpTo} manual={manualSteps} onToggleManual={mySeat || practice ? toggleManualSteps : null} />
+            <PhaseBar step={turn.step} steps={turn.steps} canControl={myTurn} onJump={jumpTo} manual={manualSteps} onToggleManual={mySeat || practice ? toggleManualSteps : null} />
           </div>
         )}
         {practice && !solo && (
@@ -649,6 +660,17 @@ function GameView({ lobbyId, me }) {
             canSet={Boolean(mySeat || practice)}
             onSet={(mode, minutes) => seatDispatch('timer', mode ? { mode, minutes } : { mode: null })}
           />
+          {(mySeat || practice) && !setup && (
+            <ExtraTurnMenu
+              state={state}
+              players={state.order.map(seatOf).filter(seat => seat && !state.players[seat.playerId]?.out)}
+              nameOf={nameOf}
+              canUntap={controlled.some(seat => seat.playerId === turn.player)}
+              onExtraTurn={addExtraTurn}
+              onCancelExtra={cancelExtraTurn}
+              onExtraCombat={addExtraCombat}
+            />
+          )}
           {(mySeat || practice) && !solo && (
             <ModeBadge mode={state.mode} />
           )}
@@ -697,8 +719,9 @@ function GameView({ lobbyId, me }) {
         />
       )}
 
-      {state.arena && !setup && turn.step === 'combat' && (
+      {state.arena && !setup && isCombatStep(turn.step) && (
         <ArenaCombat
+          key={turn.step}
           state={state}
           seats={seats}
           controlled={controlled.map(seat => seat.playerId)}
@@ -723,6 +746,8 @@ function GameView({ lobbyId, me }) {
             round={turn.round}
             activeSeat={active}
             step={turn.step}
+            steps={turn.steps}
+            extraTurn={turn.extra}
             canControl={myTurn}
             onJump={jumpTo}
             advanceLabel={advanceLabel}

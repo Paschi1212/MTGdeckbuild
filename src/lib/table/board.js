@@ -409,6 +409,15 @@ export function applyAction(board, action) {
       // `silent`: the automatic untap at the start of each turn needs no line — only stun news.
       return { board: { ...board, battlefield }, note: action.silent ? stunNote : ['enttappt alles', stunNote].filter(Boolean).join(' · ') }
     }
+    case 'untapCreatures': {
+      // An additional combat that untaps the creatures (Aggravated Assault, Aurelia, Moraug …).
+      const isCreatureCard = (c) => /Creature/.test(String(c.type || '')) || (c.token && Boolean(c.pt))
+      if (!board.battlefield.some(c => c.tapped && isCreatureCard(c))) return { board, note: null }
+      return {
+        board: { ...board, battlefield: board.battlefield.map(c => (c.tapped && isCreatureCard(c) ? { ...c, tapped: false, ...clampPos(c.x, c.y, false) } : c)) },
+        note: 'enttappt alle eigenen Kreaturen'
+      }
+    }
     case 'draw': {
       const drawn = board.library.slice(0, action.count || 1)
       if (!drawn.length) return { board, note: null }

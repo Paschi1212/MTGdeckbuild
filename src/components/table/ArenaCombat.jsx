@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { TableCard } from './TableCard'
 import { isCreature, loadCombatStats, resolveCombat, blockProblem, KEYWORD_LABEL } from '../../lib/table/combat'
+import { combatKeyOf } from '../../lib/table/game'
 
 const chip = (on) => ({
   background: on ? 'var(--color-accent)' : 'var(--color-bg)',
@@ -45,7 +46,10 @@ function Fighter({ creature, stats, canEdit, onStat, onHover, children }) {
  * `send(type, fields, as)`: an event in the name of seat `as`.
  */
 export default function ArenaCombat({ state, seats, controlled, boards, send, act, nameOf, onHover, onSkip, onDone }) {
-  const { combat, turn, players } = state
+  const { turn, players } = state
+  // Each combat phase has its own combat (additional combats: a fresh one).
+  const combatKey = combatKeyOf(turn)
+  const combat = state.combat?.turnKey === combatKey ? state.combat : null
   const active = turn.player
   const runsActive = controlled.includes(active)
   const opponents = state.order.filter(id => id !== active && !players[id]?.out)
@@ -75,7 +79,7 @@ export default function ArenaCombat({ state, seats, controlled, boards, send, ac
       const cards = ready.filter(card => targets[card.iid])
       const stats = await loadCombatStats(cards)
       const attackers = stats.map(s => ({ ...s, owner: active, target: targets[s.iid] }))
-      send('attack', { turnKey: turn.key, attackers }, active)
+      send('attack', { turnKey: combatKey, attackers }, active)
       // Attacking taps the creature — not with vigilance.
       for (const attacker of attackers) if (!attacker.keywords.includes('vigilance')) act(active, { type: 'tap', iid: attacker.iid })
       setBusy(false)
@@ -107,7 +111,7 @@ export default function ArenaCombat({ state, seats, controlled, boards, send, ac
           <button type="button" onClick={attack} disabled={!chosen.length || busy || !opponents.length} className="btn-primary text-sm px-4 min-h-[40px]">
             {busy ? 'Lädt Werte …' : chosen.length ? `Mit ${chosen.length} angreifen` : 'Angreifer antippen'}
           </button>
-          <button type="button" onClick={() => { send('attack', { turnKey: turn.key, attackers: [] }, active); onSkip() }} className="btn-secondary text-sm px-4 min-h-[40px]">Nicht angreifen</button>
+          <button type="button" onClick={() => { send('attack', { turnKey: combatKey, attackers: [] }, active); onSkip() }} className="btn-secondary text-sm px-4 min-h-[40px]">Nicht angreifen</button>
         </div>
       </Panel>
     )
