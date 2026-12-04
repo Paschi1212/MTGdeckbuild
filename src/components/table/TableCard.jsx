@@ -17,7 +17,10 @@ function counterBadges(counters, saga = 0) {
 
 // A card on the table at any size. Tapped cards lie sideways in a landscape frame, so the whole
 // card stays visible (rotating only the picture would cut off both ends).
-export function TableCard({ card, width, interactive = false, onPointerDown, onContextMenu, onHover, style, dim = false }) {
+// Blue: a card under someone else's control than its owner's (`card.owner`).
+const BORROWED = '#3a6db3'
+
+export function TableCard({ card, width, interactive = false, onPointerDown, onContextMenu, onClick, onHover, style, dim = false }) {
   const height = Math.round(width * 7 / 5)
   const frameW = card.tapped ? height : width
   const frameH = card.tapped ? width : height
@@ -35,17 +38,18 @@ export function TableCard({ card, width, interactive = false, onPointerDown, onC
       }}
       onPointerDown={onPointerDown}
       onContextMenu={onContextMenu}
+      onClick={onClick}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') onHover?.(card, e) }}
       onPointerMove={(e) => { if (e.pointerType === 'mouse') onHover?.(card, e) }}
       onPointerLeave={() => onHover?.(null)}
-      title={[card.name, card.token && 'Spielmarke', card.tapped && 'getappt', ...counterBadges(card.counters, card.saga).map(b => b.text)].filter(Boolean).join(' · ')}
+      title={[card.name, card.owner && `gehört ${card.ownerName || 'jemand anderem'}`, card.token && 'Spielmarke', card.tapped && 'getappt', ...counterBadges(card.counters, card.saga).map(b => b.text)].filter(Boolean).join(' · ')}
     >
       <div
         className="absolute left-1/2 top-1/2"
         style={{ width, height, transform: `translate(-50%, -50%) rotate(${(card.tapped ? 90 : 0) + (card.rotated ? 180 : 0)}deg)`, transition: 'transform 0.15s ease' }}
       >
         {card.image ? (
-          <CardImage name={card.token ? null : card.name} src={card.image} draggable={false} className="w-full h-full object-cover block" style={{ borderRadius: radius, boxShadow: '0 1px 3px rgba(0,0,0,0.5)' }} />
+          <CardImage name={card.token ? null : card.name} src={card.image} draggable={false} className="w-full h-full object-cover block" style={{ borderRadius: radius, boxShadow: card.owner ? `0 0 0 2px ${BORROWED}` : '0 1px 3px rgba(0,0,0,0.5)' }} />
         ) : (
           <div
             className="w-full h-full flex items-center justify-center text-center leading-tight p-1"
@@ -62,6 +66,15 @@ export function TableCard({ card, width, interactive = false, onPointerDown, onC
           title="Spielmarke"
         >
           Spielmarke{card.image && card.pt ? ` ${card.pt}` : ''}
+        </span>
+      )}
+      {card.owner && (
+        // Borrowed: whose card it is — it goes back to them when it leaves the battlefield.
+        <span
+          className="absolute left-0 font-semibold truncate pointer-events-none"
+          style={{ top: card.token ? Math.max(7, width * 0.1) * 1.4 : 0, maxWidth: '100%', fontSize: Math.max(7, width * 0.1), background: BORROWED, color: '#fff', borderRadius: '3px 0 3px 0', lineHeight: 1.4, padding: '0 3px' }}
+        >
+          ↪ {card.ownerName || '?'}
         </span>
       )}
       {card.back?.image && !card.token && (
@@ -126,7 +139,7 @@ export function CardBack({ width, count, label }) {
  * as a target for dragged cards (own board only); `onCardPointerDown` makes cards interactive.
  */
 // `onOpen`: a click on a (read-only) battlefield opens it big.
-export function Battlefield({ cards, dropzone, onCardPointerDown, onCardContextMenu, onHover, emptyText, highlight, maxHeight = '40vh', onOpen }) {
+export function Battlefield({ cards, dropzone, onCardPointerDown, onCardContextMenu, onCardClick, onHover, emptyText, highlight, maxHeight = '40vh', onOpen }) {
   const outer = useRef(null)
   const probe = useRef(null)
   const [size, setSize] = useState({ width: 0, maxHeight: 0 })
@@ -170,6 +183,7 @@ export function Battlefield({ cards, dropzone, onCardPointerDown, onCardContextM
           interactive={Boolean(onCardPointerDown)}
           onPointerDown={onCardPointerDown ? (e) => onCardPointerDown(e, card, 'battlefield') : undefined}
           onContextMenu={onCardContextMenu ? (e) => onCardContextMenu(e, card, 'battlefield') : undefined}
+          onClick={onCardClick ? (e) => onCardClick(e, card) : undefined}
           onHover={onHover}
           style={{ position: 'absolute', left: card.x * scale, top: card.y * scale }}
         />

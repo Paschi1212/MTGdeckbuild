@@ -57,6 +57,29 @@ function describe(entry, nameOf, commanderOf) {
     case 'cast': return `${nameOf(entry.owner || entry.by)} wirkt ${entry.card?.name || 'einen Zauber'}`
     case 'respond': return `${nameOf(entry.as || entry.by)} antwortet auf ${entry.card?.name || 'den Zauber'}`
     case 'countered': return `${entry.card?.name || 'Ein Zauber'} von ${nameOf(entry.caster)} wird neutralisiert`
+    case 'control': {
+      const card = entry.card?.name || 'eine Karte'
+      const from = nameOf(entry.from)
+      const to = nameOf(entry.to)
+      if (entry.zone && entry.zone !== 'battlefield') {
+        // A borrowed card going home to its owner.
+        const where = {
+          graveyard: `auf den Friedhof von ${to}`,
+          exile: `ins Exil (${to})`,
+          hand: `auf die Hand von ${to}`,
+          library: `${entry.at === 'bottom' ? 'unter' : 'oben auf'} die Bibliothek von ${to}`,
+          command: `in die Commandzone von ${to}`
+        }[entry.zone]
+        return `${from} legt ${card} ${where}`
+      }
+      if (entry.fromZone === 'graveyard' || entry.fromZone === 'exile') {
+        return `${to} holt ${card} ${entry.fromZone === 'graveyard' ? 'aus dem Friedhof' : 'aus dem Exil'} von ${from} auf das eigene Spielfeld`
+      }
+      if (entry.by === entry.to) {
+        return entry.card?.owner === entry.to ? `${to} holt sich ${card} von ${from} zurück` : `${to} übernimmt die Kontrolle über ${card} von ${from}`
+      }
+      return entry.card?.owner === entry.to ? `${from} gibt ${card} an ${to} zurück` : `${from} gibt ${to} die Kontrolle über ${card}`
+    }
     default: return null
   }
 }

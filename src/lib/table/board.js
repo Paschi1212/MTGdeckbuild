@@ -62,9 +62,11 @@ export function createBoard(deck, idPrefix) {
   }
 }
 
-const publicCard = ({ iid, name, image, tapped, x, y, commander, token, counters, pt, saga, type, back, flipped, rotated, faceStats }) => ({
+const publicCard = ({ iid, name, image, tapped, x, y, commander, token, counters, pt, saga, type, back, flipped, rotated, faceStats, owner, ownerName }) => ({
   iid, name, image, tapped: Boolean(tapped), x, y, commander: Boolean(commander),
   ...(type ? { type } : {}),
+  // Under someone else's control: `owner` = the player it belongs to (absent = the board's player).
+  ...(owner ? { owner, ownerName: ownerName || '' } : {}),
   // Double-faced: name/image are the face that's up; the other one for "Andere Seite ansehen".
   ...(back?.image ? { back: { name: back.name, image: back.image, ...(back.rotated ? { rotated: true } : {}) } } : {}),
   ...(flipped ? { flipped: true } : {}),
@@ -191,6 +193,11 @@ export function applyAction(board, action) {
       if (card.token && to !== 'battlefield') {
         return { board: next, note: `${card.name} (Spielmarke) verschwindet` }
       }
+      // Someone else's card (you control it): off the battlefield it goes to its owner's zone —
+      // the table hands it over (a 'control' event, see applyTransfer).
+      if (card.owner && to !== 'battlefield') {
+        return { board: next, note: null, handOff: { to: card.owner, zone: to, at: to === 'library' ? (at === 'bottom' ? 'bottom' : 'top') : undefined, card: transferCard(card) } }
+      }
       if (to === 'battlefield') {
         const tapped = from === 'battlefield' ? card.tapped : false
         const spot = at && typeof at === 'object' ? at : (from === 'battlefield' ? { x: card.x, y: card.y } : freeSpot(next.battlefield))
@@ -255,12 +262,19 @@ export function applyAction(board, action) {
     case 'copy': {
       // A token copy of a card on the battlefield, right beside it (left of it at the right edge)
       // — never on top, where it would hide the original's counters.
-      const original = board.battlefield.find(c => c.iid === action.iid)
+      // `action.card`: a card from another player's board — the copy goes to a free spot here.
+      const original = action.card || board.battlefield.find(c => c.iid === action.iid)
       if (!original) return { board, note: null }
       const width = original.tapped ? CARD_H : CARD_W
       const besideX = original.x + width + 8 <= BF_W - CARD_W ? original.x + width + 8 : original.x - CARD_W - 8
-      const copy = { iid: tokenId(), name: original.name, image: original.image, pt: original.pt || null, token: true, tapped: false, ...clampPos(besideX, original.y, false) }
-      return { board: { ...board, battlefield: [...board.battlefield, copy] }, note: `erschafft eine Kopie von ${original.name} (Spielmarke)` }
+      const spot = action.card ? freeSpot(board.battlefield) : { x: besideX, y: original.y }
+      const copy = {
+        iid: tokenId(), name: original.name, image: original.image, pt: original.pt || null, token: true, tapped: false,
+        ...(original.type ? { type: original.type } : {}),
+        ...(original.faceStats ? { faceStats: original.faceStats } : {}),
+        ...clampPos(spot.x, spot.y, false)
+      }
+      return { board: { ...board, battlefield: [...board.battlefield, copy] }, note: `erschafft eine Kopie von ${original.name}${action.card && action.from ? ` (von ${action.from})` : ''} (Spielmarke)` }
     }
     case 'flip': {
       // Turn a double-faced card over (battlefield, hand, command zone).
@@ -420,6 +434,79 @@ export function applyAction(board, action) {
   }
 }
 
+// ── Control changes: a card moving from one player's board to another's ───────────────────
+// Each board is only ever changed by its own browser, so a card changing hands is a shared
+// 'control' event { from, to, fromZone, zone, at, card } (lib/table/game.js) that both boards
+// apply: the one it leaves takes it away, the one it joins puts it in. `board.transfers` keeps the
+// ids already applied, so a reload or a late sync never applies one twice.
+// A card under someone else's control carries `owner` (+ `ownerName`); it loses both when it
+// is back with its owner. The owner's board remembers the full card while it is away
+// (`board.lent`), so it comes back exactly as it was (Scryfall id, both faces).
+
+const TRANSFER_FIELDS = ['iid', 'name', 'image', 'scryfallId', 'tapped', 'counters', 'commander', 'token', 'pt', 'saga', 'type', 'back', 'flipped', 'rotated', 'faceStats', 'owner', 'ownerName']
+/** The part of a card that travels with it to another board. */
+export function transferCard(card) {
+  const result = {}
+  for (const key of TRANSFER_FIELDS) if (card?.[key] !== undefined && card[key] !== null && card[key] !== false) result[key] = card[key]
+  return result
+}
+
+export const TRANSFER_ZONES = ['battlefield', 'graveyard', 'exile', 'hand', 'library', 'command']
+export const TRANSFER_FROM = ['battlefield', 'graveyard', 'exile']
+
+/** Applies one control event to the board of player `self` → the board (unchanged if not involved). */
+export function applyTransfer(board, transfer, self) {
+  if (!board || !transfer?.id || !transfer.card?.iid) return board
+  if (transfer.from !== self && transfer.to !== self) return board
+  if ((board.transfers || []).includes(transfer.id)) return board
+  const iid = transfer.card.iid
+  let next = { ...board, transfers: [...(board.transfers || []), transfer.id] }
+
+  if (transfer.from === self) {
+    const fromZone = TRANSFER_FROM.includes(transfer.fromZone) ? transfer.fromZone : 'battlefield'
+    const card = next[fromZone].find(c => c.iid === iid)
+    if (card) {
+      next[fromZone] = next[fromZone].filter(c => c.iid !== iid)
+      next.revealed = (next.revealed || []).filter(id => id !== iid)
+      if (!card.owner && !card.token) next.lent = { ...(next.lent || {}), [iid]: card }
+    }
+  }
+
+  if (transfer.to === self && !ZONES.some(zone => next[zone].some(c => c.iid === iid))) {
+    const zone = TRANSFER_ZONES.includes(transfer.zone) ? transfer.zone : 'battlefield'
+    const incoming = transfer.card
+    const owner = incoming.owner || transfer.from
+    const home = owner === self
+    if (!(incoming.token && zone !== 'battlefield')) {
+      let base = { ...incoming }
+      const original = home ? next.lent?.[iid] : null
+      if (original) {
+        // Back home: the remembered card, turned the way it is now, with its tapped state and counters.
+        const turned = Boolean(original.flipped) !== Boolean(incoming.flipped) ? turnOver(original) : original
+        const { counters: _oldCounters, ...rest } = turned
+        base = { ...rest, tapped: Boolean(incoming.tapped), ...(incoming.counters ? { counters: incoming.counters } : {}) }
+        const { [iid]: _gone, ...lent } = next.lent
+        next.lent = lent
+      }
+      const { owner: _o, ownerName: _n, x: _x, y: _y, ...card } = base
+      const placed = {
+        saga: 0, type: '', back: null,
+        ...card,
+        ...(home ? {} : { owner, ownerName: incoming.ownerName || transfer.ownerName || '' })
+      }
+      if (zone === 'battlefield') {
+        const spot = freeSpot(next.battlefield)
+        const tapped = Boolean(placed.tapped)
+        next.battlefield = [...next.battlefield, { ...placed, tapped, ...clampPos(spot.x, spot.y, tapped) }]
+      } else {
+        const { tapped: _t, counters: _c, ...rest } = frontUp(placed)
+        next[zone] = zone === 'library' ? (transfer.at === 'bottom' ? [...next.library, rest] : [rest, ...next.library]) : [...next[zone], rest]
+      }
+    }
+  }
+  return next
+}
+
 function loadBoards(gameId) {
   try { return JSON.parse(localStorage.getItem(BOARDS_PREFIX + gameId) || 'null') } catch { return null }
 }
@@ -498,8 +585,18 @@ export function useOwnBoards(gameId, controlled, { publish, onAction }) {
     if (!board) return
     const result = applyAction(board, action)
     if (result.board !== board) commit(owner, result.board)
-    if (result.note || result.castCommander) onAction(owner, result)
+    if (result.note || result.castCommander || result.handOff) onAction(owner, result)
   }, [commit, onAction])
 
-  return { boards, act, republish }
+  // `transfers`: the table's control events (foldGame), oldest first.
+  const applyTransfers = useCallback((transfers) => {
+    if (!transfers?.length) return
+    for (const [owner, board] of Object.entries(boardsRef.current)) {
+      let next = board
+      for (const transfer of transfers) next = applyTransfer(next, transfer, owner)
+      if (next !== board) commit(owner, next)
+    }
+  }, [commit])
+
+  return { boards, act, republish, applyTransfers }
 }

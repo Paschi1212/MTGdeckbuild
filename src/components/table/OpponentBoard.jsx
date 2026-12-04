@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import BoardHeader from './BoardHeader'
-import ZoneViewer from './ZoneViewer'
+import ZoneViewer, { SmallButton } from './ZoneViewer'
+import CardMenu from './CardMenu'
 import { Battlefield, TableCard } from './TableCard'
 
 function Pile({ label, count, onClick }) {
@@ -19,10 +20,24 @@ function Pile({ label, count, onClick }) {
 
 // Another player's side of the table — exactly as they laid it out, scaled to fit.
 // `onZoom`: opens this board big (button and click on the battlefield); `large`: that big view itself.
-export default function OpponentBoard({ seat, seats, player, snapshot, isActive, isMonarch, online, dispatch, onDetails, onHover, onShowCard, compact = false, onZoom, large = false }) {
-  // Right-click on someone else's card: show it big (their cards have no menu here).
-  const showBig = onShowCard ? (event, card) => { event.preventDefault(); event.stopPropagation(); onShowCard(card) } : undefined
+// `cardActions(card, zone)` → [{ label, onClick }] for your seat (gain control, copy …); none for spectators.
+export default function OpponentBoard({ seat, seats, player, snapshot, isActive, isMonarch, online, dispatch, onDetails, onHover, onShowCard, cardActions, compact = false, onZoom, large = false }) {
   const [viewing, setViewing] = useState(null) // 'graveyard' | 'exile'
+  const [menu, setMenu] = useState(null)
+  // Right-click on someone else's card (in the big view also a tap): its menu — or just show it big.
+  const openMenu = (event, card, zone) => {
+    event.preventDefault()
+    event.stopPropagation()
+    const actions = cardActions?.(card, zone) || []
+    if (!actions.length) { onShowCard?.(card); return }
+    setMenu({
+      title: `${card.name} · ${seat.name}${card.owner ? ` · gehört ${card.ownerName || '?'}` : ''}`,
+      x: event.clientX,
+      y: event.clientY,
+      items: [...(onShowCard ? [{ label: 'Groß anzeigen', onClick: () => onShowCard(card) }] : []), ...actions]
+    })
+  }
+  const showBig = onShowCard || cardActions ? (event, card) => openMenu(event, card, 'command') : undefined
   const board = snapshot || { battlefield: [], graveyard: [], exile: [], command: [], hand: 0, library: 0 }
   return (
     <section
@@ -35,7 +50,8 @@ export default function OpponentBoard({ seat, seats, player, snapshot, isActive,
         <Battlefield
           cards={board.battlefield}
           onHover={onHover}
-          onCardContextMenu={showBig}
+          onCardContextMenu={onShowCard || cardActions ? (event, card) => openMenu(event, card, 'battlefield') : undefined}
+          onCardClick={large && cardActions ? (event, card) => openMenu(event, card, 'battlefield') : undefined}
           onOpen={onZoom}
           maxHeight={large ? 'calc(100vh - 17rem)' : compact ? '22vh' : '30vh'}
           emptyText={snapshot ? 'Noch nichts ausgespielt' : 'Board wird geladen …'}
@@ -82,8 +98,12 @@ export default function OpponentBoard({ seat, seats, player, snapshot, isActive,
           cards={[...board[viewing]].reverse()}
           onClose={() => setViewing(null)}
           onHover={onHover}
+          actions={cardActions ? (card) => cardActions(card, viewing).map(action => (
+            <SmallButton key={action.label} onClick={() => { action.onClick(); setViewing(null) }}>{action.short || action.label}</SmallButton>
+          )) : undefined}
         />
       )}
+      <CardMenu menu={menu} onClose={() => setMenu(null)} />
     </section>
   )
 }

@@ -26,7 +26,7 @@ import { reactionsMuted } from '../lib/table/reactions'
 import { getTableLook, subscribeAppearance } from '../lib/appearance'
 import ArenaCombat from '../components/table/ArenaCombat'
 import SpellStack from '../components/table/SpellStack'
-import { findCard } from '../lib/table/board'
+import { findCard, transferCard } from '../lib/table/board'
 import { isLand } from '../lib/table/combat'
 
 // Where a turn runs on by itself (see GameView): untap → upkeep → draw → main phase 1.
@@ -366,8 +366,15 @@ function GameView({ lobbyId, me }) {
     if (result.note) dispatch('note', { text: result.note, by: owner })
     // Casting the commander from the command zone: the next cast costs 2 more.
     if (result.castCommander) dispatch('tax', { target: owner, delta: 2, by: owner })
+    // A borrowed card left the battlefield: it goes to its owner's zone (their board puts it there).
+    if (result.handOff) {
+      const { to, zone, at, card } = result.handOff
+      dispatch('control', { from: owner, to, zone, ...(at ? { at } : {}), card, by: owner })
+    }
   }, [dispatch])
-  const { boards: ownBoards, act } = useOwnBoards(lobbyId, controlled, { publish: publishBoard, onAction })
+  const { boards: ownBoards, act, applyTransfers } = useOwnBoards(lobbyId, controlled, { publish: publishBoard, onAction })
+  // Cards changing hands (gain control, give back …): each board this browser runs applies its side.
+  useEffect(() => { applyTransfers(state.transfers) }, [state.transfers, applyTransfers])
 
   // The automatic part of a turn, done by the browser that runs the active board — like MTG
   // Arena: untap at the start, then (unless manual mode is on) on through upkeep and draw by
@@ -491,6 +498,32 @@ function GameView({ lobbyId, me }) {
   const active = seatOf(activeId) || seats[0]
   const nameOf = (playerId) => seatOf(playerId)?.name || '?'
   const setup = state.phase === 'setup'
+  // ── Control changes ──
+  // `ownerName` travels with the card, so every board can say whose it is.
+  const withOwnerName = (card, holder) => ({ ...transferCard(card), ...(card.owner ? {} : { ownerName: nameOf(holder) }) })
+  // Your seat gains control of a card on another board (battlefield; graveyard / exile: onto your battlefield).
+  const takeControl = (holder, card, fromZone = 'battlefield') => {
+    if (!mySeatId || holder === mySeatId) return
+    dispatch('control', { from: holder, to: mySeatId, fromZone, zone: 'battlefield', card: withOwnerName(card, holder), by: mySeatId })
+  }
+  // One of your battlefield cards to another player — or a borrowed one back to its owner.
+  const giveControl = (from, card, to) => {
+    if (!to || to === from) return
+    dispatch('control', { from, to, zone: 'battlefield', card: withOwnerName(card, from), by: from })
+  }
+  // What your seat can do with a card on someone else's board (spectators: nothing).
+  const cardActionsFor = (holder) => (!mySeatId || solo ? undefined : (card, zone) => {
+    if (zone === 'battlefield') {
+      return [
+        { label: card.owner === mySeatId ? 'Kontrolle zurückholen' : 'Kontrolle übernehmen', onClick: () => takeControl(holder, card) },
+        { label: 'Kopie auf mein Spielfeld (Spielmarke)', onClick: () => act(mySeatId, { type: 'copy', card: transferCard(card), from: nameOf(holder) }) }
+      ]
+    }
+    if ((zone === 'graveyard' || zone === 'exile') && !card.token) {
+      return [{ label: `Aus ${zone === 'graveyard' ? 'dem Friedhof' : 'dem Exil'} auf mein Spielfeld`, short: 'Auf mein Spielfeld', onClick: () => takeControl(holder, card, zone) }]
+    }
+    return []
+  })
   const detailsSeat = seats.find(seat => seat.playerId === detailsFor)
   // On the practice table you act as the seat you sit at (the log then names that seat).
   const seatDispatch = practice ? (type, fields) => dispatch(type, { by: mySeatId, ...fields }) : dispatch
@@ -713,6 +746,7 @@ function GameView({ lobbyId, me }) {
                     onDetails={() => setDetailsFor(seat.playerId)}
                     onHover={onHover}
                     onShowCard={setShownCard}
+                    cardActions={cardActionsFor(seat.playerId)}
                     compact={others.length > 3}
                     onZoom={() => setZoomFor(seat.playerId)}
                   />
@@ -734,6 +768,7 @@ function GameView({ lobbyId, me }) {
                 onDetails={() => setDetailsFor(mySeat.playerId)}
                 onHover={onHover}
                 onShowCard={setShownCard}
+                onGiveControl={solo ? undefined : (card, to) => giveControl(mySeat.playerId, card, to)}
                 label={practice ? mySeat.name : null}
                 phase={state.phase}
                 turnControls={myTurn && mySeat.playerId === active?.playerId ? { label: advanceLabel, onAdvance: advance, onPass: upcoming ? endTurn : null } : null}
@@ -785,7 +820,8 @@ function GameView({ lobbyId, me }) {
             dispatch: seatDispatch,
             onDetails: () => setDetailsFor(seat.playerId),
             onHover,
-            onShowCard: setShownCard
+            onShowCard: setShownCard,
+            cardActions: cardActionsFor(seat.playerId)
           })}
         />
       )}

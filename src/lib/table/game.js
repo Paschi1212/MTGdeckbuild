@@ -95,6 +95,8 @@ const byTime = (a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1)
  *   treachery – { keys: { player: publicJwk }, deal: { epk, sealed, leader, counts, by }, unveiled: { player: { identity, key } } }
  *   combat – this turn's combat (Arena mode): { id, turnKey, attacker, attackers, blocks, done, stats, result }
  *   stack  – spells cast in Arena mode, newest last: { id, by, card, passed, responding, countered, ts }
+ *   transfers – cards changing hands, oldest first: { id, ts, by, from, to, fromZone, zone, at, card, ownerName }
+ *            (each board applies them itself — lib/table/board.js applyTransfer)
  */
 export function foldGame(seats, events, startingLife = STARTING_LIFE, initialMode = 'standard') {
   const players = Object.fromEntries((seats || []).map(seat => [seat.playerId, {
@@ -115,6 +117,7 @@ export function foldGame(seats, events, startingLife = STARTING_LIFE, initialMod
   let treachery = { keys: {}, deal: null, unveiled: {} }
   let combat = null
   let stack = []
+  const transfers = []
   const log = []
 
   for (const event of [...events].sort(byTime)) {
@@ -254,6 +257,16 @@ export function foldGame(seats, events, startingLife = STARTING_LIFE, initialMod
         entry.caster = item.by
         break
       }
+      case 'control': {
+        // A card moving from one board to another: gaining control (from the battlefield, or from a
+        // graveyard / exile onto the battlefield), giving it back or away, or a borrowed card going
+        // home to its owner's graveyard, exile, hand, library or command zone.
+        if (!players[event.from] || !players[event.to] || event.from === event.to || !event.card?.iid) continue
+        const zone = ['battlefield', 'graveyard', 'exile', 'hand', 'library', 'command'].includes(event.zone) ? event.zone : 'battlefield'
+        const fromZone = ['battlefield', 'graveyard', 'exile'].includes(event.fromZone) ? event.fromZone : 'battlefield'
+        transfers.push({ id: event.id, ts: event.ts, by: event.by, from: event.from, to: event.to, fromZone, zone, at: event.at, card: event.card, ownerName: event.ownerName })
+        break
+      }
       default:
         continue // unknown types (newer version) are skipped, never fatal
     }
@@ -261,7 +274,7 @@ export function foldGame(seats, events, startingLife = STARTING_LIFE, initialMod
   }
   // Combat belongs to the turn it was declared in.
   if (combat && combat.turnKey !== turn.key) combat = null
-  return { players, monarch, order, turn, phase, log, timer, startedAt, mode, arena: mode === 'arena', treachery, combat, stack }
+  return { players, monarch, order, turn, phase, log, timer, startedAt, mode, arena: mode === 'arena', treachery, combat, stack, transfers }
 }
 
 /**

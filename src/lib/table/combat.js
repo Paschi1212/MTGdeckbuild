@@ -27,7 +27,8 @@ export const KEYWORD_LABEL = {
  * (tokens: their own "2/2"), plus +1/+1 and −1/−1 counters. One request for all names.
  */
 export async function loadCombatStats(cards) {
-  const names = [...new Set(cards.filter(card => !card.token).map(card => card.name))]
+  // Tokens with their own "2/2" need no lookup; token copies of real cards (no pt) do.
+  const names = [...new Set(cards.filter(card => !(card.token && card.pt)).map(card => card.name))]
   let info = {}
   if (names.length) {
     try {
@@ -37,7 +38,7 @@ export async function loadCombatStats(cards) {
   }
   const lookup = (name) => info[name] || Object.values(info).find(entry => entry?.name?.toLowerCase() === name.toLowerCase())
   return cards.map(card => {
-    const entry = card.token ? null : lookup(card.name)
+    const entry = card.token && card.pt ? null : lookup(card.name)
     const [tokenPower, tokenToughness] = String(card.pt || '').split('/')
     const counters = card.counters || {}
     const bonus = (counters['+1/+1'] || 0) - (counters['-1/-1'] || 0)
@@ -46,6 +47,8 @@ export async function loadCombatStats(cards) {
       name: card.name,
       image: card.image || null,
       commander: Boolean(card.commander),
+      // Under someone else's control: commander damage still counts for the commander's owner (903.10a).
+      ...(card.owner ? { cardOwner: card.owner } : {}),
       // A double-faced card turned over: the printed values of that face (board.js turnOver).
       power: num(card.faceStats ? card.faceStats.power : entry ? entry.power : tokenPower) + bonus,
       toughness: num(card.faceStats ? card.faceStats.toughness : entry ? entry.toughness : tokenToughness) + bonus,
@@ -85,7 +88,8 @@ export function resolveCombat(attackers, blocks) {
   }
   const hitsPlayer = (attacker, amount) => {
     if (amount <= 0) return
-    players.push({ target: attacker.target, source: attacker.owner, amount, commander: attacker.commander })
+    // source: whose commander it is (a stolen commander's damage counts for its owner).
+    players.push({ target: attacker.target, source: attacker.commander ? attacker.cardOwner || attacker.owner : attacker.owner, amount, commander: attacker.commander })
     if (has(attacker, 'lifelink')) lifegain[attacker.owner] = (lifegain[attacker.owner] || 0) + amount
   }
   const strikesIn = (creature, firstStep) => (firstStep

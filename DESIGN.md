@@ -187,6 +187,15 @@ farbiges Element in Listen; alles andere bleibt ruhig.
   in der Höhe begrenzt (eigenes 38vh, Gegner 30vh/22vh), damit der ganze Tisch auf einen Bildschirm passt.
 - **Bedienung, Maus und Finger gleich:** ziehen = verschieben/Zone wechseln, antippen = tappen
   (Spielfeld) bzw. Menü (Hand, Stapel), lange drücken oder Rechtsklick = Menü. Kartenbild groß per Hover.
+- **Kontrolle wechseln (Ereignis `control`, `applyTransfer` in lib/table/board.js):** Rechtsklick (in der
+  großen Board-Ansicht auch Antippen) auf eine fremde Karte → „Kontrolle übernehmen“ / „Kontrolle
+  zurückholen“ (eigene Karte) / „Kopie auf mein Spielfeld (Spielmarke)“; im fremden Friedhof/Exil „Auf
+  mein Spielfeld“ (Reanimieren). Eigene Karten: „Kontrolle geben an …“ (zweites Menü mit den Spielern),
+  geliehene: „Zurückgeben an X“. Geliehene Karten haben einen **blauen Rahmen** (`#3a6db3`) und oben links
+  „↪ Besitzer“; verlassen sie das Spielfeld, landen sie beim Besitzer (Menü: „Auf den Friedhof von X“ …,
+  Regel 400.3), Spielmarken verschwinden. Getappt-Status und Marken bleiben beim Wechsel; Commander-Schaden
+  eines geliehenen Commanders zählt für den Besitzer. Das Board des Besitzers merkt sich die Karte
+  (`lent`), damit sie vollständig zurückkommt.
 - **Vorbereitung vor Runde 1:** goldumrandetes Feld mit der Zugreihenfolge (↑/↓, wer oben steht, fängt
   an) und dem Starthand-Status je Spieler; im eigenen Board „Behalten“ / „Mulligan“. „Spiel starten“ ist
   Hauptknopf, sobald alle behalten haben, sonst „Trotzdem starten“.

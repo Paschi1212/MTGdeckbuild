@@ -20,7 +20,8 @@ const DRAG_THRESHOLD = 6
 // long-press or right-click any card for everything else.
 // `phase`: 'setup' shows the opening-hand strip (keep / mulligan); `turnControls`
 // ({ label, onAdvance, onPass }) is set while it is this seat's turn.
-export default function MyArea({ seat, seats, player, board, act, isActive, isMonarch, dispatch, onDetails, onHover, onShowCard, label, phase, turnControls, arena = false }) {
+// `onGiveControl(card, playerId)`: hands a battlefield card to another player (or back to its owner).
+export default function MyArea({ seat, seats, player, board, act, isActive, isMonarch, dispatch, onDetails, onHover, onShowCard, onGiveControl, label, phase, turnControls, arena = false }) {
   const [drag, setDrag] = useState(null) // { card, from, w, h, offset, x, y }
   const [menu, setMenu] = useState(null)
   const [viewer, setViewer] = useState(null) // 'graveyard' | 'exile' | 'search' | { top: n }
@@ -43,6 +44,22 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
       items.push({ label: 'Marken …', onClick: () => setCountersFor(card.iid) })
       items.push({ label: '+1/+1-Marke', onClick: () => act({ type: 'counter', iid: card.iid, key: '+1/+1', delta: 1 }) })
       items.push({ label: 'Kopie als Spielmarke', onClick: () => act({ type: 'copy', iid: card.iid }) })
+      // Control: a borrowed card back to its owner; any card to another player (Donate, Zedruu …).
+      if (onGiveControl) {
+        if (card.owner) items.push({ label: `Zurückgeben an ${card.ownerName || 'Besitzer'}`, onClick: () => onGiveControl(card, card.owner) })
+        const others = (seats || []).filter(s => s.playerId !== seat.playerId && s.playerId !== card.owner)
+        if (others.length) {
+          items.push({
+            label: 'Kontrolle geben an …',
+            // After this menu has closed, the list of players opens in its place.
+            onClick: () => setTimeout(() => setMenu({
+              title: `${card.name} – Kontrolle geben an`,
+              x, y,
+              items: others.map(other => ({ label: other.name, onClick: () => onGiveControl(card, other.playerId) }))
+            }), 0)
+          })
+        }
+      }
     }
     // A token exists only on the battlefield — anywhere else it would just vanish.
     if (card.token) {
@@ -58,6 +75,19 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
     }
     // Arena mode: an instant or sorcery is cast (the others may answer), then lands in the graveyard.
     if (arena && from === 'hand' && isInstantOrSorcery(card)) items.push({ label: 'Wirken (Spontanzauber/Hexerei)', onClick: () => act({ type: 'move', iid: card.iid, to: 'graveyard', cast: true }) })
+    if (card.owner && from === 'battlefield') {
+      const whose = card.ownerName || 'Besitzer'
+      items.push({ label: `Auf die Hand von ${whose}`, onClick: () => move(card, 'hand') })
+      items.push({ label: `Auf den Friedhof von ${whose}`, onClick: () => move(card, 'graveyard') })
+      items.push({ label: `Ins Exil (${whose})`, onClick: () => move(card, 'exile') })
+      if (card.commander) items.push({ label: `In die Commandzone von ${whose}`, onClick: () => move(card, 'command') })
+      else {
+        items.push({ label: `Oben auf die Bibliothek von ${whose}`, onClick: () => move(card, 'library', 'top') })
+        items.push({ label: `Unter die Bibliothek von ${whose}`, onClick: () => move(card, 'library', 'bottom') })
+      }
+      setMenu({ title: `${card.name} · gehört ${whose}`, x, y, items })
+      return
+    }
     if (from !== 'battlefield') items.push({ label: from === 'command' ? `Wirken (aufs Spielfeld)${player?.tax ? ` – Steuer +${player.tax}` : ''}` : from === 'hand' ? 'Ausspielen' : 'Aufs Spielfeld', onClick: () => move(card, 'battlefield') })
     if (from !== 'hand') items.push({ label: 'Auf die Hand', onClick: () => move(card, 'hand') })
     if (from !== 'graveyard') items.push({ label: from === 'hand' ? 'Abwerfen (Friedhof)' : 'Auf den Friedhof', onClick: () => move(card, 'graveyard') })
@@ -68,7 +98,7 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
       items.push({ label: 'Unter die Bibliothek', onClick: () => move(card, 'library', 'bottom') })
     }
     setMenu({ title: `${card.name} · ${ZONE_LABEL[from]}`, x, y, items })
-  }, [act, move, onShowCard, board?.revealed, arena, player?.tax])
+  }, [act, move, onShowCard, onGiveControl, seats, seat.playerId, board?.revealed, arena, player?.tax])
 
   // Drop: whatever own zone is under the pointer.
   const drop = useCallback((card, from, clientX, clientY, offset, width) => {
