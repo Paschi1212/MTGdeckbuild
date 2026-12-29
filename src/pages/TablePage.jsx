@@ -182,6 +182,15 @@ export default function TablePage({ user }) {
           <button type="submit" className="btn-primary w-full min-h-[44px]" disabled={!user.playerId}>Lobby öffnen</button>
         </form>
         <PracticeSetup decks={[...own.decks, ...friendsDecks]} />
+        {/* Own project (../Regeltisch), served as finished files from public/regeltisch. */}
+        <section className="card space-y-3">
+          <h2 className="text-lg font-bold">Regeltisch</h2>
+          <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
+            Probetisch, der die Regeln kennt: Mana und Kosten, Stapel, Priorität und Commander-Steuer laufen
+            automatisch. Mit denselben Decks. Im Aufbau, Kampf noch von Hand.
+          </p>
+          <a href="/regeltisch/index.html" className="btn-primary w-full min-h-[44px] inline-flex items-center justify-center">Zum Regeltisch</a>
+        </section>
         <DeckLocksPanel decks={own.decks} />
         </div>
       </div>
