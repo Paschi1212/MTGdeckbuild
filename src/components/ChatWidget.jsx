@@ -7,7 +7,8 @@ const HISTORY_LIMIT = 10
 
 // `floatingBottom` lifts the floating button/panel above a page's own bottom bar. With `open` and
 // `onOpenChange` the page opens it from a button of its own, and there is no floating one.
-export default function ChatWidget({ commander, cards, onAction, contextNote, embedded = false, collectionSampleNames, bulkBuild = false, onReply, autoSendMessage, autoSendBuildSpec, floatingBottom = 'calc(24px + var(--tabbar-h, 0px))', open: openFromPage, onOpenChange }) {
+// `ideas`: first messages to pick from while nothing has been said.
+export default function ChatWidget({ commander, cards, onAction, contextNote, embedded = false, collectionSampleNames, bulkBuild = false, onReply, autoSendMessage, autoSendBuildSpec, ideas, floatingBottom = 'calc(24px + var(--tabbar-h, 0px))', open: openFromPage, onOpenChange }) {
   const [ownOpen, setOwnOpen] = useState(embedded)
   const open = openFromPage ?? ownOpen
   const setOpen = onOpenChange || setOwnOpen
@@ -68,13 +69,6 @@ export default function ChatWidget({ commander, cards, onAction, contextNote, em
 
       if (response.ok) {
         const data = await response.json()
-        if (data.actions?.length) {
-          const landActions = data.actions.filter(a => a.isLand === true)
-          console.log(
-            `[ChatWidget] received ${data.actions.length} actions — land actions: ${landActions.length}, land quantity sum: ${landActions.reduce((s, a) => s + (a.quantity || 1), 0)}, total quantity sum: ${data.actions.reduce((s, a) => s + (a.quantity || 1), 0)}`,
-            data.actions
-          )
-        }
         setMessages(prev => [...prev, { role: 'assistant', text: data.reply }])
         if (onAction && data.actions?.length) {
           data.actions.forEach(onAction)
@@ -129,7 +123,7 @@ export default function ChatWidget({ commander, cards, onAction, contextNote, em
       style={embedded
         ? {
           width: '100%',
-          height: 560,
+          height: 'clamp(420px, calc(100dvh - 300px), 720px)',
           backgroundColor: 'var(--surface-solid)',
           border: '1px solid var(--border)'
         }
@@ -144,33 +138,34 @@ export default function ChatWidget({ commander, cards, onAction, contextNote, em
           boxShadow: '0 24px 48px -16px rgba(0,0,0,0.6)'
         }}
     >
-      <div
-        className="flex items-center justify-between px-4 py-3 flex-shrink-0"
-        style={{ borderBottom: '1px solid var(--border)' }}
-      >
-        <div className="font-bold text-fg text-sm">
-          {embedded ? 'Deck bauen' : 'Schnellhilfe'}
-        </div>
-        {!embedded && (
+      {!embedded && (
+        <div className="flex items-center justify-between px-4 py-3 flex-shrink-0" style={{ borderBottom: '1px solid var(--border)' }}>
+          <div className="font-bold text-fg text-sm">Schnellhilfe</div>
           <button type="button" onClick={() => setOpen(false)} className="tool -my-2 -mr-3" aria-label="Schnellhilfe schließen"><Icon name="close" size={18} /></button>
-        )}
-      </div>
+        </div>
+      )}
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
-        {messages.length === 0 && (
-          <p className="text-xs text-cmd-muted leading-relaxed">
+        {messages.length === 0 && ideas && (
+          <div className="chat-ideas">
+            <p>Zum Beispiel:</p>
+            {ideas.map(idea => <button key={idea} type="button" onClick={() => handleSend(idea)}>{idea}<Icon name="arrow" size={17} /></button>)}
+          </div>
+        )}
+        {messages.length === 0 && !ideas && (
+          <p className="text-sm text-cmd-muted leading-relaxed">
             {commander
               ? onAction
-                ? `Frag mich zu deinem Deck mit ${commander} — z.B. "Was fehlt noch?" oder sag direkt "Füge Sol Ring hinzu"/"Entferne X" und ich ändere das Deck für dich.`
-                : `Frag mich zu deinem Deck mit ${commander} — z.B. "Was fehlt noch?" oder "Womit kann ich Karte X ersetzen?"`
-              : 'Frag mich alles rund um Commander-Deckbau — sobald ein Deck offen ist, kenne ich auch den Kontext.'}
+                ? `Frag mich zu deinem Deck mit ${commander} z. B. „Was fehlt noch?“, oder sag direkt „Füge Sol Ring hinzu“, dann ändere ich das Deck für dich.`
+                : `Frag mich zu deinem Deck mit ${commander} z. B. „Was fehlt noch?“ oder „Womit kann ich Sol Ring ersetzen?“`
+              : 'Frag mich alles rund um Commander-Deckbau. Sobald ein Deck offen ist, kenne ich auch seine Karten.'}
           </p>
         )}
 
         {messages.map((m, i) => (
           <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             <div
-              className="rounded-xl px-3 py-2 text-sm leading-snug max-w-[85%] whitespace-pre-wrap"
+              className="rounded-lg px-3 py-2 leading-normal max-w-[85%] whitespace-pre-wrap"
               style={m.role === 'user'
                 ? { backgroundColor: 'var(--color-accent-light)', color: 'var(--color-text)' }
                 : { backgroundColor: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)' }}
@@ -183,7 +178,7 @@ export default function ChatWidget({ commander, cards, onAction, contextNote, em
         {loading && (
           <div className="flex justify-start">
             <div className="rounded-xl px-3 py-2 text-sm text-cmd-muted" style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}>
-              {bulkBuild ? '…baut Kartenladung auf, kann etwas dauern' : '…denkt nach'}
+              {bulkBuild ? 'Stellt Karten zusammen, das kann etwas dauern …' : 'Denkt nach …'}
               {isClaudeActive() && ` (Claude ${getClaudeModelLabel()} prüft Karten, bis zu einigen Minuten)`}
               {isClaudeActive() && (
                 <span className="block text-xs mt-0.5">
@@ -196,7 +191,7 @@ export default function ChatWidget({ commander, cards, onAction, contextNote, em
 
         {queued && (
           <div className="flex justify-end">
-            <div className="rounded-xl px-3 py-2 text-sm leading-snug max-w-[85%] whitespace-pre-wrap" style={{ border: '1px dashed var(--u)', color: 'var(--text)' }}>
+            <div className="rounded-lg px-3 py-2 leading-normal max-w-[85%] whitespace-pre-wrap" style={{ border: '1px dashed var(--edge)', color: 'var(--text)' }}>
               {queued}
               <span className="block text-xs mt-1 text-cmd-muted">
                 Wird gesendet, sobald die Antwort da ist ·{' '}
@@ -219,8 +214,9 @@ export default function ChatWidget({ commander, cards, onAction, contextNote, em
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={loading ? 'Schon weiterschreiben – geht nach der Antwort raus…' : 'Frage stellen…'}
-          className="flex-1 text-fg rounded-xl px-3 py-2 text-sm"
+          placeholder={loading ? 'Schon weiterschreiben, geht nach der Antwort raus …' : embedded ? 'Deine Nachricht' : 'Frage stellen'}
+          aria-label="Nachricht"
+          className="flex-1 min-w-0 text-fg px-3 py-2 min-h-[44px]"
           style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--border)' }}
         />
         <button

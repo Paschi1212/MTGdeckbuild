@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 // What lies side by side within one place of the main menu, shown at the top of exactly these
 // pages (a single deck or a running game has its own navigation).
 const SECTIONS = [
-  [{ to: '/decks', label: 'Meine Decks' }, { to: '/karten-pruefen', label: 'Neue Karten einordnen' }],
+  [{ to: '/decks', label: 'Meine Decks' }, { to: '/karten-pruefen', label: 'Neue Karten prüfen' }],
   [{ to: '/collection', label: 'Karten ansehen' }, { to: '/upload', label: 'Hochladen' }],
   [{ to: '/spieltisch', label: 'Spieltisch' }, { to: '/draft', label: 'Draft' }, { href: '/regeltisch/index.html', label: 'MTG Commander Arena' }]
 ]

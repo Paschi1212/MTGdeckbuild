@@ -1,3 +1,4 @@
+import Icon from '../Icon'
 import { useEffect, useRef, useState } from 'react'
 
 const OPTIONS = [
@@ -33,10 +34,10 @@ export default function ExportMenu({ onExport, disabled }) {
         disabled={disabled}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="text-sm px-3 py-1.5 whitespace-nowrap"
+        className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 whitespace-nowrap"
         style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', color: 'var(--color-text)', borderRadius: 'var(--radius-sm)' }}
       >
-        Exportieren ▾
+        Exportieren<Icon name="down" size={14} />
       </button>
       {open && (
         <div

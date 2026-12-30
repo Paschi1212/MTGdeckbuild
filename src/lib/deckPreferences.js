@@ -25,3 +25,8 @@ export function setDeckPreferences(deckName, patch) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(all))
   scheduleCloudPush()
 }
+
+// A stored game plan starts with "Win Condition:" — the server and every downloaded bridge read
+// it that way. The player sees and writes German.
+export const planForPlayer = (text) => String(text || '').replace(/^Win Condition:/m, 'So gewinnt es:')
+export const planForServer = (text) => String(text || '').replace(/^So gewinnt es:/m, 'Win Condition:')

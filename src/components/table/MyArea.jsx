@@ -58,6 +58,8 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
 
   const menuFor = useCallback((card, from, x, y) => {
     const items = [{ label: 'Groß anzeigen', onClick: () => onShowCard?.(card) }]
+    // The next item opens a part of its own.
+    const part = (group, item) => items.push({ group, ...item })
     // Double-faced cards: turn over (also in hand and command zone — modal cards are played from either face).
     if (card.back?.image && (from === 'battlefield' || from === 'hand' || from === 'command')) {
       items.push({ label: card.flipped ? 'Umdrehen (Vorderseite)' : 'Umdrehen (Rückseite)', onClick: () => act({ type: 'flip', iid: card.iid }) })
@@ -65,15 +67,16 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
     if (from === 'battlefield') {
       items.push({ label: card.tapped ? 'Enttappen' : 'Tappen', onClick: () => act({ type: 'tap', iid: card.iid }) })
       if (card.saga) items.push({ label: 'Kapitelmarke +1', onClick: () => act({ type: 'counter', iid: card.iid, key: 'lore', delta: 1 }) })
-      items.push({ label: 'Marken …', onClick: () => setCountersFor(card.iid) })
+      part('Marken und Kopien', { label: 'Marken …', onClick: () => setCountersFor(card.iid) })
       items.push({ label: '+1/+1-Marke', onClick: () => act({ type: 'counter', iid: card.iid, key: '+1/+1', delta: 1 }) })
       items.push({ label: 'Kopie als Spielmarke', onClick: () => act({ type: 'copy', iid: card.iid }) })
       // Control: a borrowed card back to its owner; any card to another player (Donate, Zedruu …).
       if (onGiveControl) {
-        if (card.owner) items.push({ label: `Zurückgeben an ${card.ownerName || 'Besitzer'}`, onClick: () => onGiveControl(card, card.owner) })
+        if (card.owner) part('Kontrolle', { label: `Zurückgeben an ${card.ownerName || 'Besitzer'}`, onClick: () => onGiveControl(card, card.owner) })
         const others = (seats || []).filter(s => s.playerId !== seat.playerId && s.playerId !== card.owner)
         if (others.length) {
           items.push({
+            group: card.owner ? undefined : 'Kontrolle',
             label: 'Kontrolle geben an …',
             // After this menu has closed, the list of players opens in its place.
             onClick: () => setTimeout(() => setMenu({
@@ -101,7 +104,7 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
     if (arena && from === 'hand' && isInstantOrSorcery(card)) items.push({ label: 'Wirken (Spontanzauber/Hexerei)', onClick: () => act({ type: 'move', iid: card.iid, to: 'graveyard', cast: true }) })
     if (card.owner && from === 'battlefield') {
       const whose = card.ownerName || 'Besitzer'
-      items.push({ label: `Auf die Hand von ${whose}`, onClick: () => move(card, 'hand') })
+      part(`Zurück zu ${whose}`, { label: `Auf die Hand von ${whose}`, onClick: () => move(card, 'hand') })
       items.push({ label: `Auf den Friedhof von ${whose}`, onClick: () => move(card, 'graveyard') })
       items.push({ label: `Ins Exil (${whose})`, onClick: () => move(card, 'exile') })
       if (card.commander) items.push({ label: `In die Commandzone von ${whose}`, onClick: () => move(card, 'command') })
@@ -115,11 +118,13 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
     if (card.cascade && (from === 'hand' || from === 'command')) {
       items.push({ label: `Mit Kaskade wirken${card.cascade > 1 ? ` (${card.cascade}×)` : ''}${typeof card.mv === 'number' ? ` – Manawert ${card.mv}` : ''}`, onClick: () => castWithCascade(card) })
     }
-    if (from !== 'battlefield') items.push({ label: from === 'command' ? `Wirken (aufs Spielfeld)${player?.tax ? ` – Steuer +${player.tax}` : ''}` : from === 'hand' ? 'Ausspielen' : 'Aufs Spielfeld', onClick: () => move(card, 'battlefield') })
-    if (from !== 'hand') items.push({ label: 'Auf die Hand', onClick: () => move(card, 'hand') })
-    if (from !== 'graveyard') items.push({ label: from === 'hand' ? 'Abwerfen (Friedhof)' : 'Auf den Friedhof', onClick: () => move(card, 'graveyard') })
-    if (from !== 'exile') items.push({ label: 'Ins Exil', onClick: () => move(card, 'exile') })
-    if (card.commander && from !== 'command') items.push({ label: 'Zurück in die Commandzone', onClick: () => move(card, 'command') })
+    let moved = false
+    const go = (item) => { items.push(moved ? item : { group: from === 'battlefield' ? 'Bewegen' : 'Spielen und bewegen', ...item }); moved = true }
+    if (from !== 'battlefield') go({ label: from === 'command' ? `Wirken (aufs Spielfeld)${player?.tax ? ` – Steuer +${player.tax}` : ''}` : from === 'hand' ? 'Ausspielen' : 'Aufs Spielfeld', onClick: () => move(card, 'battlefield') })
+    if (from !== 'hand') go({ label: 'Auf die Hand', onClick: () => move(card, 'hand') })
+    if (from !== 'graveyard') go({ label: from === 'hand' ? 'Abwerfen (Friedhof)' : 'Auf den Friedhof', onClick: () => move(card, 'graveyard') })
+    if (from !== 'exile') go({ label: 'Ins Exil', onClick: () => move(card, 'exile') })
+    if (card.commander && from !== 'command') go({ label: 'Zurück in die Commandzone', onClick: () => move(card, 'command') })
     if (!card.commander) {
       items.push({ label: 'Oben auf die Bibliothek', onClick: () => move(card, 'library', 'top') })
       items.push({ label: 'Unter die Bibliothek', onClick: () => move(card, 'library', 'bottom') })
@@ -215,22 +220,22 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
   const libraryMenu = (event) => {
     const r = event.currentTarget.getBoundingClientRect()
     setMenu({
-      title: `Bibliothek · ${board.library.length} Karten`,
+      title: `Bibliothek, ${board.library.length} Karten`,
       x: r.left + r.width / 2,
       y: r.bottom,
       items: [
-        { label: 'Karte ziehen', onClick: () => act({ type: 'draw', count: 1 }) },
+        { group: 'Ziehen', label: 'Karte ziehen', onClick: () => act({ type: 'draw', count: 1 }) },
         { label: 'Karten ziehen …', onClick: () => setPrompt({ title: 'Wie viele Karten ziehen?', initial: 2, max: board.library.length, confirmLabel: 'Ziehen', onConfirm: (n) => act({ type: 'draw', count: n }) }) },
-        { label: 'Oberste Karte ansehen', onClick: () => setViewer({ top: 1 }) },
+        { label: 'Karten fräsen …', onClick: () => setPrompt({ title: 'Wie viele Karten fräsen?', initial: 1, max: board.library.length, confirmLabel: 'Fräsen', onConfirm: (n) => act({ type: 'mill', count: n }) }) },
+        { group: 'Nur du siehst sie', label: 'Oberste Karte ansehen', onClick: () => setViewer({ top: 1 }) },
         { label: 'Oberste … ansehen (Scry, Surveil)', onClick: () => setPrompt({ title: 'Wie viele oberste Karten ansehen?', initial: 2, max: board.library.length, confirmLabel: 'Ansehen', onConfirm: (n) => setViewer({ top: n }) }) },
         { label: 'Durchsuchen', onClick: () => setViewer('search') },
         // Revealing opens the cards right away: everyone sees them, you sort them (top, bottom, hand …).
-        { label: 'Oberste Karte aufdecken', onClick: () => { act({ type: 'revealTop', count: 1 }); setViewer({ top: 1, reveal: true }) } },
+        { group: 'Alle sehen sie', label: 'Oberste Karte aufdecken', onClick: () => { act({ type: 'revealTop', count: 1 }); setViewer({ top: 1, reveal: true }) } },
         { label: 'Oberste … aufdecken', onClick: () => setPrompt({ title: 'Wie viele oberste Karten allen zeigen?', initial: 3, max: board.library.length, confirmLabel: 'Aufdecken', onConfirm: (n) => { act({ type: 'revealTop', count: n }); setViewer({ top: n, reveal: true }) } }) },
         { label: board.topOpen ? 'Oberste Karte wieder verdeckt' : 'Mit offener oberster Karte spielen', onClick: () => act({ type: 'topOpen' }) },
-        { label: 'Karten fräsen …', onClick: () => setPrompt({ title: 'Wie viele Karten fräsen?', initial: 1, max: board.library.length, confirmLabel: 'Fräsen', onConfirm: (n) => act({ type: 'mill', count: n }) }) },
         // For spells that only get cascade from elsewhere (Yidris, Averna, Maelstrom Nexus …).
-        { label: 'Kaskade …', onClick: () => setPrompt({ title: 'Kaskade: Manawert des gewirkten Zaubers?', initial: 4, max: 20, confirmLabel: 'Kaskade', onConfirm: (n) => act({ type: 'cascade', mv: n, count: 1 }) }) },
+        { group: 'Außerdem', label: 'Kaskade …', onClick: () => setPrompt({ title: 'Kaskade: Manawert des gewirkten Zaubers?', initial: 4, max: 20, confirmLabel: 'Kaskade', onConfirm: (n) => act({ type: 'cascade', mv: n, count: 1 }) }) },
         { label: 'Mischen', onClick: () => act({ type: 'shuffle' }) }
       ]
     })
@@ -304,7 +309,7 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
                 ? board.command.map(card => <TableCard key={card.iid} card={card} width={PILE_CARD_W} interactive onPointerDown={(e) => onCardPointerDown(e, card, 'command')} onContextMenu={(e) => onCardContextMenu(e, card, 'command')} onKey={(c, x, y, key) => onCardKey(c, 'command', x, y, key)} onHover={onHover} />)
                 : <div style={{ width: PILE_CARD_W, height: PILE_CARD_W * 1.4, border: '1px dashed var(--color-border)', borderRadius: 4 }} />}
             </div>
-            <span className="text-[11px]" style={{ color: player?.tax ? 'var(--gold)' : 'var(--color-text-muted)' }} title="Commander-Steuer">Commandzone{player?.tax ? ` · +${player.tax}` : ''}</span>
+            <span className="table-pile" style={{ color: player?.tax ? 'var(--gold)' : 'var(--color-text-muted)' }} title="Commander-Steuer">Commandzone{player?.tax ? ` · +${player.tax}` : ''}</span>
           </div>
 
           <div data-dropzone={zone('library')} className="flex flex-col items-center gap-1">
@@ -313,7 +318,7 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
                 ? <TableCard card={board.library[0]} width={PILE_CARD_W} onHover={onHover} />
                 : <CardBack width={PILE_CARD_W} count={board.library.length} label={`Bibliothek, ${board.library.length} Karten`} />}
             </button>
-            <span className="text-[11px]" style={{ color: board.topOpen ? 'var(--gold)' : 'var(--color-text-muted)' }}>{board.topOpen ? 'oben offen' : 'Bibliothek'}</span>
+            <span className="table-pile" style={{ color: board.topOpen ? 'var(--gold)' : 'var(--color-text-muted)' }}>{board.topOpen ? 'oben offen' : 'Bibliothek'}</span>
           </div>
 
           <div data-dropzone={zone('graveyard')} className="flex flex-col items-center gap-1">
@@ -322,7 +327,7 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
                 ? <TableCard card={topOfGrave} width={PILE_CARD_W} onHover={onHover} />
                 : <div style={{ width: PILE_CARD_W, height: PILE_CARD_W * 1.4, border: '1px dashed var(--color-border)', borderRadius: 4 }} />}
             </button>
-            <span className="text-[11px] tabular-nums whitespace-nowrap" style={{ color: 'var(--color-text-muted)' }}>Friedhof {board.graveyard.length}</span>
+            <span className="table-pile tabular-nums whitespace-nowrap" style={{ color: 'var(--color-text-muted)' }}>Friedhof {board.graveyard.length}</span>
           </div>
 
           <div data-dropzone={zone('exile')} className="flex flex-col items-center gap-1">
@@ -331,7 +336,7 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
                 ? <TableCard card={topOfExile} width={PILE_CARD_W} onHover={onHover} />
                 : <div style={{ width: PILE_CARD_W, height: PILE_CARD_W * 1.4, border: '1px dashed var(--color-border)', borderRadius: 4 }} />}
             </button>
-            <span className="text-[11px] tabular-nums" style={{ color: 'var(--color-text-muted)' }}>Exil {board.exile.length}</span>
+            <span className="table-pile tabular-nums" style={{ color: 'var(--color-text-muted)' }}>Exil {board.exile.length}</span>
           </div>
 
           {!narrow && phase !== 'setup' && <div className="flex flex-col gap-1.5 pb-4">{actions}</div>}

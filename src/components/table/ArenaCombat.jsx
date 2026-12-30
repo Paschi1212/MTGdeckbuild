@@ -97,7 +97,7 @@ export default function ArenaCombat({ state, seats, controlled, boards, send, ac
                 </button>
                 {targets[card.iid] && opponents.length > 1 && (
                   <select value={targets[card.iid]} onChange={(e) => setTargets(prev => ({ ...prev, [card.iid]: e.target.value }))} className="text-xs text-fg rounded px-1 py-0.5 max-w-[100px]" aria-label={`Ziel von ${card.name}`}>
-                    {opponents.map(id => <option key={id} value={id}>→ {nameOf(id)}</option>)}
+                    {opponents.map(id => <option key={id} value={id}>gegen {nameOf(id)}</option>)}
                   </select>
                 )}
               </li>
@@ -106,7 +106,7 @@ export default function ArenaCombat({ state, seats, controlled, boards, send, ac
         )}
         <div className="flex flex-wrap gap-2 mt-3">
           {opponents.length > 1 && chosen.length > 0 && opponents.map(id => (
-            <button key={id} type="button" onClick={() => setTargets(Object.fromEntries(chosen.map(iid => [iid, id])))} className="text-xs px-2 min-h-[32px]" style={chip(false)}>alle → {nameOf(id)}</button>
+            <button key={id} type="button" onClick={() => setTargets(Object.fromEntries(chosen.map(iid => [iid, id])))} className="text-xs px-2 min-h-[32px]" style={chip(false)}>alle auf {nameOf(id)}</button>
           ))}
           <button type="button" onClick={attack} disabled={!chosen.length || busy || !opponents.length} className="btn-primary text-sm px-4 min-h-[40px]">
             {busy ? 'Lädt Werte …' : chosen.length ? `Mit ${chosen.length} angreifen` : 'Angreifer antippen'}
@@ -254,8 +254,9 @@ function BlockPicker({ defender, incoming, board, assignment, onAssign, send, co
                 const on = assignment[card.iid] === attacker.iid
                 const elsewhere = assignment[card.iid] && !on
                 return (
-                  <button key={card.iid} type="button" onClick={() => assign(card.iid, attacker.iid)} aria-pressed={on} disabled={elsewhere} className="text-[11px] px-1.5 py-1" style={{ ...chip(on), opacity: elsewhere ? 0.4 : 1 }} title={elsewhere ? 'blockt schon eine andere Kreatur' : `mit ${card.name} blocken`}>
-                    {card.name}
+                  <button key={card.iid} type="button" onClick={() => assign(card.iid, attacker.iid)} aria-pressed={on} disabled={elsewhere} className="p-1 text-[13px] font-bold tabular-nums" style={{ ...chip(on), opacity: elsewhere ? 0.4 : 1 }} title={elsewhere ? 'blockt schon eine andere Kreatur' : `mit ${card.name} blocken`} aria-label={`mit ${card.name} blocken`}>
+                    <TableCard card={{ ...card, tapped: false }} width={62} onHover={onHover} />
+                    {statsByIid[card.iid] ? `${statsByIid[card.iid].power}/${statsByIid[card.iid].toughness}` : ' '}
                   </button>
                 )
               }) : <span className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>keine ungetappte Kreatur</span>}

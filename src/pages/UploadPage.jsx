@@ -17,7 +17,7 @@ function Loaded({ collection, fresh }) {
       </p>
       <p className="upload-next">
         <Link className="text-link" to="/collection">Karten ansehen</Link>
-        <Link className="text-link" to="/karten-pruefen">Neue Karten einordnen</Link>
+        <Link className="text-link" to="/karten-pruefen">Neue Karten prüfen</Link>
       </p>
       {collection.decks.length > 0 && (
         <>
@@ -100,7 +100,7 @@ export default function UploadPage() {
   const [collection, setCollection] = useState(loadCollection)
   const [fresh, setFresh] = useState(false)
   return (
-    <div className="page upload max-w-3xl mx-auto">
+    <div className="page upload is-text">
       <h1>{collection ? 'Sammlung aktualisieren' : 'Sammlung hochladen'}</h1>
       <p>In ManaBox: Sammlung, Exportieren, CSV. {collection ? 'Die neue Datei ersetzt die bisherige Sammlung mitsamt ihren Decks.' : 'Danach weiß jeder Vorschlag, was du schon besitzt und wo es liegt.'}</p>
       <CollectionDrop area primary onSaved={() => { setCollection(loadCollection()); setFresh(true) }} />

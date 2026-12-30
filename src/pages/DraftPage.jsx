@@ -13,6 +13,7 @@ import DraftPod from '../components/draft/DraftPod'
 import PoolStats from '../components/draft/PoolStats'
 import { secondsForPick } from '../lib/draft/engine'
 import CardImage from '../components/CardImage'
+import Icon from '../components/Icon'
 
 const RARITY_LABEL = { m: 'Mythic', r: 'Rare', u: 'Uncommon', c: 'Common' }
 
@@ -39,7 +40,7 @@ export default function DraftPage({ user }) {
   if (!user.playerId) return <p className="text-fg-muted">Bitte einmal ab- und wieder anmelden.</p>
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div className="page">
       {!draft.view
         ? <DraftLobby draftId={draftId} me={me} hosting={hosting} draft={draft} />
         : draft.view.phase === 'drafting'
@@ -82,67 +83,73 @@ function DraftLobby({ draftId, me, hosting, draft }) {
   }
 
   return (
-    <div className="max-w-3xl mx-auto">
-      <h1 className="mb-1">{settings?.name || 'Draft'}</h1>
-      <p className="mb-5 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
-        {info.label}
-        {settings?.timer ? ' · mit Pick-Timer' : ''}
-        {settings?.specials && settings.specials !== 'off' ? ` · Sonderdrucke: ${SPECIALS[settings.specials]?.label}` : ''}
-        {settings?.botsTo ? ` · Bots füllen auf ${settings.botsTo} auf` : ''}
-        {status !== 'SUBSCRIBED' && ' · verbinde …'}
-      </p>
-
-      {/* The three boosters, each with its edition's symbol. */}
-      {settings?.setNames && (
-        <ol className="grid grid-cols-3 gap-2 mb-5">
-          {settings.setNames.map((setName, index) => (
-            <li key={index} className="card flex items-center gap-3" style={{ padding: '0.75rem 1rem' }}>
-              {settings.setIcons?.[index]
-                ? <span aria-hidden="true" className="block w-7 h-7 flex-shrink-0" style={{ background: 'var(--color-text)', WebkitMask: `url(${settings.setIcons[index]}) center / contain no-repeat`, mask: `url(${settings.setIcons[index]}) center / contain no-repeat` }} />
-                : null}
-              <span className="min-w-0">
-                <span className="block text-[11px]" style={{ color: 'var(--color-text-muted)' }}>Booster {index + 1}</span>
-                <span className="block text-sm font-semibold text-fg truncate">{setName}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-
-      <section className="card space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-bold">Am Tisch <span className="font-normal tabular-nums" style={{ color: 'var(--color-text-muted)' }}>{members.length}/{settings?.maxPlayers || 8}</span></h2>
-          <button type="button" onClick={copyLink} className="btn-secondary text-sm px-4 min-h-[40px]">{copied ? 'Link kopiert' : 'Link kopieren'}</button>
+    <>
+      <div className="page-head">
+        <div>
+          <h1>{settings?.name || 'Draft'}</h1>
+          <p className="page-sub">
+            {[
+              info.label,
+              settings?.timer && 'mit Timer beim Picken',
+              settings?.specials && settings.specials !== 'off' && `Sonderdrucke: ${SPECIALS[settings.specials]?.label}`,
+              status !== 'SUBSCRIBED' && 'verbinde …'
+            ].filter(Boolean).join(', ')}
+          </p>
         </div>
-        <DraftPod
-          seats={[
-            ...members.map(member => ({ playerId: member.playerId, name: member.name })),
-            ...Array.from({ length: bots }, (_, index) => ({ playerId: `bot-preview-${index}`, name: 'Bot', bot: true })),
-            ...Array.from({ length: Math.max(0, Math.min(8, settings?.maxPlayers || 8) - members.length - bots) }, (_, index) => ({ playerId: `free-${index}`, empty: true }))
-          ]}
-          meId={me.playerId}
-          size={250}
-          caption={bots ? `${bots} Bots setzen sich beim Start auf freie Plätze.` : 'Die Sitzordnung wird beim Start ausgelost.'}
-        />
-        <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
-          {info.picksPerTurn === 2 ? 'Pro Pick nimmst du 2 Karten. ' : ''}
-          Die Booster gehen in Runde 1 und 3 nach links, in Runde 2 nach rechts. Danach baust du aus deinem Pool ein Deck
-          (mind. {info.minDeck} Karten{info.picksPerTurn === 2 ? ' mit Commander' : ''}, Standardländer frei) und es geht an den Spieltisch.
-        </p>
-        {error && <p className="text-sm" style={{ color: 'var(--r)' }}>Booster konnten nicht geöffnet werden: {error}</p>}
-        {hosting ? (
-          <button type="button" onClick={start} disabled={starting || members.length + bots < 2} className="btn-primary w-full min-h-[44px]">
-            {starting
-              ? 'Öffne die Booster …'
-              : members.length + bots < 2
-                ? 'Warte auf Mitspieler …'
-                : `Draft mit ${members.length} ${members.length === 1 ? 'Spieler' : 'Spielern'}${bots ? ` + ${bots} Bots` : ''} starten`}
-          </button>
-        ) : (
-          <p className="text-sm font-semibold text-fg">{starting ? 'Die Booster werden geöffnet …' : 'Warte, bis der Gastgeber startet …'}</p>
-        )}
-      </section>
-    </div>
+      </div>
+      <div className="ways is-uneven">
+        <section className="panel" aria-labelledby="draft-seats">
+          <div className="panel-head">
+            <h2 id="draft-seats">Am Tisch <span className="count">{members.length} von {settings?.maxPlayers || 8}</span></h2>
+            <button type="button" onClick={copyLink} className="btn-secondary"><Icon name={copied ? 'check' : 'link'} size={18} />{copied ? 'Link kopiert' : 'Link kopieren'}</button>
+          </div>
+          <DraftPod
+            seats={[
+              ...members.map(member => ({ playerId: member.playerId, name: member.name })),
+              ...Array.from({ length: bots }, (_, index) => ({ playerId: `bot-preview-${index}`, name: 'Bot', bot: true })),
+              ...Array.from({ length: Math.max(0, Math.min(8, settings?.maxPlayers || 8) - members.length - bots) }, (_, index) => ({ playerId: `free-${index}`, empty: true }))
+            ]}
+            meId={me.playerId}
+            size={250}
+            caption={bots ? `${bots} Bots setzen sich beim Start auf freie Plätze.` : 'Die Sitzordnung wird beim Start ausgelost.'}
+          />
+          <div className="lobby-start">
+            {error && <p className="job-error" role="alert">Die Booster ließen sich nicht öffnen: {error}</p>}
+            {hosting ? (
+              <button type="button" onClick={start} disabled={starting || members.length + bots < 2} className="btn-primary">
+                {starting
+                  ? 'Öffne die Booster …'
+                  : members.length + bots < 2
+                    ? 'Warte auf Mitspieler …'
+                    : `Draft mit ${members.length} ${members.length === 1 ? 'Spieler' : 'Spielern'}${bots ? ` und ${bots} Bots` : ''} starten`}
+              </button>
+            ) : (
+              <p>{starting ? 'Die Booster werden geöffnet …' : 'Der Gastgeber startet, sobald alle da sind.'}</p>
+            )}
+          </div>
+        </section>
+
+        <section className="ways-next" aria-labelledby="draft-plan">
+          <h2 id="draft-plan">So läuft der Draft</h2>
+          {/* The three boosters, each with its edition's symbol. */}
+          {settings?.setNames && (
+            <ol className="seat-list">
+              {settings.setNames.map((setName, index) => (
+                <li key={index}>
+                  {settings.setIcons?.[index] && <i aria-hidden="true" className="set-mark" style={{ WebkitMask: `url(${settings.setIcons[index]}) center / contain no-repeat`, mask: `url(${settings.setIcons[index]}) center / contain no-repeat` }} />}
+                  <span><strong>{setName}</strong><span>Booster {index + 1}, geht nach {index === 1 ? 'rechts' : 'links'} weiter</span></span>
+                </li>
+              ))}
+            </ol>
+          )}
+          <p className="lobby-start">
+            {info.picksPerTurn === 2 ? 'Du nimmst jedes Mal 2 Karten. ' : ''}
+            Danach baust du aus deinen Karten ein Deck mit mindestens {info.minDeck} Karten{info.picksPerTurn === 2 ? ' und Commander' : ''}. Standardländer gibt es
+            dazu. Dann geht es an den Spieltisch.
+          </p>
+        </section>
+      </div>
+    </>
   )
 }
 
@@ -272,7 +279,7 @@ function DraftBoard({ view, meId, onPick, onHover }) {
             </>
           ) : (
             <div className="card flex items-center gap-4">
-              <span className="text-3xl" style={{ color: 'var(--gold)' }} aria-hidden="true">{view.direction === -1 ? '↺' : '↻'}</span>
+              <Icon name="turn" size={30} className={view.direction === -1 ? '-scale-x-100' : ''} />
               <div>
                 <p className="font-semibold text-fg">Warte auf den nächsten Booster …</p>
                 <p className="text-sm mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>

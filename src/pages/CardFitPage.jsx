@@ -8,11 +8,13 @@ import { aiFetch, isClaudeActive, getClaudeModelLabel, getPendingAiJob, resumeAi
 import { readApiError } from '../lib/apiError'
 import { useAiMode } from '../hooks/useAiMode'
 import { useAiJobProgress, describeAiProgress } from '../hooks/useAiJobProgress'
-import ManaCost from '../components/ManaCost'
+import { CardZoomModal } from '../components/CardTile'
+import { Stones } from '../components/LandStone'
+import Segmented from '../components/Segmented'
 import CardImage from '../components/CardImage'
 import DeckLeader from '../components/DeckLeader'
 import { useDeckLeaders } from '../hooks/useDeckLeaders'
-import { formatEuro } from '../lib/format'
+import { formatCards, formatEuro } from '../lib/format'
 
 const JOB_KEY = 'cardfit'
 const LAST_KEY = 'mtg_card_fit_last'
@@ -163,6 +165,7 @@ export default function CardFitPage() {
     }
   }
 
+  const [zoomed, setZoomed] = useState(null)
   const elapsed = since ? Math.max(0, Math.floor((Date.now() - since) / 1000)) : 0
   const toggleDeck = (name) => setChosenDecks(prev => {
     const next = new Set(prev)
@@ -173,10 +176,10 @@ export default function CardFitPage() {
 
   if (!collection) {
     return (
-      <div className="max-w-2xl mx-auto">
+      <div className="page is-text">
         <h1>Neue Karten prüfen</h1>
-        <p className="text-cmd-muted mb-4">Dafür braucht es deine Decks – lade zuerst deine Sammlung hoch.</p>
-        <Link to="/upload" className="btn-primary inline-flex items-center min-h-[44px] px-5">Sammlung hochladen</Link>
+        <p className="page-lead">Hier siehst du, welche neuen Karten deine Decks besser machen. Dafür braucht die Seite deine Sammlung.</p>
+        <Link to="/upload" className="btn-primary">Sammlung hochladen</Link>
       </div>
     )
   }
@@ -186,240 +189,170 @@ export default function CardFitPage() {
   const withoutPicks = (result?.results || []).filter(r => !r.picks.length)
 
   return (
-    <div className="max-w-5xl mx-auto">
+    <div className="page">
       <h1>Neue Karten prüfen</h1>
-      <p className="mb-6 leading-relaxed max-w-3xl" style={{ color: 'var(--color-text-secondary)' }}>
-        Andersherum analysiert: Du hast neue Karten – ein Booster-Display, ein Tausch – und willst wissen, welche davon
-        deine Decks wirklich besser machen und was sie dort ersetzen würden.
-      </p>
+      <p className="page-lead">Du hast neue Karten, etwa aus einem Display oder einem Tausch? Hier siehst du, welche davon deine Decks besser machen und was sie dort ersetzen.</p>
 
-      <div className="grid lg:grid-cols-[1fr_320px] gap-6 items-start mb-8">
-        <section className="card space-y-4">
-          <h2 className="text-lg font-bold">1. Welche Karten?</h2>
-          <div className="flex flex-wrap gap-2">
-            {[['added', 'Nach Erfassungsdatum'], ['set', 'Nach Set'], ['list', 'Liste einfügen']].map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setSource(key)}
-                aria-pressed={source === key}
-                className="px-4 min-h-[40px] text-sm font-semibold"
-                style={{
-                  background: source === key ? 'var(--color-accent)' : 'var(--color-surface)',
-                  color: source === key ? 'var(--color-bg)' : 'var(--color-text)',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 'var(--radius-sm)'
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+      <div className="ways is-uneven">
+        <section className="panel" aria-labelledby="fit-cards">
+          <h2 id="fit-cards">Welche Karten?</h2>
+          <div className="setup-stack">
+            <Segmented label="Karten auswählen" value={source} options={[['added', 'Zuletzt erfasst'], ['set', 'Aus einem Set'], ['list', 'Liste einfügen']]} onChange={setSource} />
 
-          {source === 'added' && (
-            scanDays.length ? (
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-end gap-3">
-                  <label className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
-                    <span className="block mb-1">Erfasst ab</span>
-                    <input type="date" value={fromDay} max={toDay || undefined} onChange={(e) => setFromDay(e.target.value)} className="text-fg rounded-xl p-2 text-sm min-h-[44px]" />
-                  </label>
-                  <label className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
-                    <span className="block mb-1">bis</span>
-                    <input type="date" value={toDay} min={fromDay || undefined} onChange={(e) => setToDay(e.target.value)} className="text-fg rounded-xl p-2 text-sm min-h-[44px]" />
-                  </label>
-                </div>
-                <div>
-                  <span className="text-xs block mb-1.5" style={{ color: 'var(--color-text-muted)' }}>Deine letzten Scan-Tage</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {scanDays.slice(0, 8).map(day => {
-                      const on = fromDay === day.day && toDay === day.day
-                      return (
-                        <button
-                          key={day.day}
-                          type="button"
-                          onClick={() => { setFromDay(day.day); setToDay(day.day) }}
-                          aria-pressed={on}
-                          className="px-2.5 min-h-[36px] [@media(pointer:coarse)]:min-h-[40px] text-xs tabular-nums"
-                          style={{
-                            background: on ? 'var(--color-accent)' : 'var(--color-surface)',
-                            color: on ? 'var(--color-bg)' : 'var(--color-text)',
-                            border: '1px solid var(--color-border)',
-                            borderRadius: 'var(--radius-sm)'
-                          }}
-                        >
-                          {formatDay(day.day)} · {day.count}
+            {source === 'added' && (
+              scanDays.length ? (
+                <>
+                  <div>
+                    <span className="setup-label">Deine letzten Scan-Tage</span>
+                    <div className="toggles">
+                      {scanDays.slice(0, 8).map(day => (
+                        <button key={day.day} type="button" onClick={() => { setFromDay(day.day); setToDay(day.day) }} aria-pressed={fromDay === day.day && toDay === day.day} className="toggle is-small">
+                          {formatDay(day.day)}, {formatCards(day.count)}
                         </button>
-                      )
-                    })}
+                      ))}
+                    </div>
                   </div>
-                </div>
-              </div>
-            ) : (
-              <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
-                Deine gespeicherte Sammlung kennt das Erfassungsdatum noch nicht. Lade deinen ManaBox-Export einmal neu hoch
-                (<Link to="/upload" className="underline">Sammlung hochladen</Link>) – danach kannst du hier nach Scan-Tag filtern.
-              </p>
-            )
-          )}
+                  <div className="setting-row is-dates">
+                    <label><span className="setup-label">Oder von</span><input type="date" value={fromDay} max={toDay || undefined} onChange={(e) => setFromDay(e.target.value)} className="text-input" /></label>
+                    <label><span className="setup-label">bis</span><input type="date" value={toDay} min={fromDay || undefined} onChange={(e) => setToDay(e.target.value)} className="text-input" /></label>
+                  </div>
+                </>
+              ) : (
+                <p>
+                  Deine gespeicherte Sammlung kennt das Erfassungsdatum noch nicht. <Link to="/upload" className="text-link">Lade deinen ManaBox-Export einmal neu hoch</Link>,
+                  danach kannst du hier nach Scan-Tag wählen.
+                </p>
+              )
+            )}
 
-          {source === 'set' && (
-            sets.length ? (
-              <select value={setCode} onChange={(e) => setSetCode(e.target.value)} className="w-full text-fg rounded-xl p-2.5 text-sm min-h-[44px]" aria-label="Set wählen">
-                {sets.map(set => (
-                  <option key={set.code} value={set.code}>{set.name} ({set.code}) – {set.count} Karten, {set.loose} nicht in Decks</option>
-                ))}
-              </select>
-            ) : (
-              <p className="text-sm text-cmd-muted">In deiner Sammlung stehen keine Set-Angaben – füge die Karten als Liste ein.</p>
-            )
-          )}
+            {source === 'set' && (
+              sets.length ? (
+                <select value={setCode} onChange={(e) => setSetCode(e.target.value)} className="text-input" aria-label="Set wählen">
+                  {sets.map(set => (
+                    <option key={set.code} value={set.code}>{set.name} ({set.code}): {formatCards(set.count)}, {set.loose} in keinem Deck</option>
+                  ))}
+                </select>
+              ) : (
+                <p>In deiner Sammlung stehen keine Set-Angaben. Füge die Karten als Liste ein.</p>
+              )
+            )}
 
-          {source !== 'list' && (scanDays.length > 0 || source === 'set') && (
-            <label className="flex items-start gap-2 text-sm cursor-pointer" style={{ color: 'var(--color-text-secondary)' }}>
-              <input type="checkbox" checked={looseOnly} onChange={(e) => setLooseOnly(e.target.checked)} className="mt-1" />
-              <span>Nur Karten, die noch in keinem Deck stecken</span>
-            </label>
-          )}
+            {source !== 'list' && (scanDays.length > 0 || source === 'set') && (
+              <label className="check">
+                <input type="checkbox" checked={looseOnly} onChange={(e) => setLooseOnly(e.target.checked)} />
+                <span>Nur Karten, die noch in keinem Deck stecken</span>
+              </label>
+            )}
 
-          {source === 'list' && (
-            <textarea
-              value={listText}
-              onChange={(e) => setListText(e.target.value)}
-              placeholder={'Eine Karte pro Zeile, z. B.\n1 Mana Crypt\n1x The Ur-Dragon (2X2) 12'}
-              className="w-full text-fg rounded-xl p-3 h-48 resize-y text-sm"
-              style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--border)' }}
-            />
-          )}
-          <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
-            <span className="tabular-nums font-semibold text-fg">{cards.length}</span> verschiedene Karten
-            {cards.length > MAX_CARDS && ` – geprüft werden die ersten ${MAX_CARDS}`}
-            {' '}· Standardländer und Karten, die schon im jeweiligen Deck sind, fallen automatisch raus.
-          </p>
+            {source === 'list' && (
+              <textarea
+                value={listText}
+                onChange={(e) => setListText(e.target.value)}
+                placeholder={'Eine Karte pro Zeile, z. B.\n1 Mana Crypt\n1x The Ur-Dragon (2X2) 12'}
+                rows={8}
+                aria-label="Kartenliste"
+                className="text-input"
+              />
+            )}
+            <p className="setup-hint">
+              {cards.length === 1 ? '1 Karte' : `${cards.length} verschiedene Karten`}{cards.length > MAX_CARDS && `, geprüft werden die ersten ${MAX_CARDS}`}.
+              Standardländer und Karten, die schon im jeweiligen Deck sind, fallen von selbst raus.
+            </p>
+          </div>
         </section>
 
-        <section className="card space-y-3">
-          <h2 className="text-lg font-bold">2. Gegen welche Decks?</h2>
-          <ul className="max-h-72 overflow-y-auto -mx-1">
-            {decks.map(deck => (
-              <li key={deck.name}>
-                <div className="flex items-start gap-2 px-1 py-1.5 text-sm" style={{ opacity: deck.commander ? 1 : 0.6 }}>
-                  <input id={`fit-${deck.name}`} type="checkbox" checked={Boolean(deck.commander) && chosenDecks.has(deck.name)} disabled={!deck.commander} onChange={() => toggleDeck(deck.name)} className="mt-1" />
-                  <span className="min-w-0 flex-1">
-                    <label htmlFor={`fit-${deck.name}`} className="block font-medium text-fg cursor-pointer">{deck.name}</label>
+        <section className="panel" aria-labelledby="fit-decks">
+          <h2 id="fit-decks">Gegen welche Decks?</h2>
+          <div className="pick-list">
+            <ul>
+              {decks.map(deck => (
+                <li key={deck.name} className={`pick-row ${deck.commander ? '' : 'is-off'}`}>
+                  <input id={`fit-${deck.name}`} type="checkbox" checked={Boolean(deck.commander) && chosenDecks.has(deck.name)} disabled={!deck.commander} onChange={() => toggleDeck(deck.name)} />
+                  <span>
+                    <label htmlFor={`fit-${deck.name}`}>{deck.name}</label>
                     <DeckLeader deck={deck} onChoose={choose} />
                   </span>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <button
-            type="button"
-            onClick={run}
-            disabled={running || !cards.length || !selectedDecks.length}
-            className="btn-primary w-full min-h-[44px]"
-          >
-            {running ? 'Prüfe …' : `${Math.min(cards.length, MAX_CARDS)} Karten gegen ${selectedDecks.length} Decks prüfen`}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <button type="button" onClick={run} disabled={running || !cards.length || !selectedDecks.length} className="btn-primary w-full">
+            {running ? 'Prüfe …' : `${formatCards(Math.min(cards.length, MAX_CARDS))} gegen ${selectedDecks.length} ${selectedDecks.length === 1 ? 'Deck' : 'Decks'} prüfen`}
           </button>
-          <p className="text-xs leading-snug" style={{ color: 'var(--color-text-muted)' }}>
+          <p className="setup-hint">
             {isClaudeActive()
-              ? `Mit Claude ${getClaudeModelLabel()} – bei einem ganzen Display einige Minuten.`
-              : 'Mit Gemini (online). Für ein ganzes Display ist der Claude-Modus deutlich gründlicher.'}
+              ? `Es prüft Claude ${getClaudeModelLabel()}. Ein ganzes Display dauert einige Minuten.`
+              : 'Es prüft Gemini. Für ein ganzes Display ist Claude deutlich gründlicher, einschalten kannst du es unter KI-Modus.'}
           </p>
         </section>
       </div>
 
       {running && (
-        <div className="card mb-6 flex items-center gap-3">
-          <div className="animate-spin w-5 h-5 border-2 border-gray-600 border-t-mtg-blue rounded-full flex-shrink-0" />
-          <p className="text-sm text-fg-2">
-            Prüfe die Karten gegen deine Decks … <span className="tabular-nums">{Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}</span>
-            {progress && <span className="block text-xs text-fg-muted mt-0.5">Claude {progress}</span>}
-          </p>
+        <div className="working" role="status">
+          <span className="spinner" aria-hidden="true" />
+          <div>
+            <h2>Prüfe die Karten gegen deine Decks</h2>
+            <p>Läuft seit <span className="tabular-nums">{Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}</span>{progress && <><br />Claude {progress}</>}</p>
+          </div>
         </div>
       )}
-      {error && !running && (
-        <div className="card mb-6" style={{ borderColor: 'var(--r)' }}>
-          <p className="text-sm" style={{ color: 'var(--r)' }}>{error}</p>
-        </div>
-      )}
+      {error && !running && <p className="job-error" role="alert">{error}</p>}
 
       {result && !running && (
-        <section>
-          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
-            <h2 className="text-xl font-bold">Ergebnis</h2>
-            <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-              {last.label} · {last.count} Karten · {new Date(last.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}
-            </span>
-          </div>
-          {result.parseError && <p className="text-sm mb-3" style={{ color: 'var(--r)' }}>Die Antwort der KI war unvollständig – bitte noch einmal prüfen.</p>}
-          {result.summary && <p className="leading-relaxed mb-6 max-w-3xl text-fg-2">{result.summary}</p>}
+        <section className="page-part">
+          <h2>Ergebnis</h2>
+          <p className="progress-note">{last.label}, {formatCards(last.count)}, {new Date(last.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}</p>
+          {result.parseError && <p className="job-error">Die Antwort kam unvollständig an. Prüf die Karten noch einmal.</p>}
+          {result.summary && <p className="audit-summary">{result.summary}</p>}
 
-          <div className="space-y-4">
-            {withPicks.map(deck => (
-              <div key={deck.deck} className="card">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <div className="min-w-0">
-                    <h3 className="text-lg font-bold">{deck.deck}</h3>
-                    <p className="text-xs flex items-center gap-2" style={{ color: 'var(--color-text-muted)' }}>
-                      {deck.colors?.length > 0 && <ManaCost cost={['W', 'U', 'B', 'R', 'G'].filter(c => deck.colors.includes(c)).map(c => `{${c}}`).join('')} size={13} />}
-                      {deck.commander}
-                    </p>
-                  </div>
-                  <Link to={`/decks/${encodeURIComponent(deck.deck)}`} className="btn-secondary text-sm px-4 min-h-[40px] inline-flex items-center">Deck öffnen</Link>
+          {withPicks.map(deck => (
+            <section key={deck.deck} className="fit-deck">
+              <div className="page-head">
+                <div>
+                  <h3>{deck.deck}</h3>
+                  <p className="page-sub">{deck.colors?.length > 0 && <Stones colors={deck.colors.join('')} />}{deck.commander}</p>
                 </div>
-                <ul className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
-                  {deck.picks.map(pick => {
-                    const where = formatCardLocations(locationsFromIndex(locationIndex, pick.card))
-                    return (
-                      <li key={pick.card} className="flex gap-3 py-3" style={{ borderColor: 'var(--color-border)' }}>
-                        {pick.image
-                          ? <CardImage name={pick.card} src={pick.image} alt="" loading="lazy" className="w-16 flex-shrink-0 self-start" style={{ borderRadius: 4 }} />
-                          : <span className="w-16 h-[90px] flex-shrink-0" style={{ background: 'var(--color-surface)', borderRadius: 4 }} />}
-                        <div className="min-w-0 text-sm">
-                          <div className="font-semibold text-fg">
-                            {pick.card}
-                            {pick.eur ? <span className="font-normal text-xs ml-2" style={{ color: 'var(--color-text-muted)' }}>{formatEuro(Number(pick.eur))}</span> : null}
-                          </div>
-                          {where && <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>📍 {where}</div>}
-                          <p className="mt-1 text-fg-2 leading-snug">{pick.reason}</p>
-                          {pick.cut && (
-                            <p className="mt-1 text-xs leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
-                              <span style={{ color: 'var(--r)' }}>statt {pick.cut}</span>{pick.cutReason ? ` – ${pick.cutReason}` : ''}
-                            </p>
-                          )}
-                        </div>
-                      </li>
-                    )
-                  })}
-                </ul>
+                <Link to={`/decks/${encodeURIComponent(deck.deck)}`} className="btn-secondary">Deck öffnen</Link>
               </div>
-            ))}
-          </div>
+              <ul className="advice">
+                {deck.picks.map(pick => {
+                  const where = formatCardLocations(locationsFromIndex(locationIndex, pick.card))
+                  return (
+                    <li key={pick.card}>
+                      <button type="button" onClick={() => setZoomed({ name: pick.card, image: pick.image, eur: pick.eur, reason: pick.reason })} aria-label={`${pick.card} groß ansehen`}>
+                        {pick.image ? <CardImage name={pick.card} src={pick.image} alt="" loading="lazy" /> : <span className="card-noimage">{pick.card}</span>}
+                      </button>
+                      <div>
+                        <h4>{pick.card}</h4>
+                        <p>{pick.reason}</p>
+                        {pick.cut && <p>Dafür raus: <strong>{pick.cut}</strong>{pick.cutReason ? `. ${pick.cutReason}` : ''}</p>}
+                        <p className="advice-note">{[pick.eur && formatEuro(Number(pick.eur)), where && `liegt in ${where}`].filter(Boolean).join(', ')}</p>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ))}
 
-          {withPicks.length === 0 && <p className="text-sm text-cmd-muted">Keine der Karten ist für eines deiner Decks eine echte Verbesserung.</p>}
-          {withoutPicks.length > 0 && (
-            <p className="text-sm mt-4" style={{ color: 'var(--color-text-muted)' }}>
-              Nichts dabei für: {withoutPicks.map(d => d.deck).join(', ')}
-            </p>
-          )}
+          {withPicks.length === 0 && <p>Keine der Karten ist für eines deiner Decks eine echte Verbesserung.</p>}
+          {withoutPicks.length > 0 && <p>Nichts dabei für {withoutPicks.map(d => d.deck).join(', ')}.</p>}
 
-          <div className="mt-6 space-y-2">
+          <div className="audit-basis">
             {[
-              ['Passt farblich, aber keine Verbesserung', result.unpicked],
+              ['Passt farblich, ist aber keine Verbesserung', result.unpicked],
               ['Passt farblich in keins der Decks', result.fitsNowhere],
-              ['Nicht gefunden (Name prüfen)', result.unknown]
+              ['Nicht gefunden, Name prüfen', result.unknown]
             ].filter(([, list]) => list?.length).map(([label, list]) => (
-              <details key={label} className="card">
-                <summary className="cursor-pointer text-sm font-semibold min-h-[32px] flex items-center">
-                  {label} <span className="font-normal tabular-nums ml-1" style={{ color: 'var(--color-text-muted)' }}>({list.length})</span>
-                </summary>
-                <p className="text-sm mt-2 leading-relaxed text-fg-2">{list.join(' · ')}</p>
+              <details key={label} className="plan">
+                <summary>{label} <span>{formatCards(list.length)}</span></summary>
+                <p>{list.join(', ')}</p>
               </details>
             ))}
           </div>
         </section>
       )}
+      {zoomed && <CardZoomModal card={zoomed} onClose={() => setZoomed(null)} />}
     </div>
   )
 }

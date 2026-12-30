@@ -28,7 +28,7 @@ export default function ExtraTurnMenu({ state, players, nameOf, canUntap, onExtr
   return (
     <div ref={ref} className="relative">
       <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open} className="btn-secondary text-sm px-3 min-h-[40px] whitespace-nowrap" title="Extra-Zug oder zusätzliche Kampfphase">
-        Extra{pending.length ? ` · ${pending.length}` : ''}
+        {pending.length ? `Extra-Züge (${pending.length})` : 'Extra-Zug, Extra-Kampf …'}
       </button>
       {open && (
         <div

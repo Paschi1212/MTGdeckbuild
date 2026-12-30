@@ -82,7 +82,7 @@ export default function TableTimer({ timer, turnStartedAt, gameStartedAt, canSet
       >
         {timer
           ? <><Icon name="clock" size={15} className="inline-block align-[-2px] mr-1" />{over ? `Zeit um ${clock(left)}` : clock(left)}<span className="font-normal text-xs ml-1" style={{ color: 'var(--color-text-muted)' }}>{timer.mode === 'turn' ? 'Zug' : 'Partie'}</span></>
-          : 'Timer'}
+          : 'Timer stellen …'}
       </button>
 
       {open && (
@@ -99,7 +99,7 @@ export default function TableTimer({ timer, turnStartedAt, gameStartedAt, canSet
             <div className="flex gap-1.5">{GAME_CHOICES.map(m => option('game', m))}</div>
           </div>
           <p className="text-[11px] leading-snug" style={{ color: 'var(--color-text-muted)' }}>
-            Gilt für alle am Tisch. Ist die Zeit um, wird der Timer rot – was dann passiert, entscheidet ihr.
+            Gilt für alle am Tisch. Ist die Zeit um, wird der Timer rot. Was dann passiert, entscheidet ihr.
           </p>
           {timer && <button type="button" onClick={() => choose(null)} className="btn-secondary text-xs px-3 min-h-[36px] w-full">Timer aus</button>}
         </div>

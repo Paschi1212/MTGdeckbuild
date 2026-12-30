@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { rememberHosting } from '../../lib/table/lobby'
 import { randomId } from '../../lib/table/realtime'
 import { MODES, SPECIALS } from '../../lib/draft/packs'
+import Segmented from '../Segmented'
 
 const PLAYER_CHOICES = [2, 3, 4, 5, 6, 7, 8]
 const TYPE_LABEL = { expansion: 'Edition', core: 'Grundset', masters: 'Masters', draft_innovation: 'Draft-Set', funny: 'Un-Set' }
@@ -69,7 +70,7 @@ export default function DraftSetup({ me, disabled }) {
     <select
       value={rounds[index]}
       onChange={(e) => chooseRound(index, e.target.value)}
-      className="w-full text-fg rounded-xl p-2.5 text-sm min-h-[44px]"
+      className="text-input"
       aria-label={sameForAll ? 'Set für alle Runden' : `Set für Booster ${index + 1}`}
     >
       {grouped.map(([year, list]) => (
@@ -81,135 +82,66 @@ export default function DraftSetup({ me, disabled }) {
   )
 
   return (
-    <form onSubmit={create} className="card space-y-4">
-      <h2 className="text-lg font-bold">Draft öffnen</h2>
-      <div className="flex gap-2">
-        {Object.entries(MODES).map(([key, info]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setMode(key)}
-            aria-pressed={mode === key}
-            className="flex-1 min-h-[40px] text-sm font-semibold"
-            style={{
-              background: mode === key ? 'var(--color-accent)' : 'var(--color-surface)',
-              color: mode === key ? 'var(--color-bg)' : 'var(--color-text)',
-              border: '1px solid var(--color-border)',
-              borderRadius: 'var(--radius-sm)'
-            }}
-          >
-            {info.label}
-          </button>
-        ))}
+    <form onSubmit={create} className="setup-form">
+      <h3>Draft öffnen</h3>
+      <div>
+        <Segmented label="Art des Drafts" value={mode} options={Object.entries(MODES).map(([key, info]) => [key, key === 'normal' ? 'Normal' : info.label])} onChange={setMode} />
+        <p className="setup-hint">
+          {mode === 'commander'
+            ? 'Wie Commander Legends: 20 Karten je Booster mit zwei Legenden, zwei Karten pro Pick. Das Deck hat mindestens 60 Karten mit Commander und 40 Leben.'
+            : '15 Karten je Booster, eine Karte pro Pick. Das Deck hat mindestens 40 Karten und 20 Leben.'}
+        </p>
       </div>
-      <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-muted)' }}>
-        {mode === 'commander'
-          ? 'Wie Commander Legends: 3 Booster à 20 Karten mit je 2 Legenden, 2 Karten pro Pick. Deck mind. 60 Karten mit Commander, kein Singleton, 40 Leben.'
-          : '3 Booster à 15 Karten (1 Rare/Mythic, 3 Uncommons, 10 Commons, 1 Standardland), 1 Karte pro Pick. Deck mind. 40 Karten, 20 Leben.'}
-      </p>
 
-      <label className="block">
-        <span className="text-sm block mb-1" style={{ color: 'var(--color-text-secondary)' }}>Name</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="w-full text-fg rounded-xl p-2.5 text-sm" />
-      </label>
-
-      <div className="space-y-2">
-        <span className="text-sm block" style={{ color: 'var(--color-text-secondary)' }}>Edition</span>
-        {error && <p className="text-sm" style={{ color: 'var(--r)' }}>{error}</p>}
-        {!sets && !error && <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Lade Editionen …</p>}
-        {sets && (sameForAll ? select(0) : [0, 1, 2].map(index => (
-          <div key={index} className="flex items-center gap-2">
-            <span className="text-xs w-16 flex-shrink-0" style={{ color: 'var(--color-text-muted)' }}>Booster {index + 1}</span>
-            {select(index)}
-          </div>
-        )))}
-        <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: 'var(--color-text-secondary)' }}>
+      <div>
+        <span className="setup-label">{sameForAll ? 'Edition für alle drei Booster' : 'Edition je Booster'}</span>
+        {error && <p className="job-error" role="alert">{error}</p>}
+        {!sets && !error && <p className="setup-hint">Lade Editionen …</p>}
+        {sets && (sameForAll ? select(0) : <div className="setup-stack">{[0, 1, 2].map(index => <div key={index}>{select(index)}</div>)}</div>)}
+        <label className="check">
           <input type="checkbox" checked={sameForAll} onChange={(e) => { setSameForAll(e.target.checked); if (e.target.checked) setRounds([rounds[0], rounds[0], rounds[0]]) }} />
-          Alle drei Booster aus derselben Edition
+          <span>Alle Booster aus derselben Edition</span>
         </label>
       </div>
 
       <div>
-        <span className="text-sm block mb-1" style={{ color: 'var(--color-text-secondary)' }}>Spieler (höchstens)</span>
-        <div className="flex gap-1.5">
-          {PLAYER_CHOICES.map(n => (
-            <button
-              key={n}
-              type="button"
-              onClick={() => setMaxPlayers(n)}
-              aria-pressed={maxPlayers === n}
-              className="flex-1 min-h-[40px] text-sm font-semibold tabular-nums"
-              style={{
-                background: maxPlayers === n ? 'var(--color-accent)' : 'var(--color-surface)',
-                color: maxPlayers === n ? 'var(--color-bg)' : 'var(--color-text)',
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-sm)'
-              }}
-            >
-              {n}
-            </button>
-          ))}
-        </div>
+        <span className="setup-label">Höchstens so viele Spieler</span>
+        <Segmented label="Höchstens so viele Spieler" value={maxPlayers} options={PLAYER_CHOICES.map(n => [n, n])} onChange={setMaxPlayers} />
       </div>
-      <div>
-        <span className="text-sm block mb-1" style={{ color: 'var(--color-text-secondary)' }}>Freie Plätze mit Bots auffüllen</span>
-        <div className="flex gap-1.5">
-          {[[0, 'Keine'], [4, 'auf 4'], [6, 'auf 6'], [8, 'auf 8']].map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setBotsTo(value)}
-              aria-pressed={botsTo === value}
-              className="flex-1 min-h-[40px] text-sm font-semibold"
-              style={{
-                background: botsTo === value ? 'var(--color-accent)' : 'var(--color-surface)',
-                color: botsTo === value ? 'var(--color-bg)' : 'var(--color-text)',
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-sm)'
-              }}
-            >
-              {label}
-            </button>
-          ))}
+
+      <button type="submit" className="btn-primary" disabled={disabled || !sets || !rounds.every(Boolean)}>Draft öffnen</button>
+
+      <details className="plan">
+        <summary>Bots, Sonderdrucke, Timer <span>{[botsTo ? `Bots bis ${botsTo}` : 'ohne Bots', timer ? 'mit Timer' : 'ohne Timer', isPrivate && 'privat'].filter(Boolean).join(', ')}</span></summary>
+        <div className="setup-stack">
+          <div>
+            <span className="setup-label">Freie Plätze mit Bots auffüllen</span>
+            <Segmented label="Freie Plätze mit Bots auffüllen" value={botsTo} options={[[0, 'Keine'], [4, 'auf 4'], [6, 'auf 6'], [8, 'auf 8']]} onChange={setBotsTo} />
+            <p className="setup-hint">
+              {botsTo ? `Fehlen beim Start Spieler, picken Bots bis zum ${botsTo}. Platz mit. So geht ein Draft auch allein. An den Spieltisch kommen sie nicht mit.` : 'Nur echte Spieler.'}
+            </p>
+          </div>
+          <div>
+            <span className="setup-label">Sonderdrucke in den Boostern</span>
+            <Segmented label="Sonderdrucke in den Boostern" value={specials} options={Object.entries(SPECIALS).map(([key, info]) => [key, info.label])} onChange={setSpecials} />
+            <p className="setup-hint">
+              {SPECIALS[specials].hint}{specials !== 'off' ? ' Dieselben Karten mit anderem Bild. Die Quoten sind eigene dieser App, nicht die echter Booster.' : ''}
+            </p>
+          </div>
+          <label className="check">
+            <input type="checkbox" checked={timer} onChange={(e) => setTimer(e.target.checked)} />
+            <span>Pick-Timer: {mode === 'commander' ? '80' : '60'} Sekunden für den ersten Pick, danach weniger. Läuft er ab, wird für dich gepickt.</span>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
+            <span>Privat: nur wer den Link hat, findet den Draft</span>
+          </label>
+          <label>
+            <span className="setup-label">Name des Drafts</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="text-input" />
+          </label>
         </div>
-        <p className="text-xs mt-1 leading-snug" style={{ color: 'var(--color-text-muted)' }}>
-          {botsTo ? `Fehlen beim Start Spieler, picken Bots auf den freien Plätzen bis ${botsTo} – auch allein möglich. Bots draften nur, an den Spieltisch kommen sie nicht mit.` : 'Nur echte Spieler.'}
-        </p>
-      </div>
-      <div>
-        <span className="text-sm block mb-1" style={{ color: 'var(--color-text-secondary)' }}>Sonderdrucke in den Boostern</span>
-        <div className="flex gap-1.5">
-          {Object.entries(SPECIALS).map(([key, info]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setSpecials(key)}
-              aria-pressed={specials === key}
-              className="flex-1 min-h-[40px] text-sm font-semibold"
-              style={{
-                background: specials === key ? 'var(--color-accent)' : 'var(--color-surface)',
-                color: specials === key ? 'var(--color-bg)' : 'var(--color-text)',
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-sm)'
-              }}
-            >
-              {info.label}
-            </button>
-          ))}
-        </div>
-        <p className="text-xs mt-1 leading-snug" style={{ color: 'var(--color-text-muted)' }}>
-          {SPECIALS[specials].hint}{specials !== 'off' ? ' Borderless, Showcase, Extended Art, Full-Art – dieselbe Karte mit anderem Bild. Eigene Quoten dieser App, nicht die echten Booster-Quoten.' : ''}
-        </p>
-      </div>
-      <label className="flex items-start gap-2 text-sm cursor-pointer" style={{ color: 'var(--color-text-secondary)' }}>
-        <input type="checkbox" checked={timer} onChange={(e) => setTimer(e.target.checked)} className="mt-1" />
-        <span>Pick-Timer – {mode === 'commander' ? '80' : '60'} s für den ersten Pick, danach weniger; läuft er ab, wird automatisch gepickt</span>
-      </label>
-      <label className="flex items-start gap-2 text-sm cursor-pointer" style={{ color: 'var(--color-text-secondary)' }}>
-        <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} className="mt-1" />
-        <span>Privat – nicht in der Liste, nur per Link</span>
-      </label>
-      <button type="submit" className="btn-primary w-full min-h-[44px]" disabled={disabled || !sets || !rounds.every(Boolean)}>Draft öffnen</button>
+      </details>
     </form>
   )
 }

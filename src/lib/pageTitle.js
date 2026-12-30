@@ -3,7 +3,7 @@ const SITE = 'MTG Deck Builder'
 const TITLES = [
   [/^\/decks\/(.+)$/, (name) => decodeURIComponent(name)],
   [/^\/decks\/?$/, 'Meine Decks'],
-  [/^\/karten-pruefen/, 'Neue Karten einordnen'],
+  [/^\/karten-pruefen/, 'Neue Karten prüfen'],
   [/^\/upload/, 'Sammlung hochladen'],
   [/^\/collection/, 'Meine Sammlung'],
   [/^\/(select-commander|strategy|chat-builder)/, 'Deck bauen'],

@@ -103,7 +103,7 @@ export default function DraftDeckBuilder({ draftId, me, view, isHost, draft, onH
       cards: [...deckData.cards, ...rest.map(card => ({ name: card.n, count: 1, scryfallId: card.id || '', side: true }))],
       strategyNote: `Gedraftet: ${pool.length} Karten. Im Deck: ${total} (inkl. Standardländer), der Rest des Pools im Sideboard.`
     })
-    setSavedNotice('Als Entwurf gespeichert – unter „Meine Decks → Entwürfe“.')
+    setSavedNotice('Als Entwurf gespeichert, zu finden unter Decks bei den Entwürfen.')
   }
 
   const readyPlayers = draft.members.filter(member => member.ready && member.deck)

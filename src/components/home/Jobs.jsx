@@ -53,7 +53,7 @@ export default function Jobs({ user, deck, hasCollection }) {
       <NewDeck />
       {hasCollection && (
         <section className="job" aria-labelledby="job-cards">
-          <h2 id="job-cards">Neue Karten einordnen</h2>
+          <h2 id="job-cards">Neue Karten prüfen</h2>
           <p>Sieh, welche Karte welches Deck besser macht.</p>
           <CollectionDrop onSaved={() => navigate('/karten-pruefen')} />
           <p className="job-foot"><Link className="text-link" to="/karten-pruefen">Zuletzt erfasste Karten prüfen</Link></p>

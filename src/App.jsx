@@ -1,5 +1,5 @@
 import { useState, useEffect, lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Routes, Route, useLocation } from 'react-router-dom'
 import Navigation from './components/Navigation'
 import HomePage from './pages/HomePage'
 import UploadPage from './pages/UploadPage'
@@ -8,7 +8,6 @@ import DecksPage from './pages/DecksPage'
 import DeckDetailPage from './pages/DeckDetailPage'
 import CommanderSelectPage from './pages/CommanderSelectPage'
 import StrategyPage from './pages/StrategyPage'
-import AnalyzePage from './pages/AnalyzePage'
 import EditDeckPage from './pages/EditDeckPage'
 import ChatBuilderPage from './pages/ChatBuilderPage'
 import PrivacyPage from './pages/PrivacyPage'
@@ -45,7 +44,7 @@ function Site({ user, onLogout, children }) {
     <div className="site">
       {home && style === 'lands' && <Scenery />}
       <Navigation user={user} onLogout={onLogout} onScenery={home} />
-      <main className={home ? 'home' : table ? 'w-full px-2 md:px-4 py-3' : 'container mx-auto px-4 md:px-12 py-8'}>
+      <main className={home ? 'home' : table ? 'w-full px-2 md:px-4 py-3' : 'inner'}>
         {user && <SyncBanner />}
         {user && <SectionTabs />}
         {children}
@@ -141,7 +140,7 @@ function App() {
           <Route path="/decks/:deckName" element={user ? <DeckDetailPage /> : <HomePage user={user} />} />
           <Route path="/select-commander" element={user ? <CommanderSelectPage /> : <HomePage user={user} />} />
           <Route path="/strategy" element={user ? <StrategyPage /> : <HomePage user={user} />} />
-          <Route path="/analyze" element={user ? <AnalyzePage /> : <HomePage user={user} />} />
+          <Route path="/analyze" element={<Navigate to="/decks" replace />} />
           <Route path="/edit-deck" element={user ? <EditDeckPage /> : <HomePage user={user} />} />
           <Route path="/chat-builder" element={user ? <ChatBuilderPage /> : <HomePage user={user} />} />
           <Route path="/einstellungen" element={<SettingsPage />} />
@@ -151,6 +150,13 @@ function App() {
           <Route path="/draft/:draftId" element={user ? <Suspense fallback={<p className="text-fg-muted">Lade Draft …</p>}><DraftPage user={user} /></Suspense> : <HomePage user={user} />} />
           <Route path="/spieltisch" element={user ? <Suspense fallback={<p className="text-fg-muted">Lade Spieltisch …</p>}><TablePage user={user} /></Suspense> : <HomePage user={user} />} />
           <Route path="/spieltisch/:lobbyId" element={user ? <Suspense fallback={<p className="text-fg-muted">Lade Spieltisch …</p>}><TableRoomPage key={window.location.pathname} user={user} /></Suspense> : <HomePage user={user} />} />
+          <Route path="*" element={
+            <div className="page empty">
+              <h1>Diese Seite gibt es nicht</h1>
+              <p>Vielleicht ist der Link veraltet oder vertippt.</p>
+              <Link to="/" className="btn-primary">Zur Startseite</Link>
+            </div>
+          } />
         </Routes>
       </Site>
     </BrowserRouter>

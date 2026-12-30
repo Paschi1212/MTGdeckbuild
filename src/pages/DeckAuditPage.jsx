@@ -1,9 +1,11 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
-import CardTile from '../components/CardTile'
+import CardAdvice from '../components/CardAdvice'
+import Icon from '../components/Icon'
+import Notice from '../components/Notice'
 import FriendCardSearch from '../components/FriendCardSearch'
 import { readApiError } from '../lib/apiError'
 import ChatWidget from '../components/ChatWidget'
-import { getDeckPreferences, setDeckPreferences } from '../lib/deckPreferences'
+import { getDeckPreferences, planForPlayer, planForServer, setDeckPreferences } from '../lib/deckPreferences'
 import { getSecondaryAvailability } from '../lib/secondaryCollections'
 import { aiFetch, isClaudeActive, getClaudeModelLabel, formatModelId, getPendingAiJob, resumeAiJob, getBridgeTarget, cancelAiJob } from '../lib/aiMode'
 import { loadCollection, buildLocationIndex, locationsFromIndex, formatCardLocations } from '../lib/collection'
@@ -37,7 +39,7 @@ function planBelongsTo(savedFor, text, commander) {
 // `storageKey` (default: deckName) is where the strategy correction is remembered — a draft
 // passes "draft:<id>" so it never collides with a real ManaBox deck of the same name.
 // `onChangeCommander`: lets the Analyse tab send the player to wherever the commander is set.
-export default function DeckAuditPage({ commander, deckName, storageKey = deckName, deckCards, collectionSampleNames, powerLevel, cachedAudit, onAuditComplete, onAnalysisStart, onOpenEditor, onBack, onChangeCommander, backLabel = '← Zurück zur Übersicht' }) {
+export default function DeckAuditPage({ commander, deckName, storageKey = deckName, deckCards, collectionSampleNames, powerLevel, cachedAudit, onAuditComplete, onAnalysisStart, onOpenEditor, onChangeCommander }) {
   // The remembered game plan belongs to ONE commander. It is fed into every new analysis as
   // binding — so after switching the commander (e.g. the guess said Sheoldred, the deck is
   // Wrexial) the old plan must not come along, or the analysis can never leave it.
@@ -63,7 +65,6 @@ export default function DeckAuditPage({ commander, deckName, storageKey = deckNa
   // What earlier analyses led to (adds kept, cuts made) — sent along so the next analysis
   // doesn't flip-flop on them. Updated from the previous result each time a new one starts.
   const [deckMemory, setDeckMemory] = useState(() => getDeckMemory(storageKey))
-  const [showMemory, setShowMemory] = useState(false)
   // Last known state of this deck's Obsidian note (core cards, notes) — see lib/brain.js.
   const [brainMirror, setBrainMirror] = useState(() => getBrainMirror(storageKey))
   // Re-read the note when the page opens (and once the bridge turns up), so edits made in
@@ -113,7 +114,7 @@ export default function DeckAuditPage({ commander, deckName, storageKey = deckNa
     }
     const data = await response.json()
     const where = (name) => formatCardLocations(locationsFromIndex(locationIndex, name))
-    const fromCollection = (data.cardsToAdd || []).map(c => (where(c.name) ? `${c.name} (📍 ${where(c.name)})` : c.name))
+    const fromCollection = (data.cardsToAdd || []).map(c => (where(c.name) ? `${c.name} (${where(c.name)})` : c.name))
     const toBuy = (data.cardsToBuy || []).map(c => (c.eur != null ? `${c.name} (${formatEuro(Number(c.eur))})` : c.estimatedCost ? `${c.name} (${c.estimatedCost})` : c.name))
     // Another tab of this deck already logged this result.
     if (!response.handledElsewhere) logToBrain({
@@ -284,50 +285,55 @@ export default function DeckAuditPage({ commander, deckName, storageKey = deckNa
   }
 
   if (!commander || !deckCards) {
-    return <p className="text-[color:var(--r)]">Keine Daten zum Analysieren</p>
+    return <p className="empty">Für die Analyse fehlen Commander oder Karten.</p>
   }
+
+  const friendSearch = (strategy) => (
+    <FriendCardSearch
+      commander={commander}
+      deckName={deckName}
+      storageKey={storageKey}
+      deckCards={deckCards}
+      strategy={strategy}
+      onOpenEditor={onOpenEditor}
+    />
+  )
 
   if (!audit && !loading && !error) {
     return (
-      <div className="max-w-2xl mx-auto text-center py-10">
-        <p className="text-cmd-muted mb-4">Noch keine Analyse für dieses Deck gelaufen.</p>
-        <p className="text-sm text-fg-2 mb-4">
-          Commander: <strong className="text-fg">{commander}</strong>
-          {onChangeCommander && <> · <button type="button" onClick={onChangeCommander} className="underline">ändern</button></>}
-        </p>
-        <button onClick={() => runAudit(playerStrategy || undefined)} className="btn-primary">
-          Jetzt analysieren
-        </button>
-        <div className="text-left mt-10">
-          <FriendCardSearch
-            commander={commander}
-            deckName={deckName}
-            storageKey={storageKey}
-            deckCards={deckCards}
-            strategy={playerStrategy || rememberedStrategy}
-            onOpenEditor={onOpenEditor}
-          />
+      <>
+        <div className="empty">
+          <h2>Noch nicht analysiert</h2>
+          <p>
+            Die Analyse liest den Spielplan aus deinen Karten und schlägt vor, was rausfliegt, was aus deiner Sammlung
+            reinpasst und was sich zu kaufen lohnt. Commander ist {commander}{powerLevel ? `, Spielstärke ${powerLevel}` : ''}.
+          </p>
+          <div className="acts">
+            <button type="button" onClick={() => runAudit(playerStrategy || undefined)} className="btn-primary">Deck analysieren</button>
+            {onChangeCommander && <button type="button" onClick={onChangeCommander} className="btn-secondary">Commander oder Spielstärke ändern</button>}
+          </div>
         </div>
-      </div>
+        {friendSearch(playerStrategy || rememberedStrategy)}
+      </>
     )
   }
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[40vh]">
-        <div className="text-center">
-          <div className="animate-spin inline-block w-12 h-12 border-4 border-gray-600 border-t-mtg-blue rounded-full mb-4"></div>
-          <p className="text-fg-2 mb-2">Analysiere {deckName}...</p>
-          <p className="text-sm text-fg-muted">
+      <div className="working" role="status">
+        <span className="spinner" aria-hidden="true" />
+        <div>
+          <h2>Analysiere {deckName}</h2>
+          <p>
             {isClaudeActive()
-              ? `🧠 Claude ${getClaudeModelLabel()} prüft Kartentexte auf Scryfall & EDHREC — das kann einige Minuten dauern`
-              : 'Dies kann eine Minute dauern'}
+              ? `Claude ${getClaudeModelLabel()} prüft Kartentexte bei Scryfall und EDHREC. Das kann einige Minuten dauern.`
+              : 'Das kann eine Minute dauern.'}
           </p>
           {isClaudeActive() && (
-            <p className="text-sm text-fg-muted mt-3">
-              Läuft auf {getBridgeTarget() === 'remote' ? 'deinem PC' : 'diesem PC'} · <span className="tabular-nums">{elapsedLabel}</span>
+            <p>
+              Läuft auf {getBridgeTarget() === 'remote' ? 'deinem PC' : 'diesem PC'} seit <span className="tabular-nums">{elapsedLabel}</span>
               {strategyProgress && <><br />Claude {strategyProgress}</>}
-              {getBridgeTarget() === 'remote' && <><br />Du kannst das Gerät zwischendurch sperren – das Ergebnis wartet auf dem PC.</>}
+              {getBridgeTarget() === 'remote' && <><br />Du kannst das Gerät zwischendurch sperren, das Ergebnis wartet auf dem PC.</>}
             </p>
           )}
         </div>
@@ -337,265 +343,156 @@ export default function DeckAuditPage({ commander, deckName, storageKey = deckNa
 
   if (error) {
     return (
-      <div className="max-w-2xl mx-auto">
-        <div className="card bg-red-900/20 border-red-700 mb-6">
-          <p className="text-[color:var(--r)]">❌ {error}</p>
-        </div>
-        <button onClick={() => runAudit()} className="btn-primary w-full">
-          Erneut versuchen
-        </button>
+      <div className="empty">
+        <h2>Die Analyse ist fehlgeschlagen</h2>
+        <p className="job-error" role="alert">{error}</p>
+        <button type="button" onClick={() => runAudit(playerStrategy || undefined)} className="btn-primary">Erneut versuchen</button>
       </div>
     )
   }
 
+  const suggested = [...(audit?.cardsToAdd || []), ...(audit?.cardsToBuy || [])]
+  const changes = suggested.length + (audit?.cardsToCut?.length || 0)
+  const remembers = deckMemory.kept.length > 0 || deckMemory.removed.length > 0
+  const author = audit?.engine ? (audit.engine === 'claude' ? `von Claude ${formatModelId(audit.engineModel)}`.trim() : 'von Gemini') : ''
+
   return (
-    <div>
-      <div className="card mb-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-fg-2">
-          <strong className="text-fg">Commander:</strong> {commander}
-          {powerLevel && <span className="text-fg-muted"> · {powerLevel}</span>}
-        </p>
-        {onChangeCommander && (
-          <button type="button" onClick={onChangeCommander} className="btn-secondary text-xs px-3 min-h-[36px]">
-            Commander ändern
-          </button>
-        )}
-      </div>
-
+    <div className="audit">
       {auditIsForOtherCommander && (
-        <div role="alert" className="card mb-4" style={{ borderLeft: '4px solid var(--gold)' }}>
-          <p className="text-sm text-fg leading-relaxed mb-3">
-            {audit.commander
-              ? <>Diese Analyse wurde für <strong>{audit.commander}</strong> erstellt – dein Commander ist jetzt <strong>{commander}</strong>.</>
-              : <>Diese Analyse und ihr Spielplan drehen sich nicht um <strong>{commander}</strong> – sie stammen vermutlich von einem anderen (geratenen) Commander.</>}
-            {' '}Die neue Analyse startet ohne den alten Spielplan.
-          </p>
-          <button type="button" onClick={runFreshForCommander} className="btn-primary text-sm px-4 min-h-[44px]">
-            🔄 Für {shortName(commander)} neu analysieren
-          </button>
-        </div>
+        <Notice role="alert" action={<button type="button" onClick={runFreshForCommander} className="btn-primary">Für {shortName(commander)} neu analysieren</button>}>
+          {audit.commander
+            ? <>Diese Analyse wurde für <strong>{audit.commander}</strong> erstellt, dein Commander ist jetzt <strong>{commander}</strong>.</>
+            : <>Diese Analyse und ihr Spielplan drehen sich nicht um <strong>{commander}</strong>. Sie stammen vermutlich von einem anderen, geratenen Commander.</>}
+          {' '}Die neue Analyse startet ohne den alten Spielplan.
+        </Notice>
       )}
 
-      {brainMirror && (
-        <div className="card mb-4 py-3">
-          <p className="text-sm leading-relaxed text-fg-2">
-            <strong className="text-fg">🧠 Obsidian:</strong>{' '}
-            {brainMirror.coreCards?.length
-              ? <>{brainMirror.coreCards.length} Kernkarte{brainMirror.coreCards.length === 1 ? '' : 'n'} geschützt ({brainMirror.coreCards.map(c => c.name).join(', ')})</>
-              : <>keine Kernkarten <span className="text-fg-muted">(in Obsidian unter Decks › {deckName || commander} eintragen)</span></>}
-            {(brainMirror.strategy || brainMirror.notes) && ' · Strategie/Notizen'}
-            {brainMirror.preferences && ' · Vorlieben'}
-            {' fließen in die Analyse ein'}
-            <span className="text-fg-muted"> · Stand {new Date(brainMirror.fetchedAt).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}{brainMirror.file ? ` · ${brainMirror.file}` : ''}</span>
-          </p>
-        </div>
-      )}
-
-      {(deckMemory.kept.length > 0 || deckMemory.removed.length > 0) && (
-        <div className="card mb-6 py-4">
-          <div className="flex items-start justify-between gap-4">
-            <p className="text-sm leading-relaxed text-fg-2">
-              <strong className="text-fg">🧠 Deck-Gedächtnis:</strong>{' '}
-              {deckMemory.kept.length > 0 && <>{deckMemory.kept.length} übernommene Ergänzung{deckMemory.kept.length === 1 ? '' : 'en'} {deckMemory.kept.length === 1 ? 'wird' : 'werden'} nicht mehr zum Streichen vorgeschlagen</>}
-              {deckMemory.kept.length > 0 && deckMemory.removed.length > 0 && ' · '}
-              {deckMemory.removed.length > 0 && <>{deckMemory.removed.length} gestrichene Karte{deckMemory.removed.length === 1 ? '' : 'n'} {deckMemory.removed.length === 1 ? 'wird' : 'werden'} nicht erneut vorgeschlagen</>}
-            </p>
-            <button type="button" onClick={() => setShowMemory(v => !v)} className="text-xs underline whitespace-nowrap text-fg-2">
-              {showMemory ? 'Ausblenden' : 'Anzeigen'}
+      <section aria-labelledby="audit-result">
+        <div className="page-head">
+          <h2 id="audit-result">Ergebnis {author && <span className="count">{author}</span>}</h2>
+          <div className="acts">
+            <button type="button" onClick={() => runAudit(playerStrategy || undefined)} className="btn-secondary"><Icon name="refresh" size={18} />Neu analysieren</button>
+            <button type="button" onClick={() => onOpenEditor?.(suggested, audit?.cardsToCut)} className="btn-primary" disabled={loadingSuggestions && !changes}>
+              {changes ? 'Vorschläge im Editor übernehmen' : 'Deck bearbeiten'}
             </button>
           </div>
-          {showMemory && (
-            <div className="grid sm:grid-cols-2 gap-4 mt-3">
-              {[['kept', 'Übernommene Ergänzungen (geschützt)'], ['removed', 'Gestrichene Karten (nicht wieder vorschlagen)']].map(([kind, title]) => (
-                <div key={kind}>
-                  <h4 className="text-xs font-semibold mb-1 text-fg-muted">{title}</h4>
-                  {deckMemory[kind].length === 0 ? (
-                    <p className="text-xs text-fg-muted">–</p>
-                  ) : (
-                    <ul className="text-sm space-y-0.5">
-                      {deckMemory[kind].map(name => (
-                        <li key={name} className="flex items-center justify-between gap-2">
-                          <span className="text-fg">{name}</span>
-                          <button
-                            type="button"
-                            onClick={() => setDeckMemory(forgetDeckMemoryEntry(storageKey, kind, name))}
-                            className="text-xs underline text-fg-muted"
-                            title="Die Analyse darf diese Karte wieder frei bewerten"
-                          >
-                            freigeben
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
         </div>
-      )}
+        {audit?.summary && <p className="audit-summary">{audit.summary}</p>}
+        {audit?.parseError && <p className="job-error">Die Antwort kam unvollständig an. Starte die Analyse noch einmal.</p>}
+      </section>
 
-      {audit?.strategy && (
-        <div className="card mb-6" style={{ borderColor: 'var(--u)' }}>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-lg font-bold" style={{ color: 'var(--u)' }}>🎯 Spielplan</h2>
-            {!editingStrategy && (
-              <button onClick={() => setEditingStrategy(true)} className="btn-secondary text-xs px-3 py-1.5">
-                ✏️ Korrigieren
-              </button>
-            )}
-          </div>
-          <p className="text-xs text-cmd-muted mb-3">
-            Alle Cuts/Adds unten sind gegen genau diesen Spielplan bewertet. Falls er danebenliegt, korrigiere ihn —
-            die Bewertung wird dann strikt an deiner Version ausgerichtet, statt neu zu raten.
-          </p>
-
-          {editingStrategy ? (
-            <>
-              <textarea
-                value={strategyDraft}
-                onChange={(e) => setStrategyDraft(e.target.value)}
-                className="w-full text-fg rounded-xl p-3 h-40 resize-y text-sm"
-                style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--border)' }}
-              />
-              <div className="flex gap-2 mt-3">
-                <button
-                  onClick={() => { setDeckPreferences(storageKey, { strategyOverride: strategyDraft, strategyCommander: commander, strategyByPlayer: true }); runAudit(strategyDraft) }}
-                  className="btn-primary text-sm flex-1"
-                >
-                  🔄 Neu bewerten mit diesem Spielplan
-                </button>
-                <button onClick={() => { setEditingStrategy(false); setStrategyDraft(formatStrategy(audit.strategy)) }} className="btn-secondary text-sm px-4">
-                  Abbrechen
-                </button>
-              </div>
-            </>
-          ) : (
-            <div className="text-sm text-fg-2 space-y-2 whitespace-pre-wrap leading-relaxed">
-              <p><strong>Win Condition:</strong> {audit.strategy.winCondition}</p>
-              <p><strong>Spielplan:</strong> {audit.strategy.gamePlan}</p>
-              <p><strong>Schwächen:</strong> {audit.strategy.weaknesses}</p>
-              {playerStrategy && (
-                <p className="text-xs text-cmd-muted">
-                  Von dir festgelegt – jede Analyse richtet sich danach.{' '}
-                  <button
-                    onClick={() => { setDeckPreferences(storageKey, { strategyOverride: '', strategyCommander: commander, strategyByPlayer: false }); runAudit() }}
-                    className="underline"
-                  >
-                    Festlegung aufheben & KI neu einschätzen lassen
-                  </button>
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      <div className="card mb-6">
-        <h2 className="text-2xl font-bold mb-4 text-mtg-gold">
-          Analyse-Ergebnis
-          {audit?.engine && (
-            <span className="ml-3 align-middle text-xs font-semibold px-2 py-1 rounded" style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)' }}>
-              {audit.engine === 'claude' ? `🧠 von Claude ${formatModelId(audit.engineModel)}`.trim() : '✨ von Gemini'}
-            </span>
-          )}
-        </h2>
-
-        {audit?.summary && (
-          <p className="text-fg-2 leading-relaxed whitespace-pre-wrap mb-2">{audit.summary}</p>
-        )}
-
-        {audit?.parseError && (
-          <button onClick={() => runAudit(playerStrategy || undefined)} className="btn-primary text-sm mt-2">
-            🔄 Erneut versuchen
-          </button>
-        )}
-
-        <button onClick={() => runAudit(playerStrategy || undefined)} className="btn-secondary text-xs mt-3">
-          🔄 Neu analysieren
-        </button>
-      </div>
-
-      {audit?.cardsToCut?.length > 0 && (
-        <div className="mb-8">
-          <h3 className="text-lg font-bold mb-3" style={{ color: 'var(--r)' }}>✂️ Cards to Cut ({audit.cardsToCut.length})</h3>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-            {audit.cardsToCut.map(card => (
-              <CardTile key={card.name} card={card} />
-            ))}
-          </div>
-        </div>
-      )}
+      <CardAdvice title="Rausnehmen" cards={audit?.cardsToCut} />
 
       {loadingSuggestions && (
-        <div className="card mb-8 flex items-center gap-3">
-          <div className="animate-spin w-5 h-5 border-2 border-gray-600 border-t-mtg-blue rounded-full flex-shrink-0"></div>
-          <p className="text-sm text-fg-2">
-            Lade Kaufvorschläge & Sammlungs-Treffer…{isClaudeActive() && ` (🧠 Claude ${getClaudeModelLabel()}, kann einige Minuten dauern)`}
+        <div className="working is-small" role="status">
+          <span className="spinner" aria-hidden="true" />
+          <p>
+            Suche passende Karten in deiner Sammlung und zum Kaufen …
             {isClaudeActive() && (
-              <span className="block text-xs text-fg-muted mt-0.5">
-                Läuft auf {getBridgeTarget() === 'remote' ? 'deinem PC' : 'diesem PC'} · <span className="tabular-nums">{clock(suggestionsSince)}</span>
-                {getClaudeModelLabel() === 'Opus' && ' · mit Opus meist 4–6 Minuten'}
-                {suggestionsProgress && <span className="block">Claude {suggestionsProgress}</span>}
-              </span>
+              <>
+                {' '}Claude {getClaudeModelLabel()} braucht dafür {getClaudeModelLabel() === 'Opus' ? 'meist 4 bis 6 Minuten' : 'einige Minuten'}.<br />
+                Läuft auf {getBridgeTarget() === 'remote' ? 'deinem PC' : 'diesem PC'} seit <span className="tabular-nums">{clock(suggestionsSince)}</span>
+                {suggestionsProgress && <><br />Claude {suggestionsProgress}</>}
+              </>
             )}
           </p>
         </div>
       )}
-
       {suggestionsError && !loadingSuggestions && (
-        <div className="card bg-red-900/20 border-red-700 mb-8">
-          <p className="text-[color:var(--r)] mb-3">❌ {suggestionsError}</p>
-          <button onClick={() => runSuggestions(audit.strategy)} className="btn-primary text-sm">
-            🔄 Kaufvorschläge erneut laden
-          </button>
-        </div>
+        <Notice role="alert" action={<button type="button" onClick={() => runSuggestions(audit.strategy)} className="btn-secondary">Vorschläge erneut laden</button>}>{suggestionsError}</Notice>
       )}
 
-      {audit?.cardsToAdd?.length > 0 && (
-        <div className="mb-8">
-          <h3 className="text-lg font-bold mb-3" style={{ color: 'var(--g)' }}>✅ Aus deiner Sammlung ({audit.cardsToAdd.length})</h3>
-          <p className="text-xs text-cmd-muted mb-3">Besitzt du bereits — nichts zu kaufen. 📍 zeigt, in welchem Ordner die Karte liegt.</p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-            {audit.cardsToAdd.map(card => (
-              <CardTile key={card.name} card={{ ...card, location: formatCardLocations(locationsFromIndex(locationIndex, card.name)) }} />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {audit?.cardsToBuy?.length > 0 && (
-        <div className="mb-8">
-          <h3 className="text-lg font-bold mb-3" style={{ color: 'var(--r)' }}>🛒 Zusätzliche Kaufvorschläge ({audit.cardsToBuy.length})</h3>
-          <p className="text-xs text-cmd-muted mb-3">Nicht in deiner Sammlung — unabhängig davon starke Verbesserungen für dieses Deck.</p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-            {audit.cardsToBuy.map(card => (
-              <CardTile key={card.name} card={{ ...card, friendAvailability: getSecondaryAvailability(card.name) }} />
-            ))}
-          </div>
-        </div>
-      )}
-
-      <FriendCardSearch
-        commander={commander}
-        deckName={deckName}
-        storageKey={storageKey}
-        deckCards={deckCards}
-        strategy={playerStrategy || (audit?.strategy ? formatStrategy(audit.strategy) : rememberedStrategy)}
-        onOpenEditor={onOpenEditor}
+      <CardAdvice
+        title="Reinnehmen"
+        hint="Hast du schon und nicht in einem anderen Deck verbaut."
+        cards={audit?.cardsToAdd}
+        noteOf={(card) => { const where = formatCardLocations(locationsFromIndex(locationIndex, card.name)); return where && `liegt in ${where}` }}
+      />
+      <CardAdvice
+        title="Dazukaufen"
+        hint="Fehlen in deiner Sammlung, würden das Deck aber deutlich verbessern."
+        cards={audit?.cardsToBuy}
+        noteOf={(card) => { const friends = getSecondaryAvailability(card.name); return friends?.length ? `hat ${friends.map(friend => friend.label).join(', ')}` : '' }}
       />
 
-      <div className="flex gap-3">
-        <button
-          onClick={() => onOpenEditor?.([...(audit?.cardsToAdd || []), ...(audit?.cardsToBuy || [])], audit?.cardsToCut)}
-          className="btn-primary flex-1"
-        >
-          ✏️ Deck Editieren
-        </button>
-        <button onClick={onBack} className="btn-secondary flex-1">
-          {backLabel}
-        </button>
+      <div className="audit-basis">
+        {audit?.strategy && (
+          <details className="plan" open={editingStrategy || undefined}>
+            <summary>Spielplan <span>{playerStrategy ? 'von dir festgelegt' : 'so versteht die Analyse dein Deck'}</span></summary>
+            {editingStrategy ? (
+              <div className="setup-stack">
+                <textarea value={planForPlayer(strategyDraft)} onChange={(e) => setStrategyDraft(planForServer(e.target.value))} className="text-input" rows={9} aria-label="Spielplan" />
+                <div className="acts">
+                  <button
+                    type="button"
+                    onClick={() => { setDeckPreferences(storageKey, { strategyOverride: strategyDraft, strategyCommander: commander, strategyByPlayer: true }); runAudit(strategyDraft) }}
+                    className="btn-primary"
+                  >
+                    Mit diesem Spielplan neu analysieren
+                  </button>
+                  <button type="button" onClick={() => { setEditingStrategy(false); setStrategyDraft(formatStrategy(audit.strategy)) }} className="btn-secondary">Abbrechen</button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <p><strong>So gewinnt es:</strong> {audit.strategy.winCondition}</p>
+                <p><strong>Ablauf:</strong> {audit.strategy.gamePlan}</p>
+                <p><strong>Schwächen:</strong> {audit.strategy.weaknesses}</p>
+                <p>
+                  {playerStrategy ? 'Jede Analyse richtet sich nach deiner Fassung. ' : 'Liegt die Analyse daneben? Korrigiere den Spielplan, dann bewertet sie danach neu. '}
+                  <button type="button" onClick={() => setEditingStrategy(true)} className="text-link">Spielplan ändern</button>
+                  {playerStrategy && (
+                    <>
+                      {' '}oder{' '}
+                      <button
+                        type="button"
+                        onClick={() => { setDeckPreferences(storageKey, { strategyOverride: '', strategyCommander: commander, strategyByPlayer: false }); runAudit() }}
+                        className="text-link"
+                      >
+                        neu einschätzen lassen
+                      </button>
+                    </>
+                  )}
+                </p>
+              </>
+            )}
+          </details>
+        )}
+
+        <details className="plan">
+          <summary>Das fließt ein <span>{[shortName(commander), powerLevel, remembers && 'frühere Entscheidungen', brainMirror && 'Obsidian'].filter(Boolean).join(', ')}</span></summary>
+          <p>
+            Commander ist {commander}{powerLevel ? `, Spielstärke ${powerLevel}` : ''}.{' '}
+            {onChangeCommander && <button type="button" onClick={onChangeCommander} className="text-link">Ändern</button>}
+          </p>
+          {brainMirror && (
+            <p>
+              Aus Obsidian: {brainMirror.coreCards?.length
+                ? `${brainMirror.coreCards.map(card => card.name).join(', ')} ${brainMirror.coreCards.length === 1 ? 'ist als Kernkarte' : 'sind als Kernkarten'} geschützt`
+                : `keine Kernkarten (dort unter Decks › ${deckName || commander} eintragen)`}
+              {(brainMirror.strategy || brainMirror.notes) && ', dazu deine Notizen'}
+              {brainMirror.preferences && ', deine Vorlieben'}.
+              {' '}Stand {new Date(brainMirror.fetchedAt).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.
+            </p>
+          )}
+          {[['kept', 'Übernommen, wird nicht mehr zum Streichen vorgeschlagen'], ['removed', 'Gestrichen, wird nicht wieder vorgeschlagen']].map(([kind, title]) => deckMemory[kind].length > 0 && (
+            <div key={kind} className="memory">
+              <h3>{title}</h3>
+              <ul className="chips">
+                {deckMemory[kind].map(name => (
+                  <li key={name}>
+                    <button type="button" className="chip" onClick={() => setDeckMemory(forgetDeckMemoryEntry(storageKey, kind, name))} title="Freigeben: Die Analyse darf diese Karte wieder frei bewerten" aria-label={`${name} freigeben`}>
+                      {name}<Icon name="close" size={15} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </details>
       </div>
+
+      {friendSearch(playerStrategy || (audit?.strategy ? formatStrategy(audit.strategy) : rememberedStrategy))}
 
       <ChatWidget
         commander={commander}

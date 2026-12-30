@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Icon from '../Icon'
 import { useDialog } from '../../hooks/useDialog'
 import { TableCard } from './TableCard'
 
@@ -82,7 +83,7 @@ export function TopCardsViewer({ cards: cardsNow, onDone, onHover, revealed = fa
   return (
     <ZoneViewer
       title={revealed ? `Aufgedeckt – alle sehen ${cards.length === 1 ? 'diese Karte' : 'diese Karten'}` : 'Oberste Karten der Bibliothek'}
-      hint="Links liegt oben, ↑ ändert die Reihenfolge. Je Karte wählen, wohin sie kommt. Was nach unten geht, kommt in dieser Reihenfolge unter die Bibliothek (die letzte ganz unten)."
+      hint="Links liegt oben, der Pfeil ändert die Reihenfolge. Je Karte wählen, wohin sie kommt. Was nach unten geht, kommt in dieser Reihenfolge unter die Bibliothek (die letzte ganz unten)."
       cards={ordered}
       onClose={finish}
       closeLabel="Fertig"
@@ -105,7 +106,7 @@ export function TopCardsViewer({ cards: cardsNow, onDone, onHover, revealed = fa
               {CHOICE_LABEL[choice]}
             </button>
           ))}
-          {index > 0 && <SmallButton onClick={() => moveUp(index)} title="Eine Position nach oben">↑</SmallButton>}
+          {index > 0 && <SmallButton onClick={() => moveUp(index)} title="Eine Position nach oben"><Icon name="up" size={15} /></SmallButton>}
         </>
       )}
       footer={<button type="button" onClick={finish} className="btn-primary text-sm px-5 min-h-[40px]">{revealed ? 'Fertig – wieder verdecken' : 'Fertig'}</button>}

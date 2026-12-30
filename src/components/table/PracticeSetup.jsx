@@ -61,34 +61,27 @@ export default function PracticeSetup({ decks }) {
   }
 
   return (
-    <section className="card space-y-3">
-      <h2 className="text-lg font-bold">Probetisch</h2>
-      <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
-        Deine Decks oder die deiner Mitspieler an einem Tisch – du spielst alle Plätze selbst und
-        wechselst zwischen ihnen. Zum Ausprobieren, ohne Mitspieler.
-      </p>
+    <section className="practice" aria-labelledby="practice-title">
+      <h3 id="practice-title">Probetisch</h3>
+      <p>Setz zwei bis sechs Decks an einen Tisch und spiel alle Plätze selbst. Ein einzelnes Deck testest du auf seiner Seite.</p>
       {playable.length < 2 ? (
-        <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
-          Dafür brauchst du mindestens zwei Decks. Jeder Entwurf zählt mit.
-        </p>
+        <p className="ways-note">Dafür brauchst du mindestens zwei Decks. Entwürfe zählen mit.</p>
       ) : (
         <>
-          <div className="max-h-72 overflow-y-auto -mx-1 space-y-2">
+          <div className="pick-list">
             {groups.map(group => (
               <div key={group.key}>
-                {groups.length > 1 && (
-                  <p className="text-xs font-semibold px-1 pt-1" style={{ color: 'var(--color-text-muted)' }}>{group.label}</p>
-                )}
+                {groups.length > 1 && <h4>{group.label}</h4>}
                 <ul>
                   {group.decks.map(deck => {
                     const on = picked.includes(deck.key)
                     const full = !on && picked.length >= MAX_SEATS
                     return (
                       <li key={deck.key}>
-                        <div className="flex items-start gap-2 px-1 py-1.5 text-sm" style={{ opacity: full || !deck.commander ? 0.6 : 1 }}>
-                          <input id={`probe-${deck.key}`} type="checkbox" checked={on} disabled={full || !deck.commander} onChange={() => toggle(deck.key)} className="mt-1" />
-                          <span className="min-w-0 flex-1">
-                            <label htmlFor={`probe-${deck.key}`} className="block font-medium cursor-pointer">{deck.label}</label>
+                        <div className={`pick-row ${full || !deck.commander ? 'is-off' : ''}`}>
+                          <input id={`probe-${deck.key}`} type="checkbox" checked={on} disabled={full || !deck.commander} onChange={() => toggle(deck.key)} />
+                          <span>
+                            <label htmlFor={`probe-${deck.key}`} >{deck.label}</label>
                             <DeckLeader deck={deck} onChoose={choose} />
                           </span>
                         </div>
@@ -99,10 +92,10 @@ export default function PracticeSetup({ decks }) {
               </div>
             ))}
           </div>
-          <button type="button" onClick={start} disabled={picked.length < 2 || starting} className="btn-primary w-full min-h-[44px]">
-            {starting ? 'Decke den Tisch …' : picked.length < 2 ? 'Mindestens 2 Decks wählen' : `Probetisch mit ${picked.length} Decks starten`}
+          <button type="button" onClick={start} disabled={picked.length < 2 || starting} className="btn-secondary">
+            {starting ? 'Decke den Tisch …' : picked.length < 2 ? 'Mindestens zwei Decks wählen' : `Probetisch mit ${picked.length} Decks starten`}
           </button>
-          {error && <p className="text-sm" style={{ color: 'var(--r)' }}>{error}</p>}
+          {error && <p className="job-error" role="alert">{error}</p>}
         </>
       )}
     </section>

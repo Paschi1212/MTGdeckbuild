@@ -2,6 +2,7 @@ import { useState } from 'react'
 import ManaCost from '../ManaCost'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import CardImage from '../CardImage'
+import Icon from '../Icon'
 import { formatEuro } from '../../lib/format'
 
 const PREVIEW_WIDTH = 230
@@ -21,8 +22,8 @@ function ownershipOf(card) {
   if (!(card.missingCount > 0)) return null
   const friends = card.friendAvailability || []
   return friends.length
-    ? { text: `bei ${friends.map(h => h.label).join(', ')}`, symbol: '📦', color: 'var(--u)' }
-    : { text: 'Zukauf', symbol: '🛒', color: 'var(--r)' }
+    ? { text: `bei ${friends.map(h => h.label).join(', ')}`, short: 'Freund', color: 'var(--color-text-secondary)' }
+    : { text: 'fehlt dir', short: 'fehlt', color: 'var(--warn)' }
 }
 
 // Card image next to the cursor while hovering a name — the list itself stays text-dense,
@@ -50,7 +51,7 @@ function IconButton({ label, onClick, children, danger }) {
       aria-label={label}
       title={label}
       className="w-6 h-6 [@media(pointer:coarse)]:w-10 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:text-base flex items-center justify-center text-sm leading-none"
-      style={{ color: danger ? 'var(--r)' : 'var(--color-text-secondary)', borderRadius: 'var(--radius-sm)' }}
+      style={{ color: 'var(--color-text-secondary)', borderRadius: 'var(--radius-sm)' }}
     >
       {children}
     </button>
@@ -62,11 +63,11 @@ function CountControls({ card, onUpdateCount, onRemove, onMove }) {
   return (
     <>
       {onMove && (
-        <IconButton label={card.side ? `${card.name} ins Deck` : `${card.name} ins Sideboard`} onClick={() => onMove(card.index)}>⇄</IconButton>
+        <IconButton label={card.side ? `${card.name} ins Deck` : `${card.name} ins Sideboard`} onClick={() => onMove(card.index)}><Icon name="swap" size={16} /></IconButton>
       )}
       <IconButton label={`${card.name}: eine Kopie weniger`} onClick={() => (card.count > 1 ? onUpdateCount(card.index, card.count - 1) : onRemove(card.index))}>−</IconButton>
       <IconButton label={`${card.name}: eine Kopie mehr`} onClick={() => onUpdateCount(card.index, card.count + 1)}>+</IconButton>
-      <IconButton label={`${card.name} entfernen`} onClick={() => onRemove(card.index)} danger>✕</IconButton>
+      <IconButton label={`${card.name} entfernen`} onClick={() => onRemove(card.index)} danger><Icon name="close" size={15} /></IconButton>
     </>
   )
 }
@@ -90,7 +91,6 @@ function ListRow({ card, cutReason, onUpdateCount, onRemove, onMove, onZoom, onP
       className="group relative flex items-center gap-2 pl-2 pr-1 py-1 min-h-8 text-sm"
       style={{
         ...drag.style,
-        borderLeft: `2px solid ${isCut ? 'var(--r)' : 'transparent'}`,
         background: isCut ? 'rgba(193,56,50,0.08)' : undefined
       }}
       title={isCut ? `Streichkandidat: ${cutReason}` : undefined}
@@ -110,10 +110,11 @@ function ListRow({ card, cutReason, onUpdateCount, onRemove, onMove, onZoom, onP
       >
         {card.name}
       </button>
+      {isCut && <span className="text-sm whitespace-nowrap flex-shrink-0" style={{ color: 'var(--r)' }}>streichen?</span>}
       {ownership && (
-        <span className="text-[11px] whitespace-nowrap flex-shrink-0" style={{ color: ownership.color }} title={ownership.text}>
+        <span className="text-sm whitespace-nowrap flex-shrink-0" style={{ color: ownership.color }} title={ownership.text}>
           <span className="hidden sm:inline">{ownership.text}</span>
-          <span className="sm:hidden" aria-label={ownership.text}>{ownership.symbol}</span>
+          <span className="sm:hidden" aria-label={ownership.text}>{ownership.short}</span>
         </span>
       )}
       <span className="flex-shrink-0"><ManaCost cost={card.manaCost} size={15} /></span>
@@ -241,7 +242,7 @@ function TableView({ groups, cutReasonMap, onUpdateCount, onRemove, onMove, onZo
                   <td className="px-2 py-1.5 text-xs leading-snug align-top">
                     {cutReason && <div style={{ color: 'var(--r)' }} title={cutReason}>Streichkandidat</div>}
                     {ownership && <div style={{ color: ownership.color }}>{ownership.text}</div>}
-                    {card.location && <div style={{ color: 'var(--color-text-secondary)' }} title="Ablageort in deiner Sammlung">📍 {card.location}</div>}
+                    {card.location && <div style={{ color: 'var(--color-text-secondary)' }} title="Ablageort in deiner Sammlung">in {card.location}</div>}
                   </td>
                   <td className="px-1 py-1 align-top">
                     <div className="flex items-center justify-end">
@@ -295,7 +296,7 @@ export default function DeckList({
             <section
               key={group.key}
               className={isImages ? 'mb-8' : 'break-inside-avoid mb-6'}
-              style={isDropTarget ? { outline: '2px dashed var(--u)', outlineOffset: 4 } : undefined}
+              style={isDropTarget ? { outline: '2px dashed var(--color-accent)', outlineOffset: 4 } : undefined}
               onDragOver={(e) => { if (dragEnabled) { e.preventDefault(); onDragOverGroup(group.key) } }}
               onDragLeave={() => onDragOverGroup(null)}
               onDrop={(e) => {

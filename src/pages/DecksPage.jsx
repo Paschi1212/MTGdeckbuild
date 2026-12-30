@@ -1,10 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { loadCollection, getAvailableQuantities } from '../lib/collection'
-import { getCommanderOverride, setCommanderOverride } from '../lib/commanderOverrides'
+import { setCommanderOverride } from '../lib/commanderOverrides'
 import { addAppDeck, freeDeckName } from '../lib/appDecks'
 import { getDeckPreferences, setDeckPreferences } from '../lib/deckPreferences'
-import CommanderColors from '../components/CommanderColors'
+import Icon from '../components/Icon'
+import { Stones } from '../components/LandStone'
+import { useDeckCovers } from '../hooks/useDeckCovers'
+import { deckLink, deckState, leaderLabel, listDecks } from '../lib/deckOverview'
+import { artCrop } from '../lib/table/decks'
 import { loadDraftDecks, deleteDraftDeck, saveDraftDeck, draftStorageKey } from '../lib/draftDecks'
 import { getSavedAudit, setSavedAudit } from '../lib/deckAudit'
 import DeckImportDialog from '../components/DeckImportDialog'
@@ -18,26 +22,46 @@ function formatDate(iso) {
   }
 }
 
-function TabButton({ active, onClick, children }) {
+const DEFAULT_ART = 'M117 120l26 40-26 40-26-40zM117 60v44M117 216v70'
+
+/** One deck as a picture: whose it is, how far it is, what it is worth. `children`: what else can be done with it. */
+function DeckTile({ deck, leader, colors, note, children }) {
+  const { to, state: linkState } = deckLink(deck)
+  const state = deckState(deck)
+  const art = artCrop(leader?.image)
   return (
-    <button
-      onClick={onClick}
-      className="px-4 py-2 rounded-full text-sm font-semibold transition-colors"
-      style={active
-        ? { backgroundColor: 'var(--color-accent)', color: 'var(--color-bg)' }
-        : { backgroundColor: 'var(--color-surface)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border)' }}
-    >
-      {children}
-    </button>
+    <li className="deck-tile">
+      <Link to={to} state={linkState}>
+        <span className="tile-art">
+          {art ? <img src={art} alt="" loading="lazy" /> : <svg viewBox="0 0 234 328" aria-hidden="true"><path d={DEFAULT_ART} /></svg>}
+        </span>
+        <span className="tile-text">
+          <strong>{deck.name}</strong>
+          <span className="tile-who"><span>{leaderLabel(deck)}</span>{colors != null && <Stones colors={colors} />}</span>
+          <span className="tile-figures">
+            <span className={state.open ? 'is-open' : ''}>{state.text}</span>
+            <span title={deck.kind === 'deck' ? 'Summe deiner Kaufpreise aus ManaBox' : 'Summe der Kartenpreise'}>{formatEuro(deck.value)}</span>
+          </span>
+          {note && <span className="tile-note">{note}</span>}
+        </span>
+      </Link>
+      {children && <div className="tile-acts">{children}</div>}
+    </li>
   )
 }
 
 export default function DecksPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const [tab, setTab] = useState(location.state?.tab === 'drafts' ? 'drafts' : 'decks')
   const [collection] = useState(loadCollection)
   const [drafts, setDrafts] = useState(loadDraftDecks)
+  const listed = useMemo(() => listDecks(collection, drafts), [collection, drafts])
+  const { decks: covered, leaderOf, colorsOf } = useDeckCovers(listed)
+  const decks = covered.filter(deck => deck.kind === 'deck')
+  const proposals = covered.filter(deck => deck.kind === 'draft')
+  // Coming back from a draft's analysis: straight to the drafts.
+  const draftsRef = useRef(null)
+  useEffect(() => { if (location.state?.tab === 'drafts') draftsRef.current?.scrollIntoView() }, [location.state?.tab])
 
   const [showImport, setShowImport] = useState(Boolean(location.state?.import))
   // Importing an externally-built deck (Archidekt, Moxfield, ManaBox, Arena …) as a draft lets
@@ -85,175 +109,61 @@ export default function DecksPage() {
   }
 
   const handleDeleteDraft = (id, name) => {
-    if (!window.confirm(`Entwurf "${name || 'Unbenannt'}" wirklich löschen?`)) return
+    if (!window.confirm(`Entwurf „${name || 'Unbenannt'}“ löschen? Das lässt sich nicht rückgängig machen.`)) return
     deleteDraftDeck(id)
     setDrafts(loadDraftDecks())
   }
 
-  const handleOpenDraft = (draft) => {
-    navigate('/edit-deck', {
-      state: {
-        draftId: draft.id,
-        commander: draft.commander,
-        cards: draft.cards,
-        strategyNote: draft.strategyNote
-      }
-    })
-  }
+  const tile = (deck, extra) => <DeckTile key={deck.key} deck={deck} leader={leaderOf(deck)} colors={colorsOf(deck)} {...extra} />
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <h1>🃏 Meine Decks</h1>
-      <Link to="/karten-pruefen" className="card mb-6 flex items-center justify-between gap-3 hover:opacity-90" style={{ textDecoration: 'none' }}>
-        <span>
-          <span className="font-bold text-fg block">Neue Karten prüfen</span>
-          <span className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>Display geöffnet oder getauscht? Welche Karten machen welches Deck besser – und was fliegt dafür raus.</span>
-        </span>
-        <span aria-hidden="true" className="text-xl" style={{ color: 'var(--color-text-muted)' }}>›</span>
-      </Link>
-
-      <div className="flex gap-2 mb-6">
-        <TabButton active={tab === 'decks'} onClick={() => setTab('decks')}>Decks</TabButton>
-        <TabButton active={tab === 'drafts'} onClick={() => setTab('drafts')}>
-          Entwürfe{drafts.length > 0 ? ` (${drafts.length})` : ''}
-        </TabButton>
-        <div className="ml-auto flex flex-wrap gap-2 justify-end">
-          <button type="button" onClick={() => setShowImport(true)} className="btn-secondary text-sm px-4 min-h-[40px]">
-            Deck importieren
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/select-commander', { state: { step: 'manual' } })}
-            className="btn-secondary text-sm px-4 min-h-[40px]"
-          >
-            Neues Deck selbst bauen
-          </button>
+    <div className="page">
+      <div className="page-head">
+        <h1>Meine Decks</h1>
+        <div className="acts">
+          <button type="button" onClick={() => setShowImport(true)} className="btn-secondary">Deck importieren</button>
+          <Link to="/select-commander" className="btn-primary">Neues Deck</Link>
         </div>
       </div>
 
-      {tab === 'decks' && (
-        !collection ? (
-          <div className="card">
-            <p className="text-cmd-muted mb-4">Noch keine Sammlung hochgeladen.</p>
-            <button onClick={() => navigate('/upload')} className="btn-primary">
-              Zum Upload
-            </button>
-          </div>
-        ) : collection.decks.length === 0 ? (
-          <div className="card">
-            <p className="text-cmd-muted">
-              In deiner Sammlung sind keine ManaBox-"Deck"-Binder erkannt worden — nur eine allgemeine Sammlung.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {collection.decks.map(deck => (
-              <button
-                key={deck.name}
-                onClick={() => navigate(`/decks/${encodeURIComponent(deck.name)}`)}
-                className="card-hover text-left"
-              >
-                <h3 className="text-lg font-bold mb-1" style={{ color: 'var(--u)' }}>{deck.name}</h3>
-                {getCommanderOverride(deck.name) && (
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2 min-h-[18px]">
-                    <span className="text-xs text-cmd-muted truncate max-w-full">{getCommanderOverride(deck.name)}</span>
-                    <CommanderColors name={getCommanderOverride(deck.name)} compact />
-                  </div>
-                )}
-                {deck.appDeck && (
-                  <p className="text-xs mb-1" style={{ color: deck.missingCount ? 'var(--gold)' : 'var(--color-text-muted)' }}>
-                    Aus Entwurf übernommen{deck.missingCount ? ` · ${deck.missingCount} fehlen noch` : ''}
-                  </p>
-                )}
-                <div className="flex justify-between text-sm text-cmd-muted">
-                  <span>{deck.cardCount + (deck.missingCount || 0)} Karten</span>
-                  <span style={{ color: 'var(--g)' }}>{formatEuro(deck.totalValue ?? 0)}</span>
-                </div>
-              </button>
-            ))}
-          </div>
-        )
+      {decks.length > 0 ? (
+        <ul className="deck-wall">{decks.map(deck => tile(deck))}</ul>
+      ) : collection ? (
+        <p className="empty">In deiner Sammlung ist noch kein Deck. Leg es in ManaBox als „Deck“ an und lade die Sammlung neu hoch, dann steht es hier.</p>
+      ) : (
+        <div className="empty">
+          <p>Lies deine Sammlung aus ManaBox ein, dann stehen deine Decks hier.</p>
+          <Link to="/upload" className="btn-secondary">Sammlung hochladen</Link>
+        </div>
       )}
 
-      {tab === 'drafts' && (
-        drafts.length === 0 ? (
-          <div className="card">
-            <p className="text-cmd-muted mb-4">
-              Noch keine gespeicherten Entwürfe. Bau ein Deck über "Commander" → Chat-Aufbau und klick auf "Speichern", oder hol dir eins über „Deck importieren“.
-            </p>
-            <button onClick={() => navigate('/select-commander')} className="btn-primary">
-              🧙 Zu Commander
-            </button>
-          </div>
-        ) : (
-          <>
-            <p className="text-cmd-muted text-sm mb-4">Lokal gespeicherte Deck-Entwürfe — noch nicht Teil deiner echten ManaBox-Sammlung.</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {drafts.map(draft => {
-                const deckOnly = (draft.cards || []).filter(c => !c.side)
-                const deckSize = deckOnly.reduce((sum, c) => sum + (c.count || 1), 0)
-                const deckTotal = deckOnly.reduce((sum, c) => sum + (c.count || 1) * (c.price || 0), 0)
-                const savedAudit = getSavedAudit(draftStorageKey(draft.id))
-                const auditOutdated = savedAudit?.draftUpdatedAt && savedAudit.draftUpdatedAt !== draft.updatedAt
-
-                return (
-                  <div key={draft.id} className="card">
-                    <button onClick={() => handleOpenDraft(draft)} className="text-left w-full">
-                      <h3 className="text-lg font-bold mb-1" style={{ color: 'var(--u)' }}>
-                        {draft.name || draft.commander || 'Unbenannter Entwurf'}
-                      </h3>
-                      {draft.commander && (
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
-                          {draft.name && draft.name !== draft.commander && <span className="text-xs text-cmd-muted">Commander: {draft.commander}</span>}
-                          <CommanderColors name={draft.commander} compact />
-                        </div>
-                      )}
-                      <div className="flex justify-between text-sm text-cmd-muted mb-1">
-                        <span>{deckSize} / 99 Karten</span>
-                        <span style={{ color: 'var(--g)' }}>{formatEuro(deckTotal)}</span>
-                      </div>
-                      <p className="text-xs text-cmd-muted">Zuletzt geändert: {formatDate(draft.updatedAt)}</p>
-                      {savedAudit && (
-                        <p className="text-xs mt-1" style={{ color: auditOutdated ? 'var(--color-text-muted)' : 'var(--g)' }}>
-                          {auditOutdated ? '📊 Analyse vorhanden (Entwurf seitdem geändert)' : '📊 Analyse vorhanden'}
-                        </p>
-                      )}
-                    </button>
-                    <div className="flex gap-2 mt-3">
-                      <button onClick={() => handleOpenDraft(draft)} className="btn-secondary flex-1 text-xs px-3 py-2">
-                        ✏️ Öffnen
-                      </button>
-                      <button
-                        onClick={() => navigate(`/drafts/${draft.id}/analyse`)}
-                        disabled={deckSize === 0}
-                        className="btn-secondary flex-1 text-xs px-3 py-2"
-                      >
-                        📊 Analysieren
-                      </button>
-                      <button
-                        onClick={() => handleDeleteDraft(draft.id, draft.name || draft.commander)}
-                        className="text-xs px-3 py-2 rounded-lg"
-                        style={{ color: 'var(--r)', border: '1px solid rgba(239,106,99,0.35)' }}
-                      >
-                        🗑️
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handlePromote(draft)}
-                      disabled={deckSize === 0}
-                      className="btn-secondary w-full mt-2 text-xs px-3 py-2"
-                      title="Wird ein Deck unter „Meine Decks“ – deine freien Karten gelten dann als darin verbaut"
-                    >
-                      In meine Decks übernehmen
-                    </button>
-                  </div>
+      <section ref={draftsRef} className="page-part" aria-labelledby="drafts-title">
+        <h2 id="drafts-title">Entwürfe</h2>
+        <p>{proposals.length
+          ? 'Decks, an denen du noch baust. Übernimm einen Entwurf, sobald du ihn wirklich gebaut hast, dann gelten seine Karten als vergeben.'
+          : 'Hier sammeln sich Decks, an denen du noch baust: selbst begonnene, von der KI vorgeschlagene und importierte.'}</p>
+        {proposals.length > 0 && (
+          <ul className="deck-wall">
+            {proposals.map(deck => {
+              const { draft } = deck
+              const audit = getSavedAudit(draftStorageKey(draft.id))
+              const analysed = audit && (audit.draftUpdatedAt && audit.draftUpdatedAt !== draft.updatedAt ? ', seit der Analyse geändert' : ', analysiert')
+              const isEmpty = !(draft.cards || []).some(card => !card.side)
+              return tile(deck, {
+                note: `Stand ${formatDate(draft.updatedAt)}${analysed || ''}`,
+                children: (
+                  <>
+                    <button type="button" className="text-link" onClick={() => navigate(`/drafts/${draft.id}/analyse`)} disabled={isEmpty}>Analysieren</button>
+                    <button type="button" className="text-link" onClick={() => handlePromote(draft)} disabled={isEmpty} title="Wird ein Deck unter „Meine Decks“, deine freien Karten gelten dann als darin verbaut">Übernehmen</button>
+                    <button type="button" className="tool" onClick={() => handleDeleteDraft(draft.id, draft.name || draft.commander)} aria-label={`Entwurf ${deck.name} löschen`} title="Entwurf löschen"><Icon name="trash" size={19} /></button>
+                  </>
                 )
-              })}
-            </div>
-          </>
-        )
-      )}
+              })
+            })}
+          </ul>
+        )}
+      </section>
+
       {showImport && <DeckImportDialog onClose={() => setShowImport(false)} onImport={handleImport} />}
     </div>
   )

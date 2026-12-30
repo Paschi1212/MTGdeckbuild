@@ -1,3 +1,4 @@
+import Icon from '../Icon'
 // The draft table seen from above: every seat on a ring, you at the bottom. Boosters travel
 // clockwise in rounds 1 and 3 (to your left), counter-clockwise in round 2 — the arrow in the
 // middle shows which way. Each seat says how many boosters wait there; a seat holding two or
@@ -26,7 +27,7 @@ export default function DraftPod({ seats, meId, direction = 1, round = null, siz
           <circle cx={center} cy={center} r={radius - 26} fill="var(--color-bg)" stroke="var(--color-border)" />
         </svg>
         <div className="absolute flex flex-col items-center justify-center text-center" style={{ left: center - 40, top: center - 30, width: 80, height: 60 }}>
-          <span className="text-2xl leading-none" style={{ color: 'var(--gold)' }} aria-hidden="true">{clockwise ? '↻' : '↺'}</span>
+          <Icon name="turn" size={26} className={clockwise ? '' : '-scale-x-100'} />
           <span className="text-[11px] mt-1 leading-tight" style={{ color: 'var(--color-text-muted)' }}>
             {round !== null && <span className="block">Runde {round + 1}</span>}
             nach {clockwise ? 'links' : 'rechts'}
@@ -54,7 +55,7 @@ export default function DraftPod({ seats, meId, direction = 1, round = null, siz
                   border: seat.empty ? '1.5px dashed var(--color-text-muted)' : `1.5px solid ${busy ? 'var(--gold)' : 'var(--color-text-muted)'}`
                 }}
               >
-                {seat.empty ? '' : seat.bot ? '⚙' : seat.name.slice(0, 1).toUpperCase()}
+                {seat.empty ? '' : seat.bot ? <Icon name="ai" size={17} /> : seat.name.slice(0, 1).toUpperCase()}
                 {seat.holding > 0 && (
                   <span
                     className="absolute -top-1.5 -right-2 text-[10px] font-bold tabular-nums leading-none px-1 py-0.5"

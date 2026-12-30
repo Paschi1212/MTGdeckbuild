@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { fieldLayout, counterLabel, roman } from '../../lib/table/board'
 import { moveBetweenCards } from '../../lib/table/cardKeys'
 import CardImage from '../CardImage'
+import Icon from '../Icon'
 
 // What a card's counters read like on the table: "+3/+3", "Loyalität 4", "Ladung 2".
 function counterBadges(counters, saga = 0) {
@@ -11,7 +12,7 @@ function counterBadges(counters, saga = 0) {
     if (key === 'lore') return { key, text: `Kap. ${roman(n)}${saga ? `/${roman(saga)}` : ''}`, color: saga && n >= saga ? '#9a6b00' : '#6b5a2e' }
     if (key === '+1/+1') return { key, text: `+${n}/+${n}`, color: '#2ea043' }
     if (key === '-1/-1') return { key, text: `−${n}/−${n}`, color: '#da3633' }
-    if (key === 'loyalty') return { key, text: `◆ ${n}`, color: '#6e40c9' }
+    if (key === 'loyalty') return { key, text: String(n), title: `Loyalität ${n}`, color: '#6e40c9' }
     return { key, text: `${counterLabel(key)} ${n}`, color: '#3d444d' }
   })
 }
@@ -27,7 +28,8 @@ export function TableCard({ card, width, interactive = false, onPointerDown, onC
   const frameW = card.tapped ? height : width
   const frameH = card.tapped ? width : height
   const radius = Math.max(3, width * 0.05)
-  const title = [card.name, card.owner && `gehört ${card.ownerName || 'jemand anderem'}`, card.token && 'Spielmarke', card.tapped && 'getappt', ...counterBadges(card.counters, card.saga).map(b => b.text)].filter(Boolean).join(' · ')
+  const badge = Math.max(10, width * 0.1)
+  const title = [card.name, card.owner && `gehört ${card.ownerName || 'jemand anderem'}`, card.token && 'Spielmarke', card.tapped && 'getappt', ...counterBadges(card.counters, card.saga).map(b => b.title || b.text)].filter(Boolean).join(', ')
   const keyboard = onKey ? {
     role: 'button',
     tabIndex,
@@ -76,7 +78,7 @@ export function TableCard({ card, width, interactive = false, onPointerDown, onC
         ) : (
           <div
             className="w-full h-full flex items-center justify-center text-center leading-tight p-1"
-            style={{ background: '#2a2d33', color: '#e8eaed', fontSize: Math.max(8, width * 0.11), borderRadius: radius, border: '1px solid #3a3e45' }}
+            style={{ background: '#2a2d33', color: '#e8eaed', fontSize: Math.max(10, width * 0.11), borderRadius: radius, border: '1px solid #3a3e45' }}
           >
             {card.name}{card.pt ? <><br />{card.pt}</> : null}
           </div>
@@ -85,19 +87,19 @@ export function TableCard({ card, width, interactive = false, onPointerDown, onC
       {card.token && (
         <span
           className="absolute left-0 top-0 px-1 font-semibold"
-          style={{ fontSize: Math.max(7, width * 0.1), background: 'rgba(29,31,36,0.85)', color: '#e8eaed', borderRadius: '3px 0 3px 0', lineHeight: 1.4 }}
+          style={{ fontSize: badge, background: 'rgba(29,31,36,0.85)', color: '#e8eaed', borderRadius: '3px 0 3px 0', lineHeight: 1.4 }}
           title="Spielmarke"
         >
-          Spielmarke{card.image && card.pt ? ` ${card.pt}` : ''}
+          {width < 90 ? card.pt || 'Marke' : `Spielmarke${card.image && card.pt ? ` ${card.pt}` : ''}`}
         </span>
       )}
       {card.owner && (
         // Borrowed: whose card it is — it goes back to them when it leaves the battlefield.
         <span
           className="absolute left-0 font-semibold truncate pointer-events-none"
-          style={{ top: card.token ? Math.max(7, width * 0.1) * 1.4 : 0, maxWidth: '100%', fontSize: Math.max(7, width * 0.1), background: BORROWED, color: '#fff', borderRadius: '3px 0 3px 0', lineHeight: 1.4, padding: '0 3px' }}
+          style={{ top: card.token ? badge * 1.4 : 0, maxWidth: '100%', fontSize: badge, background: BORROWED, color: '#fff', borderRadius: '3px 0 3px 0', lineHeight: 1.4, padding: '0 3px' }}
         >
-          ↪ {card.ownerName || '?'}
+          {card.ownerName || '?'}
         </span>
       )}
       {card.back?.image && !card.token && (
@@ -105,10 +107,10 @@ export function TableCard({ card, width, interactive = false, onPointerDown, onC
         // would read like power/toughness.)
         <span
           className="absolute right-0 top-0 font-bold pointer-events-none"
-          style={{ fontSize: Math.max(7, width * 0.1), background: card.flipped ? 'var(--gold, #c99a2e)' : 'rgba(29,31,36,0.85)', color: card.flipped ? 'var(--on-gold)' : '#e8eaed', borderRadius: '0 3px 0 3px', lineHeight: 1.4, padding: '0 3px' }}
+          style={{ fontSize: badge, background: card.flipped ? 'var(--gold, #c99a2e)' : 'rgba(29,31,36,0.85)', color: card.flipped ? 'var(--on-gold)' : '#e8eaed', borderRadius: '0 3px 0 3px', lineHeight: 1.4, padding: '2px 3px' }}
           title={card.flipped ? 'Doppelseitig – Rückseite oben' : 'Doppelseitig – im Kartenmenü umdrehen'}
         >
-          ⇄
+          <Icon name="refresh" size={Math.round(badge * 1.25)} />
         </span>
       )}
       {counterBadges(card.counters, card.saga).length > 0 && (
@@ -117,7 +119,7 @@ export function TableCard({ card, width, interactive = false, onPointerDown, onC
             <span
               key={badge.key}
               className="font-bold tabular-nums whitespace-nowrap"
-              style={{ fontSize: Math.max(8, width * 0.13), background: badge.color, color: '#fff', borderRadius: 3, padding: '0 3px', lineHeight: 1.35, boxShadow: '0 1px 2px rgba(0,0,0,0.6)' }}
+              style={{ fontSize: Math.max(11, width * 0.13), background: badge.color, color: '#fff', borderRadius: 3, padding: '0 3px', lineHeight: 1.35, boxShadow: '0 1px 2px rgba(0,0,0,0.6)' }}
             >
               {badge.text}
             </span>
@@ -127,7 +129,7 @@ export function TableCard({ card, width, interactive = false, onPointerDown, onC
       {card.commander && (
         <span
           className="absolute -top-1 -right-1 rounded-full flex items-center justify-center"
-          style={{ width: Math.max(14, width * 0.2), height: Math.max(14, width * 0.2), background: 'var(--gold)', color: 'var(--on-gold)', fontSize: Math.max(8, width * 0.12), fontWeight: 700 }}
+          style={{ width: Math.max(17, width * 0.2), height: Math.max(17, width * 0.2), background: 'var(--gold)', color: 'var(--on-gold)', fontSize: Math.max(11, width * 0.12), fontWeight: 700 }}
           title="Commander"
         >
           C

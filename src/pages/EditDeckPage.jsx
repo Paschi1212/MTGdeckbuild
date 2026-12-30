@@ -11,7 +11,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery'
 import { CardZoomModal } from '../components/CardTile'
 import ChatWidget from '../components/ChatWidget'
 import Icon from '../components/Icon'
-import { formatNumber } from '../lib/format'
+import { formatCards, formatEuro } from '../lib/format'
 import { openSoloTable } from '../lib/table/solo'
 import DeckList, { DECK_VIEWS } from '../components/editor/DeckList'
 import CardSearch from '../components/editor/CardSearch'
@@ -25,7 +25,8 @@ import { useCommanderColors, ColorPips } from '../components/CommanderColors'
 import CardImage from '../components/CardImage'
 
 const CMC_BUCKETS = ['0', '1', '2', '3', '4', '5', '6', '7+']
-const DECK_TARGET = 99
+// With the commander, as everywhere else on the site.
+const DECK_TARGET = 100
 // Standard land per color of the commander's identity (Wastes for a colorless commander).
 const BASIC_FOR_COLOR = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest' }
 const BASIC_LABELS = { Plains: 'Ebene', Island: 'Insel', Swamp: 'Sumpf', Mountain: 'Gebirge', Forest: 'Wald', Wastes: 'Ödnis' }
@@ -248,12 +249,14 @@ export default function EditDeckPage(embeddedState) {
   }, [cards, byIdMap, priceMap, availableQuantities, deckName, locationIndex])
 
   // The sideboard (candidates, swaps, maybeboard) sits beside the deck: it doesn't count towards
-  // the 99, the value, the shopping list, the statistics, the analysis or the Live Tester.
+  // the 100, the value, the shopping list, the statistics, the analysis or the Live Tester.
   const mainCards = useMemo(() => enrichedCards.filter(c => !c.side), [enrichedCards])
   const sideCards = useMemo(() => enrichedCards.filter(c => c.side), [enrichedCards])
 
   const deckTotal = mainCards.reduce((sum, c) => sum + c.count * c.price, 0)
-  const deckSize = mainCards.reduce((sum, c) => sum + c.count, 0)
+  const cardCount = mainCards.reduce((sum, c) => sum + c.count, 0)
+  const leader = commanderCard?.name || commanderName
+  const deckSize = cardCount + (leader && !mainCards.some(c => c.name === leader) ? 1 : 0)
 
   const shoppingList = useMemo(
     () => mainCards.filter(c => c.missingCount > 0).sort((a, b) => a.name.localeCompare(b.name)),
@@ -293,7 +296,7 @@ export default function EditDeckPage(embeddedState) {
   const nonlandCards = mainCards.filter(c => c.type !== 'Land')
   const nonlandCount = nonlandCards.reduce((sum, c) => sum + c.count, 0)
   const averageCmc = nonlandCount ? nonlandCards.reduce((sum, c) => sum + c.cmc * c.count, 0) / nonlandCount : 0
-  const landCount = deckSize - nonlandCount
+  const landCount = cardCount - nonlandCount
 
   // "type" grouping always shows every standard category (even empty ones) so there's
   // always a drop target to drag a card into — matches deckstats' "Drop cards here" columns.
@@ -615,9 +618,9 @@ export default function EditDeckPage(embeddedState) {
 
   const shoppingCount = shoppingList.reduce((sum, c) => sum + c.missingCount, 0)
   const suggestionCount = cutsInDeck.length + pendingSuggestions.length
-  const countTone = deckSize === DECK_TARGET ? 'var(--g)' : deckSize > DECK_TARGET ? 'var(--r)' : 'var(--gold)'
+  const countTone = deckSize === DECK_TARGET ? 'var(--color-text)' : 'var(--warn)'
   const countHint = deckSize === DECK_TARGET
-    ? 'Genau 99 Karten plus Commander'
+    ? leader ? '100 Karten mit Commander' : '100 Karten, aber noch ohne Commander'
     : deckSize > DECK_TARGET ? `${deckSize - DECK_TARGET} zu viel` : `${DECK_TARGET - deckSize} fehlen noch`
 
   const panels = [
@@ -672,7 +675,7 @@ export default function EditDeckPage(embeddedState) {
         averageCmc={averageCmc}
         landCount={landCount}
         deckValue={deckTotal}
-        valuePerCard={deckSize ? deckTotal / deckSize : 0}
+        valuePerCard={cardCount ? deckTotal / cardCount : 0}
       />
     )
   }
@@ -687,7 +690,7 @@ export default function EditDeckPage(embeddedState) {
             {commanderName ? 'Commander ändern' : 'Mit welchem Commander baust du?'}
           </label>
           <p className="text-xs mb-3" style={{ color: 'var(--color-text-muted)' }}>
-            Der Commander legt die Farben fest – Suche, EDHREC-Vorschläge und Standardländer richten sich danach.
+            Der Commander legt die Farben fest. Suche, EDHREC-Vorschläge und Standardländer richten sich danach.
           </p>
           <div className="flex flex-wrap gap-2">
             <div className="flex-1 min-w-[220px]">
@@ -817,12 +820,12 @@ export default function EditDeckPage(embeddedState) {
         <h2 className="flex flex-wrap items-baseline gap-x-3 text-base font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
           Sideboard
           <span className="text-sm font-normal tabular-nums" style={{ color: 'var(--color-text-muted)' }}>
-            {sideCards.reduce((sum, c) => sum + c.count, 0)} Karten · zählen nicht zu den {DECK_TARGET}
+            {formatCards(sideCards.reduce((sum, c) => sum + c.count, 0))}, zählen nicht zum Deck
           </span>
         </h2>
         {sideCards.length === 0 ? (
           <p className="text-sm m-0" style={{ color: 'var(--color-text-muted)' }}>
-            Kandidaten, Tauschkarten, Maybeboard: ⇄ an einer Karte legt sie hier ab, ⇄ im Sideboard holt sie zurück ins Deck.
+            Platz für Kandidaten und Tauschkarten: Der Doppelpfeil an einer Karte legt sie hier ab und holt sie auch wieder zurück ins Deck.
           </p>
         ) : (
           <DeckList
@@ -852,61 +855,32 @@ export default function EditDeckPage(embeddedState) {
   ]
 
   return (
-    <div className={`max-w-7xl mx-auto ${isDesktop ? '' : 'pb-24'}`}>
+    <div className={`page editor ${isDesktop ? '' : 'pb-24'}`}>
       {/* Deck bar: stays in view while scrolling — the numbers that matter and every action. */}
       <header ref={deckBarRef} className="sticky z-30 pt-2 pb-3 mb-5" style={{ top: 'var(--nav-h)', background: 'var(--color-bg)', borderBottom: '1px solid var(--color-border)' }}>
-        <div className="flex items-center gap-3 lg:gap-6">
+        <div className="editor-top flex items-center gap-3 lg:gap-6">
           {commanderCard?.image && (
             <button type="button" onClick={() => setZoomedCard(commanderCard)} className="flex-shrink-0" aria-label={`${commanderCard.name} vergrößern`}>
               <CardImage name={commanderCard.name} src={commanderCard.image} alt="" className="w-9 md:w-10 rounded-sm block" />
             </button>
           )}
           <div className="min-w-0 flex-1">
-            <div className="text-xs truncate" style={{ color: 'var(--color-text-muted)' }}>
-              {deckName ? `ManaBox-Deck · ${deckName}` : draftId ? 'Entwurf' : 'Neuer Entwurf'}
+            <h1 className="m-0 truncate">{deckName || leader || 'Neues Deck'}</h1>
+            <div className="editor-facts">
+              {identity && <ColorPips colors={identity} size={15} />}
+              {deckName ? <span className="truncate">{leader || 'Ohne Commander'}</span> : <span>{draftId ? 'Entwurf' : 'Neuer Entwurf'}</span>}
+              {!deckName && !pickingCommander && <button type="button" onClick={() => setPickingCommander(true)} className="text-link">{commanderName ? 'Commander ändern' : 'Commander wählen'}</button>}
+              {strategyNote && <button type="button" onClick={() => setShowStrategy(open => !open)} aria-expanded={showStrategy} className="text-link">Spielplan {showStrategy ? 'ausblenden' : 'anzeigen'}</button>}
               {isDirty
-                ? <span className="ml-2 font-semibold" style={{ color: 'var(--gold)' }}>· Nicht gespeichert</span>
-                : lastSavedAt && <span className="ml-2" style={{ color: 'var(--g)' }}>· Gespeichert {lastSavedAt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</span>}
-              {strategyNote && (
-                <button
-                  type="button"
-                  onClick={() => setShowStrategy(open => !open)}
-                  aria-expanded={showStrategy}
-                  className="ml-2 underline underline-offset-2"
-                  style={{ color: 'var(--color-text-secondary)' }}
-                >
-                  Strategie {showStrategy ? 'ausblenden' : 'anzeigen'}
-                </button>
-              )}
-            </div>
-            <div className="flex items-center gap-2 min-w-0">
-              <h1 className="m-0 font-semibold truncate" style={{ fontSize: isDesktop ? '1.25rem' : '1.05rem', letterSpacing: 0, lineHeight: 1.25 }}>
-                {commanderCard?.name || commanderName || 'Ohne Commander'}
-              </h1>
-              {identity && <span className="flex-shrink-0"><ColorPips colors={identity} size={14} /></span>}
-              {!deckName && !pickingCommander && (
-                <button type="button" onClick={() => setPickingCommander(true)} className="text-xs underline underline-offset-2 flex-shrink-0" style={{ color: 'var(--color-text-secondary)' }}>
-                  {commanderName ? 'ändern' : 'wählen'}
-                </button>
-              )}
+                ? <strong>Nicht gespeichert</strong>
+                : lastSavedAt && <span>Gespeichert um {lastSavedAt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</span>}
             </div>
           </div>
-          <dl className="flex items-baseline gap-4 lg:gap-6 flex-shrink-0">
-            <div title={countHint}>
-              <dt className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>Karten</dt>
-              <dd className="m-0 font-semibold tabular-nums" style={{ color: countTone }}>{deckSize}/{DECK_TARGET}</dd>
-            </div>
-            <div className="hidden sm:block">
-              <dt className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>Wert</dt>
-              <dd className="m-0 font-semibold tabular-nums" style={{ color: 'var(--color-text)' }}>{formatNumber(Math.round(deckTotal))} €</dd>
-            </div>
-            {shoppingCount > 0 && (
-              <div title={`${shoppingCount} ${shoppingCount === 1 ? 'Karte fehlt' : 'Karten fehlen'} in deiner Sammlung`}>
-                <dt className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>Zukauf</dt>
-                <dd className="m-0 font-semibold tabular-nums" style={{ color: 'var(--r)' }}>{formatNumber(Math.round(shoppingTotal))} €</dd>
-              </div>
-            )}
-          </dl>
+          <p className="editor-figures">
+            <strong style={{ color: countTone }} title={countHint}>{deckSize} von {DECK_TARGET}</strong>
+            <span className="hidden sm:inline">{formatEuro(deckTotal)}</span>
+            {shoppingCount > 0 && <span className="hidden sm:inline" title={`${formatCards(shoppingCount)} nicht in deiner Sammlung`}>{formatEuro(shoppingTotal)} Zukauf</span>}
+          </p>
           {isDesktop && (
             <div className="flex gap-2 flex-shrink-0">
               {actionButtons.map(action => (
@@ -919,7 +893,7 @@ export default function EditDeckPage(embeddedState) {
         </div>
         {deckName && (
           <p className="text-xs mt-2" style={{ color: 'var(--color-text-muted)' }}>
-            Dein ManaBox-Deck bleibt unverändert. „Als Entwurf speichern“ legt eine bearbeitbare Kopie an – über „Exportieren → CSV für ManaBox“ übernimmst du die Änderungen in ManaBox.
+            Dein ManaBox-Deck bleibt unverändert. „Als Entwurf speichern“ legt eine Kopie an, die du bearbeiten kannst. Mit „Exportieren“, „CSV für ManaBox“ übernimmst du sie in ManaBox.
           </p>
         )}
         {showStrategy && strategyNote && (

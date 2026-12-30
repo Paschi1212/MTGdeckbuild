@@ -11,6 +11,12 @@ const TYPE_PRIORITY = [
   'Enchantment'
 ]
 
+// In the order a deck list shows them.
+export const TYPE_LABELS = [
+  ['Creature', 'Kreaturen'], ['Planeswalker', 'Planeswalker'], ['Battle', 'Schlachten'], ['Artifact', 'Artefakte'],
+  ['Enchantment', 'Verzauberungen'], ['Instant', 'Spontanzauber'], ['Sorcery', 'Hexereien'], ['Land', 'Länder'], ['Sonstige', 'Noch nicht erkannt']
+]
+
 export function classifyType(typeLine) {
   if (!typeLine) return 'Sonstige'
 

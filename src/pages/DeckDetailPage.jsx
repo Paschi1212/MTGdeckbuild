@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { loadCollection, getCardsForBinder, getAvailableCardNames } from '../lib/collection'
 import { getCommanderOverride, setCommanderOverride } from '../lib/commanderOverrides'
-import { getDeckPreferences, setDeckPreferences } from '../lib/deckPreferences'
+import { getDeckPreferences, planForPlayer, setDeckPreferences } from '../lib/deckPreferences'
 import { getSavedAudit, setSavedAudit } from '../lib/deckAudit'
 import DeckHead from '../components/deck/DeckHead'
 import DeckCards from '../components/deck/DeckCards'
@@ -147,9 +147,9 @@ export default function DeckDetailPage() {
 
   if (!collection) {
     return (
-      <div className="max-w-2xl mx-auto">
-        <p className="text-cmd-muted mb-4">Noch keine Sammlung hochgeladen.</p>
-        <button onClick={() => navigate('/upload')} className="btn-primary">Zum Upload</button>
+      <div className="page empty">
+        <p>Du hast noch keine Sammlung hochgeladen.</p>
+        <button type="button" onClick={() => navigate('/upload')} className="btn-primary">Sammlung hochladen</button>
       </div>
     )
   }
@@ -183,7 +183,7 @@ export default function DeckDetailPage() {
           {rememberedStrategy && (
             <details className="plan">
               <summary>Spielplan <span>{strategyByPlayer ? 'von dir festgelegt' : 'aus der letzten Analyse'}</span></summary>
-              <p>{rememberedStrategy}</p>
+              <p>{planForPlayer(rememberedStrategy)}</p>
               <p>
                 {strategyByPlayer ? 'Jede Analyse richtet sich danach.' : 'Die nächste Analyse liest ihn neu aus den Karten, außer du legst ihn selbst fest.'}{' '}
                 <button type="button" className="text-link" onClick={() => setActiveTab('analyse')}>In der Analyse ändern</button>
@@ -223,7 +223,6 @@ export default function DeckDetailPage() {
               setEditorHandoff({ cardsToAdd, cardsToCut })
               setActiveTab('editor')
             }}
-            onBack={() => setActiveTab('overview')}
             onChangeCommander={() => setSettingsOpen(true)}
           />
         ) : (

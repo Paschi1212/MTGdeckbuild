@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import Icon from '../Icon'
 
 // The turn order as a list to rearrange: ↑/↓ per player, or the whole direction reversed.
 export function OrderList({ order, nameOf, onChange, statusOf, className = 'space-y-1' }) {
@@ -16,8 +17,8 @@ export function OrderList({ order, nameOf, onChange, statusOf, className = 'spac
           <span className="w-5 text-right tabular-nums font-semibold" style={{ color: 'var(--color-text-muted)' }}>{index + 1}.</span>
           <span className="flex-1 min-w-0 truncate text-fg">{nameOf(playerId)}</span>
           {statusOf && <span className="text-xs whitespace-nowrap" style={{ color: 'var(--color-text-muted)' }}>{statusOf(playerId)}</span>}
-          <button type="button" onClick={() => move(index, -1)} disabled={index === 0} className="btn-secondary w-9 min-h-[34px] text-sm" aria-label={`${nameOf(playerId)} früher`} title="früher">↑</button>
-          <button type="button" onClick={() => move(index, 1)} disabled={index === order.length - 1} className="btn-secondary w-9 min-h-[34px] text-sm" aria-label={`${nameOf(playerId)} später`} title="später">↓</button>
+          <button type="button" onClick={() => move(index, -1)} disabled={index === 0} className="tool is-add" aria-label={`${nameOf(playerId)} früher`} title="früher"><Icon name="up" size={16} /></button>
+          <button type="button" onClick={() => move(index, 1)} disabled={index === order.length - 1} className="tool is-add" aria-label={`${nameOf(playerId)} später`} title="später"><Icon name="down" size={16} /></button>
         </li>
       ))}
     </ol>
@@ -54,7 +55,7 @@ export function TurnOrderButton({ order, nameOf, onSave }) {
         aria-label="Zugreihenfolge ändern"
         aria-expanded={open}
       >
-        ⇅
+        <Icon name="swap" size={16} className="rotate-90" />
       </button>
       {open && (
         <div

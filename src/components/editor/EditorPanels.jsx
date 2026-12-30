@@ -8,8 +8,8 @@ const textStyle = { color: 'var(--color-text)' }
 function SmallButton({ children, onClick, tone = 'neutral', label }) {
   const colors = {
     neutral: { color: 'var(--color-text)', border: '1px solid var(--color-border)', background: 'var(--color-bg)' },
-    add: { color: 'var(--on-g)', border: '1px solid var(--g)', background: 'var(--g)' },
-    remove: { color: 'var(--r)', border: '1px solid var(--r)', background: 'transparent' }
+    add: { color: 'var(--color-text)', border: '1px solid var(--gold)', background: 'transparent' },
+    remove: { color: 'var(--color-text)', border: '1px solid var(--edge)', background: 'transparent' }
   }
   return (
     <button
@@ -38,7 +38,7 @@ export function SuggestionsPanel({ cuts, adds, isOwned, friendsFor, locationFor 
     <div className="space-y-6">
       {cuts.length > 0 && (
         <section>
-          <h4 className={sectionTitle} style={{ color: 'var(--r)' }}>
+          <h4 className={sectionTitle} style={{ color: 'var(--color-text)' }}>
             Raus · {cuts.length}
             {cuts.length > 1 && <SmallButton tone="remove" onClick={onRemoveAll}>Alle entfernen</SmallButton>}
           </h4>
@@ -58,7 +58,7 @@ export function SuggestionsPanel({ cuts, adds, isOwned, friendsFor, locationFor 
 
       {adds.length > 0 && (
         <section>
-          <h4 className={sectionTitle} style={{ color: 'var(--g)' }}>
+          <h4 className={sectionTitle} style={{ color: 'var(--color-text)' }}>
             Rein · {adds.length}
             {ownedAdds.length > 1 && <SmallButton tone="add" onClick={onAddAllOwned}>Alle vorhandenen hinzufügen</SmallButton>}
           </h4>
@@ -70,11 +70,11 @@ export function SuggestionsPanel({ cuts, adds, isOwned, friendsFor, locationFor 
                 <li key={card.name} className="flex gap-3 items-start">
                   <div className="flex-1 min-w-0">
                     <button type="button" onClick={() => onZoom(card)} className="text-sm font-medium text-left" style={textStyle}>{card.name}</button>
-                    <div className="text-[11px] mt-0.5">
+                    <div className="text-sm mt-0.5">
                       {owned
-                        ? <span style={{ color: 'var(--g)' }}>vorhanden{locationFor(card.name) && <span style={{ color: 'var(--color-text-secondary)' }}> · 📍 {locationFor(card.name)}</span>}</span>
-                        : <span style={{ color: 'var(--r)' }}>Zukauf{card.eur ? ` ${formatEuro(card.eur)}` : ''}</span>}
-                      {friends.length > 0 && <span style={{ color: 'var(--u)' }}> · bei {friends.map(f => f.label).join(', ')}</span>}
+                        ? <span style={{ color: 'var(--g)' }}>vorhanden{locationFor(card.name) && <span style={{ color: 'var(--color-text-secondary)' }}> in {locationFor(card.name)}</span>}</span>
+                        : <span style={{ color: 'var(--warn)' }}>fehlt dir{card.eur ? ` ${formatEuro(card.eur)}` : ''}</span>}
+                      {friends.length > 0 && <span style={{ color: 'var(--color-text-secondary)' }}>, bei {friends.map(f => f.label).join(', ')}</span>}
                     </div>
                     {card.reason && <p className="text-xs leading-snug mt-0.5" style={mutedStyle}>{card.reason}</p>}
                   </div>
@@ -106,7 +106,7 @@ export function ShoppingPanel({ items, total, onExport }) {
             <span className="min-w-0 truncate" style={textStyle}>
               {c.missingCount}× {c.name}
               {c.friendAvailability?.length > 0 && (
-                <span className="text-[11px]" style={{ color: 'var(--u)' }}> · bei {c.friendAvailability.map(h => h.label).join(', ')}</span>
+                <span className="text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>, bei {c.friendAvailability.map(h => h.label).join(', ')}</span>
               )}
             </span>
             <span className="tabular-nums flex-shrink-0" style={mutedStyle}>{c.price > 0 ? formatEuro(c.missingCount * c.price) : '–'}</span>
@@ -161,7 +161,7 @@ export function StatsPanel({ manaCurve, colorCounts, typeCounts, averageCmc, lan
                 labelFormatter={(label) => `Manawert ${label}`}
                 contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 4, color: 'var(--color-text)' }}
               />
-              <Bar dataKey="count" fill="var(--u)" radius={[2, 2, 0, 0]} />
+              <Bar dataKey="count" fill="var(--color-accent)" radius={[2, 2, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>

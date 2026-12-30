@@ -9,7 +9,8 @@ import { BASIC_LAND_NAMES } from '../lib/cardType'
 import { useAiJobProgress, describeAiProgress } from '../hooks/useAiJobProgress'
 import { useCommanderColors } from './CommanderColors'
 import CardImage from './CardImage'
-import { formatEuro } from '../lib/format'
+import { CardZoomModal } from './CardTile'
+import { formatCards, formatEuro } from '../lib/format'
 
 // check-cards takes up to 400 cards per request; a big friend's binder is checked in parts.
 const CHUNK = 400
@@ -30,6 +31,7 @@ export default function FriendCardSearch({ commander, deckName, storageKey, deck
   const [running, setRunning] = useState(false)
   const [step, setStep] = useState('')
   const [error, setError] = useState(null)
+  const [zoomed, setZoomed] = useState(null)
   const { colors: identity } = useCommanderColors(commander)
   const jobKey = `friendfit:${storageKey}`
   const progress = describeAiProgress(useAiJobProgress(jobKey))
@@ -38,12 +40,10 @@ export default function FriendCardSearch({ commander, deckName, storageKey, deck
 
   if (!friends.length) {
     return (
-      <section className="card mb-8">
-        <h3 className="text-lg font-bold mb-1">Bei Freunden suchen</h3>
-        <p className="text-sm text-fg-muted mb-3">
-          Lade die ManaBox-CSV eines Freundes hoch – dann findet die Analyse Karten in seiner Sammlung, die dieses Deck verbessern.
-        </p>
-        <Link to="/upload" className="btn-secondary text-sm px-4 min-h-[40px] inline-flex items-center">Freundes-Sammlung hinzufügen</Link>
+      <section className="page-part">
+        <h2>Bei Freunden suchen</h2>
+        <p>Lade die ManaBox-CSV eines Freundes hoch, dann findet die Analyse dort Karten, die dieses Deck verbessern.</p>
+        <Link to="/upload" className="btn-secondary">Sammlung eines Freundes hinzufügen</Link>
       </section>
     )
   }
@@ -144,78 +144,63 @@ export default function FriendCardSearch({ commander, deckName, storageKey, deck
   const cuts = result?.picks.filter(p => p.cut).map(p => ({ name: p.cut, reason: p.cutReason })) || []
 
   return (
-    <section className="card mb-8">
-      <h3 className="text-lg font-bold mb-1">Bei Freunden suchen</h3>
-      <p className="text-sm text-fg-muted mb-3">
+    <section className="page-part">
+      <h2>Bei Freunden suchen</h2>
+      <p>
         Welche Karten aus den Sammlungen deiner Freunde machen dieses Deck besser? Karten, die du selbst frei hast, bleiben außen vor.
       </p>
-      <div className="flex flex-wrap gap-2 mb-3">
-        {friends.map(friend => {
-          const count = (friend.cards || []).reduce((sum, c) => sum + (c.quantity || 1), 0)
-          return (
-            <label key={friend.id} className="inline-flex items-center gap-2 text-sm px-3 py-2 cursor-pointer" style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)', background: chosen.has(friend.id) ? 'var(--color-surface)' : 'transparent' }}>
-              <input type="checkbox" checked={chosen.has(friend.id)} onChange={() => toggle(friend.id)} />
-              <span className="text-fg">{friend.label}</span>
-              <span className="text-xs tabular-nums" style={{ color: 'var(--color-text-muted)' }}>{count} Karten</span>
-            </label>
-          )
-        })}
+      <div className="toggles">
+        {friends.map(friend => (
+          <label key={friend.id} className="check">
+            <input type="checkbox" checked={chosen.has(friend.id)} onChange={() => toggle(friend.id)} />
+            <span>{friend.label}, {formatCards((friend.cards || []).reduce((sum, c) => sum + (c.quantity || 1), 0))}</span>
+          </label>
+        ))}
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={run} disabled={running || chosen.size === 0} className="btn-primary text-sm px-5 min-h-[44px]">
-          {running ? 'Suche läuft …' : chosen.size === friends.length && friends.length > 1 ? 'Alle Freunde durchsuchen' : 'Sammlung durchsuchen'}
-        </button>
-        {running && (
-          <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-            {step}{isClaudeActive() ? ` · Claude ${getClaudeModelLabel()}` : ''}{progress ? ` · ${progress}` : ''}
-          </span>
-        )}
-      </div>
-      {error && <p className="text-sm mt-3" style={{ color: 'var(--r)' }}>{error}</p>}
+      <button type="button" onClick={run} disabled={running || chosen.size === 0} className="btn-secondary">
+        {running ? 'Suche läuft …' : chosen.size === friends.length && friends.length > 1 ? 'Alle Freunde durchsuchen' : 'Sammlung durchsuchen'}
+      </button>
+      {running && <p className="progress-note" role="status">{[step, isClaudeActive() && `Claude ${getClaudeModelLabel()}`, progress].filter(Boolean).join(', ')}</p>}
+      {error && <p className="job-error" role="alert">{error}</p>}
 
       {result && !running && (
-        <div className="mt-5">
-          <p className="text-xs mb-2" style={{ color: 'var(--color-text-muted)' }}>
-            {new Date(result.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })} · {result.friends.join(', ')} · {result.checked} Karten geprüft
-            {result.dropped > 0 ? ` (die ${result.dropped} günstigsten nicht)` : ''}
-            {result.skippedOwned > 0 ? ` · ${result.skippedOwned} hast du selbst` : ''}
+        <div className="friend-result">
+          <p className="progress-note">
+            {[
+              new Date(result.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }),
+              result.friends.join(', '),
+              `${result.checked} Karten geprüft${result.dropped > 0 ? ` (die ${result.dropped} günstigsten nicht)` : ''}`,
+              result.skippedOwned > 0 && `${result.skippedOwned} hast du selbst`
+            ].filter(Boolean).join(', ')}
           </p>
-          {result.summary && <p className="text-sm leading-relaxed mb-3 text-fg-2">{result.summary}</p>}
+          {result.summary && <p className="audit-summary">{result.summary}</p>}
           {result.picks.length === 0 ? (
-            <p className="text-sm text-fg-muted">Nichts gefunden, was dieses Deck wirklich besser macht.</p>
+            <p>Nichts gefunden, was dieses Deck wirklich besser macht.</p>
           ) : (
             <>
-              <ul className="divide-y mb-4" style={{ borderColor: 'var(--color-border)' }}>
+              <ul className="advice">
                 {result.picks.map(pick => (
-                  <li key={pick.card} className="flex gap-3 py-3" style={{ borderColor: 'var(--color-border)' }}>
-                    {pick.image
-                      ? <CardImage name={pick.card} src={pick.image} alt="" loading="lazy" className="w-16 flex-shrink-0 self-start" style={{ borderRadius: 4 }} />
-                      : <span className="w-16 h-[90px] flex-shrink-0" style={{ background: 'var(--color-surface)', borderRadius: 4 }} />}
-                    <div className="min-w-0 text-sm">
-                      <div className="font-semibold text-fg">
-                        {pick.card}
-                        {pick.eur ? <span className="font-normal text-xs ml-2" style={{ color: 'var(--color-text-muted)' }}>{formatEuro(Number(pick.eur))}</span> : null}
-                      </div>
-                      <div className="text-xs" style={{ color: 'var(--gold)' }}>
-                        bei {pick.owners.map(o => (o.quantity > 1 ? `${o.label} (${o.quantity}×)` : o.label)).join(', ')}
-                      </div>
-                      <p className="mt-1 text-fg-2 leading-snug">{pick.reason}</p>
-                      {pick.cut && (
-                        <p className="mt-1 text-xs leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
-                          <span style={{ color: 'var(--r)' }}>statt {pick.cut}</span>{pick.cutReason ? ` – ${pick.cutReason}` : ''}
-                        </p>
-                      )}
+                  <li key={pick.card}>
+                    <button type="button" onClick={() => setZoomed({ name: pick.card, image: pick.image, eur: pick.eur, reason: pick.reason })} aria-label={`${pick.card} groß ansehen`}>
+                      {pick.image ? <CardImage name={pick.card} src={pick.image} alt="" loading="lazy" /> : <span className="card-noimage">{pick.card}</span>}
+                    </button>
+                    <div>
+                      <h3>{pick.card}</h3>
+                      <p>{pick.reason}</p>
+                      {pick.cut && <p>Dafür raus: <strong>{pick.cut}</strong>{pick.cutReason ? `. ${pick.cutReason}` : ''}</p>}
+                      <p className="advice-note">{[pick.eur && formatEuro(Number(pick.eur)), `hat ${pick.owners.map(o => (o.quantity > 1 ? `${o.label} (${o.quantity}×)` : o.label)).join(', ')}`].filter(Boolean).join(', ')}</p>
                     </div>
                   </li>
                 ))}
               </ul>
               {onOpenEditor && (
-                <button type="button" onClick={() => onOpenEditor(adds, cuts)} className="btn-secondary text-sm px-4 min-h-[40px]">
+                <button type="button" onClick={() => onOpenEditor(adds, cuts)} className="btn-secondary">
                   Im Editor ausprobieren
                 </button>
               )}
             </>
           )}
+          {zoomed && <CardZoomModal card={zoomed} onClose={() => setZoomed(null)} />}
         </div>
       )}
     </section>

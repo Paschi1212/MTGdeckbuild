@@ -239,7 +239,7 @@ export default function CommanderSelectPage() {
     const empty = !preferences.colors.length && !preferences.idea.trim()
     const toggleColor = (color) => change({ colors: preferences.colors.includes(color) ? preferences.colors.filter(c => c !== color) : [...preferences.colors, color] })
     return (
-      <div className="page build max-w-3xl mx-auto">
+      <div className="page build is-text">
         {back('start', 'Andere Wege')}
         <h1>Was möchtest du spielen?</h1>
         <section className="setting">
@@ -291,7 +291,7 @@ export default function CommanderSelectPage() {
 
   if (step === 'results') {
     return (
-      <div className="page build max-w-5xl mx-auto">
+      <div className="page build">
         {back('questionnaire', 'Wünsche ändern')}
         <h1>{result.suggestions?.length ? 'Diese Commander passen' : 'Das kam zurück'}</h1>
         {result.intro && <p className="build-intro">{result.intro}</p>}
@@ -314,7 +314,7 @@ export default function CommanderSelectPage() {
   if (step === 'themeResults' && selectedThemeSlugs.length > 0) {
     const names = selectedThemeSlugs.map(slug => themes.find(t => t.slug === slug)?.name || slug)
     return (
-      <div className="page build max-w-3xl mx-auto">
+      <div className="page build is-text">
         {back('theme', 'Andere Themen')}
         <h1>Beliebt für {names.join(' und ')}</h1>
         {themeCommandersLoading ? <p className="build-intro" role="status">Lade Commander …</p>
@@ -334,7 +334,7 @@ export default function CommanderSelectPage() {
 
   if (step === 'theme' || step === 'themeResults') {
     return (
-      <div className="page build max-w-4xl mx-auto">
+      <div className="page build is-text">
         {back('start', 'Andere Wege')}
         <h1>Welches Thema reizt dich?</h1>
         <p className="build-intro">Wähle eins oder mehrere. Die Zahl zeigt, wie viele Decks auf EDHREC damit gespielt werden.</p>
@@ -363,5 +363,5 @@ export default function CommanderSelectPage() {
     )
   }
 
-  return <div className="page build max-w-6xl mx-auto"><Start onBuild={buildWith} onManual={buildByHand} go={go} /></div>
+  return <div className="page build"><Start onBuild={buildWith} onManual={buildByHand} go={go} /></div>
 }

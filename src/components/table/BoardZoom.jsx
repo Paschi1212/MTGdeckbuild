@@ -40,8 +40,8 @@ export default function BoardZoom({ seats, others, current, onSelect, onClose, b
             {other.name}
           </button>
         ))}
-        <span className="text-xs ml-1 hidden md:inline" style={{ color: 'rgba(255,255,255,0.55)' }}>← → wechseln · Esc schließt</span>
-        <button type="button" onClick={onClose} className="btn-secondary text-sm px-4 min-h-[40px] ml-auto">✕ Zurück zum Tisch</button>
+        <span className="text-xs ml-1 hidden md:inline" style={{ color: 'rgba(255,255,255,0.55)' }}>Pfeiltasten wechseln, Esc schließt</span>
+        <button type="button" onClick={onClose} className="btn-secondary text-sm px-4 min-h-[40px] ml-auto">Zurück zum Tisch</button>
       </div>
       <div className="flex-1 min-h-0 flex">
         <OpponentBoard key={seat.playerId} seat={seat} seats={seats} large {...boardProps(seat)} />

@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
+import { Fragment, useEffect } from 'react'
 import { useDialog } from '../../hooks/useDialog'
 
 // Context menu for one of your cards (right-click, long-press, or tap on a hand card; Enter on a
-// focused card). ↑ ↓ move through it, Esc closes it.
+// focused card). ↑ ↓ move through it, Esc closes it. An item with `group` starts a new part of
+// the menu under that heading.
 export default function CardMenu({ menu, onClose }) {
   const ref = useDialog(onClose, Boolean(menu))
   useEffect(() => {
@@ -26,9 +27,10 @@ export default function CardMenu({ menu, onClose }) {
     items[(next + items.length) % items.length]?.focus()
   }
 
-  const width = 230
+  const width = 272
   const left = Math.min(Math.max(8, menu.x - width / 2), window.innerWidth - width - 8)
-  const estimatedHeight = 44 * menu.items.length + 48
+  const groups = menu.items.filter(item => item.group).length
+  const estimatedHeight = 38 * menu.items.length + 31 * groups + 48
   const top = menu.y + estimatedHeight > window.innerHeight - 8 ? Math.max(8, menu.y - estimatedHeight) : menu.y + 8
 
   return (
@@ -42,17 +44,19 @@ export default function CardMenu({ menu, onClose }) {
       style={{ left, top, width, maxHeight: 'calc(100dvh - 16px)', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', boxShadow: '0 16px 40px rgba(0,0,0,0.45)' }}
     >
       <div className="px-3 py-2 text-xs font-semibold truncate" style={{ color: 'var(--color-text-muted)', borderBottom: '1px solid var(--color-border)' }}>{menu.title}</div>
-      {menu.items.map(item => (
+      {menu.items.map((item, index) => (
+        <Fragment key={item.label}>
+        {item.group && <div className={`table-menu-group ${index ? '' : 'is-first'}`}>{item.group}</div>}
         <button
-          key={item.label}
           type="button"
           role="menuitem"
           onClick={() => { item.onClick(); onClose() }}
-          className="w-full text-left px-3 min-h-[38px] text-sm focus-visible:bg-[color:var(--color-accent-light)] hover:bg-[color:var(--color-accent-light)]"
+          className="w-full text-left px-3 min-h-[38px] text-sm focus-visible:outline-none focus-visible:bg-[color:var(--color-accent-light)] hover:bg-[color:var(--color-accent-light)]"
           style={{ color: item.danger ? 'var(--r)' : 'var(--color-text)' }}
         >
           {item.label}
         </button>
+        </Fragment>
       ))}
     </div>
   )

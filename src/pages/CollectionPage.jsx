@@ -337,7 +337,7 @@ export default function CollectionPage() {
 
   if (!collection) {
     return (
-      <div className="page empty max-w-3xl mx-auto">
+      <div className="page empty is-text">
         <h1>Deine Sammlung ist noch leer</h1>
         <p>Lies deine Karten aus ManaBox ein, dann findest du hier jede davon wieder und siehst, in welchem Ordner oder Deck sie steckt.</p>
         <button type="button" onClick={() => navigate('/upload')} className="btn-primary">Sammlung hochladen</button>

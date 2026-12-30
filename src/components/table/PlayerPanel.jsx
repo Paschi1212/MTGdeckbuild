@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import ManaCost from '../ManaCost'
+import Icon from '../Icon'
 import { artCrop } from '../../lib/table/decks'
 import { PLAYER_COUNTERS, COMMANDER_DAMAGE_LETHAL, lethalReason } from '../../lib/table/game'
 
@@ -76,11 +77,11 @@ export default function PlayerPanel({ seat, player, seats, isMe, isActive, isMon
               type="button"
               onClick={() => dispatch('monarch', { target: isMonarch ? null : seat.playerId })}
               className="text-lg leading-none"
-              style={{ opacity: isMonarch ? 1 : 0.35, filter: isMonarch ? 'none' : 'grayscale(1)' }}
-              title={isMonarch ? 'Monarch – antippen zum Entfernen' : 'Zum Monarchen machen'}
+              style={{ color: isMonarch ? 'var(--gold)' : 'var(--color-text-muted)' }}
+              title={isMonarch ? 'Monarch, antippen zum Entfernen' : 'Zum Monarchen machen'}
               aria-pressed={isMonarch}
             >
-              👑
+              <Icon name="crown" size={20} />
             </button>
           </div>
         </div>

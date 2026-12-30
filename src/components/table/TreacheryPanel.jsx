@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Icon from '../Icon'
 import {
   ownKeyPair, sameKey, dealIdentities, readOwnIdentity, verifyUnveil, knownIdentities, treacheryOutcome,
   identityById, identityImage, unveilCost, isUndercover, textLines, roleCounts, ROLE_LABEL, ROLE_COLOR, MIN_PLAYERS, MAX_PLAYERS
@@ -116,7 +117,7 @@ export default function TreacheryPanel({ state, seats, me, gameId, send, nameOf,
               <ul className="flex flex-wrap gap-2 m-0 mb-3 p-0 list-none">
                 {ids.map(id => (
                   <li key={id} className="text-xs px-2 py-1" style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)', color: treachery.keys[id] ? 'var(--g)' : 'var(--color-text-muted)' }}>
-                    {nameOf(id)} {treachery.keys[id] ? '✓ bereit' : '… verbindet'}
+                    {nameOf(id)} {treachery.keys[id] ? 'bereit' : 'verbindet …'}
                   </li>
                 ))}
               </ul>
@@ -166,8 +167,8 @@ export default function TreacheryPanel({ state, seats, me, gameId, send, nameOf,
                       <span className="flex items-center gap-1.5 text-xs">
                         <RoleBadge role={card.role} />
                         <span className="truncate" style={{ color: 'var(--color-text-muted)' }}>{card.name}</span>
-                        {treachery.unveiled[id] && verified[id] === true && <span title="Mit dem verschlüsselten Austeilen geprüft" style={{ color: 'var(--g)' }}>✓</span>}
-                        {treachery.unveiled[id] && verified[id] === false && <span title="Passt nicht zur ausgeteilten Identität!" style={{ color: 'var(--r)' }}>✗ falsch</span>}
+                        {treachery.unveiled[id] && verified[id] === true && <span title="Mit dem verschlüsselten Austeilen geprüft" style={{ color: 'var(--g)' }}><Icon name="check" size={15} /></span>}
+                        {treachery.unveiled[id] && verified[id] === false && <span title="Passt nicht zur ausgeteilten Identität!" style={{ color: 'var(--r)' }}>falsch</span>}
                       </span>
                     ) : <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>verdeckt</span>}
                   </span>

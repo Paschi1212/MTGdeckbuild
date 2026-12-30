@@ -90,7 +90,7 @@ export default function CommanderSearchInput({ value, onChange, onSubmit, onPick
             type="button"
             onMouseDown={() => setShowResultsModal(true)}
             className="block w-full text-left px-3 py-2 text-xs font-semibold"
-            style={{ color: 'var(--u)', borderTop: '1px solid var(--border)' }}
+            style={{ color: 'var(--color-accent)', borderTop: '1px solid var(--border)' }}
           >
             Alle {matches.length} Treffer mit Bildern anzeigen
           </button>

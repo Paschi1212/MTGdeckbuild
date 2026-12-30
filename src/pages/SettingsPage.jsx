@@ -1,3 +1,4 @@
+import Segmented from '../components/Segmented'
 import { useEffect, useState } from 'react'
 import { CARD_LANGUAGES, setCardLanguage, useCardLanguage } from '../lib/cardLanguage'
 import { STYLES, TABLE_LOOKS, getStyle, getTableLook, setStyle, setTableLook, subscribeAppearance, preloadStyleFonts } from '../lib/appearance'
@@ -54,7 +55,7 @@ function Choice({ selected, onSelect, label, hint, children }) {
       <span>
         <span className="flex items-center gap-2 font-semibold text-fg">
           {label}
-          {selected && <span className="text-xs font-normal" style={{ color: 'var(--color-text-muted)' }}>· gewählt</span>}
+          {selected && <span className="text-sm font-normal" style={{ color: 'var(--color-text-muted)' }}>gewählt</span>}
         </span>
         <span className="block text-sm leading-snug mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>{hint}</span>
       </span>
@@ -111,13 +112,11 @@ export default function SettingsPage() {
   const themeChoice = followsSystem ? 'system' : theme
 
   return (
-    <div className="max-w-4xl mx-auto">
+    <div className="page is-text">
       <h1>Einstellungen</h1>
-      <p className="mb-8 -mt-2" style={{ color: 'var(--color-text-secondary)' }}>
-        Wie die Seite auf diesem Gerät aussieht – auch in welcher Sprache die Karten erscheinen. Änderungen gelten sofort; deine Daten bleiben davon unberührt.
-      </p>
+      <p className="page-lead">Gilt sofort und nur auf diesem Gerät. Deine Decks und Karten bleiben davon unberührt.</p>
 
-      <section className="mb-10">
+      <section className="page-part">
         <h2>Stil</h2>
         <div className="grid sm:grid-cols-2 gap-3">
           {STYLES.map(option => (
@@ -128,60 +127,21 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className="mb-10">
+      <section className="page-part">
         <h2>Hell oder dunkel</h2>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Farbschema">
-          {[['light', 'Hell'], ['dark', 'Dunkel'], ['system', 'Wie das Gerät']].map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setTheme(value)}
-              aria-pressed={themeChoice === value}
-              className="px-5 min-h-[44px] text-sm font-semibold"
-              style={{
-                background: themeChoice === value ? 'var(--color-accent)' : 'var(--color-surface)',
-                color: themeChoice === value ? 'var(--color-bg)' : 'var(--color-text)',
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-sm)'
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <p className="text-sm mt-2" style={{ color: 'var(--color-text-muted)' }}>Jeder Stil hat eine helle und eine dunkle Fassung.</p>
+        <Segmented label="Hell oder dunkel" value={themeChoice} options={[['light', 'Hell'], ['dark', 'Dunkel'], ['system', 'Wie das Gerät']]} onChange={setTheme} />
+        <p className="setup-hint">Jeder Stil hat eine helle und eine dunkle Fassung.</p>
       </section>
 
-      <section className="mb-10">
+      <section className="page-part">
         <h2>Kartensprache</h2>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kartensprache">
-          {CARD_LANGUAGES.map(option => (
-            <button
-              key={option.id}
-              type="button"
-              role="radio"
-              aria-checked={cardLanguage === option.id}
-              onClick={() => setCardLanguage(option.id)}
-              title={option.hint}
-              className="px-5 min-h-[44px] text-sm font-semibold"
-              style={{
-                background: cardLanguage === option.id ? 'var(--color-accent)' : 'var(--color-surface)',
-                color: cardLanguage === option.id ? 'var(--color-bg)' : 'var(--color-text)',
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-sm)'
-              }}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-        <p className="text-sm mt-2" style={{ color: 'var(--color-text-muted)' }}>
-          {CARD_LANGUAGES.find(option => option.id === cardLanguage)?.hint} Gilt für die Kartenbilder überall – Sammlung, Decks,
-          Draft und Spieltisch (deine Mitspieler sehen ihre eigene Wahl). Suche, Decklisten und Importe bleiben bei den englischen Namen.
+        <Segmented label="Kartensprache" value={cardLanguage} options={CARD_LANGUAGES.map(option => [option.id, option.label, option.hint])} onChange={setCardLanguage} />
+        <p className="setup-hint">
+          {CARD_LANGUAGES.find(option => option.id === cardLanguage)?.hint} Gilt für alle Kartenbilder, auch am Spieltisch. Deine Mitspieler sehen ihre eigene Wahl. Suche, Decklisten und Importe bleiben bei den englischen Namen.
         </p>
       </section>
 
-      <section className="mb-10">
+      <section className="page-part">
         <h2>Spieltisch</h2>
         <div className="grid sm:grid-cols-3 gap-3">
           {TABLE_LOOKS.map(option => (
@@ -190,7 +150,7 @@ export default function SettingsPage() {
             </Choice>
           ))}
         </div>
-        <p className="text-sm mt-2" style={{ color: 'var(--color-text-muted)' }}>Gilt für den Spieltisch und den Live Tester, unabhängig vom Stil.</p>
+        <p className="setup-hint">Gilt für den Spieltisch und den Live Tester, unabhängig vom Stil.</p>
       </section>
     </div>
   )

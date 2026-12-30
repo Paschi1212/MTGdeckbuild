@@ -25,7 +25,7 @@ function LifeButton({ label, onClick, title }) {
 // Commander tax (rule 903.8): {2} more for each earlier cast from the command zone. Counts up by
 // itself when the commander is cast from there; − / + for everything else (e.g. cast another way).
 function TaxCounter({ tax, name, onChange }) {
-  const step = { width: 24, height: 24, lineHeight: '22px', background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.22)', borderRadius: 4, color: '#fff', fontWeight: 700 }
+  const step = { width: 28, height: 28, lineHeight: '26px', background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.22)', borderRadius: 4, color: '#fff', fontWeight: 700 }
   return (
     <span className="inline-flex items-center gap-1 whitespace-nowrap" title="Commander-Steuer: zählt beim Wirken aus der Commandzone von selbst +2">
       <button type="button" onClick={() => onChange(-2)} disabled={tax <= 0} style={{ ...step, opacity: tax <= 0 ? 0.35 : 1 }} aria-label={`${name}: Commander-Steuer −2`}>−</button>

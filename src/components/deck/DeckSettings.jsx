@@ -3,14 +3,9 @@ import CommanderAutocompleteInput from '../CommanderAutocompleteInput'
 import CommanderColors from '../CommanderColors'
 import Icon from '../Icon'
 import { useDialog } from '../../hooks/useDialog'
+import { POWER_LEVELS } from '../../lib/powerLevels'
 import { manaboxDeckId, setDeckLocked, useDeckLocks } from '../../lib/deckLocks'
 
-const POWER_LEVELS = [
-  ['Casual', 'Thema und Spaß vor Effizienz'],
-  ['Semi-Casual', 'fokussiert, aber fair'],
-  ['Semi-Competitive', 'stark, Tutoren und Combos erlaubt'],
-  ['Competitive', 'cEDH-nah, maximale Effizienz']
-]
 
 /** Everything about a deck that is set once: commander, power level, who may play it. */
 export default function DeckSettings({ deckName, commander, remembered, cardNames, powerLevel, onCommander, onPowerLevel, onBackToDraft, onClose }) {
@@ -40,7 +35,7 @@ export default function DeckSettings({ deckName, commander, remembered, cardName
         </section>
 
         <fieldset className="setting">
-          <legend>Power-Level</legend>
+          <legend>Spielstärke</legend>
           <p>Bestimmt, welche Karten die Analyse als schwach bewertet.</p>
           {POWER_LEVELS.map(([level, hint]) => (
             <label key={level} className="choice">

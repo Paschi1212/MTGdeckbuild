@@ -1,13 +1,9 @@
 import { useMemo, useState } from 'react'
 import CardImage from '../CardImage'
 import { CardZoomModal } from '../CardTile'
-import { classifyType } from '../../lib/cardType'
+import { classifyType, TYPE_LABELS } from '../../lib/cardType'
 import { formatEuro } from '../../lib/format'
 
-const GROUPS = [
-  ['Creature', 'Kreaturen'], ['Planeswalker', 'Planeswalker'], ['Battle', 'Schlachten'], ['Artifact', 'Artefakte'],
-  ['Enchantment', 'Verzauberungen'], ['Instant', 'Spontanzauber'], ['Sorcery', 'Hexereien'], ['Land', 'Länder'], ['Sonstige', 'Noch nicht erkannt']
-]
 
 /** The deck's cards as pictures, by card type, cheap to expensive in mana. */
 export default function DeckCards({ cards, infoOf, ready }) {
@@ -19,7 +15,7 @@ export default function DeckCards({ cards, infoOf, ready }) {
       const type = classifyType(String(info?.typeLine || '').split('//')[0])
       ;(byType[type] ||= []).push({ ...card, info })
     }
-    return GROUPS.filter(([type]) => byType[type]).map(([type, label]) => ({
+    return TYPE_LABELS.filter(([type]) => byType[type]).map(([type, label]) => ({
       type,
       label: type === 'Sonstige' && !ready ? 'Lese Karten …' : label,
       count: byType[type].reduce((sum, card) => sum + card.count, 0),

@@ -18,7 +18,8 @@ import BoardZoom from '../components/table/BoardZoom'
 import CleanupDiscard, { MAX_HAND_SIZE } from '../components/table/CleanupDiscard'
 import TableTimer from '../components/table/TableTimer'
 import CardLightbox from '../components/table/CardLightbox'
-import ModePicker, { modeLabel } from '../components/table/ModePicker'
+import Icon from '../components/Icon'
+import ModePicker, { GAME_MODES, modeLabel } from '../components/table/ModePicker'
 import { MIN_PLAYERS as TREACHERY_MIN, MAX_PLAYERS as TREACHERY_MAX, treacheryOutcome } from '../lib/table/treachery'
 import TreacheryPanel from '../components/table/TreacheryPanel'
 import ReactionPicker from '../components/table/ReactionPicker'
@@ -175,79 +176,78 @@ function LobbyView({ lobbyId, me, onStarted, onSpectate }) {
   // Nobody hosts this lobby (any more): wrong link, host left, or the game already runs.
   if (!isHost && !host && waitedLong && status === 'SUBSCRIBED') {
     return (
-      <div className="max-w-2xl mx-auto">
+      <div className="page is-text">
         <h1>Lobby nicht gefunden</h1>
-        <p className="mb-6 leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
-          Diese Lobby ist geschlossen – der Gastgeber hat sie verlassen – oder die Partie läuft schon.
-          Läuft sie schon, kannst du zuschauen.
+        <p className="page-lead">
+          Der Gastgeber hat diese Lobby verlassen, oder die Partie läuft schon. Dann kannst du zuschauen.
         </p>
-        <div className="flex flex-wrap gap-3">
-          <button type="button" onClick={onSpectate} className="btn-primary min-h-[44px] px-5">Zuschauen</button>
-          <Link to="/spieltisch" className="btn-secondary min-h-[44px] px-5 inline-flex items-center">Zu den offenen Lobbys</Link>
+        <div className="acts">
+          <button type="button" onClick={onSpectate} className="btn-primary">Zuschauen</button>
+          <Link to="/spieltisch" className="btn-secondary">Zu den offenen Lobbys</Link>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="max-w-5xl mx-auto">
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
+    <div className="page lobby">
+      <div className="page-head">
         <div>
-          <h1 className="mb-1">{lobby?.name || hosting?.name || 'Lobby'}</h1>
-          <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
-            {lobby?.hostName ? `Gastgeber ${lobby.hostName}` : 'Verbinde …'} · <span className="tabular-nums">{Math.min(members.length, maxPlayers)}/{maxPlayers}</span> Spieler
-            {lobby?.private && ' · privat'}
-          </p>
+          <h1>{lobby?.name || hosting?.name || 'Lobby'}</h1>
+          <p>{lobby?.hostName ? `Gastgeber: ${lobby.hostName}` : 'Verbinde …'}{lobby?.private && ', privat: nur wer den Link hat, findet sie'}</p>
         </div>
-        <div className="flex gap-2">
-          <button type="button" onClick={copyLink} className="btn-secondary text-sm px-4 min-h-[44px]">{copied ? '✓ Link kopiert' : 'Link kopieren'}</button>
-          <button type="button" onClick={leave} className="btn-secondary text-sm px-4 min-h-[44px]">Verlassen</button>
-        </div>
+        <button type="button" onClick={leave} className="btn-secondary">Lobby verlassen</button>
       </div>
 
-      <div className="grid lg:grid-cols-[1fr_360px] gap-6 items-start">
-        <section className="card">
-          <div className="mb-4 pb-4" style={{ borderBottom: '1px solid var(--color-border)' }}>
-            <h2 className="text-lg font-bold mb-2">Spielmodus</h2>
-            <ModePicker value={gameMode} onChange={setGameMode} readOnly={!isHost} />
-            {!isHost && <p className="text-xs mt-1 m-0" style={{ color: 'var(--color-text-muted)' }}>Legt der Gastgeber fest.</p>}
+      <div className="ways">
+        <section className="panel" aria-labelledby="lobby-table">
+          <div className="panel-head">
+            <h2 id="lobby-table">Am Tisch</h2>
+            <span>{Math.min(members.length, maxPlayers)} von {maxPlayers} Plätzen</span>
           </div>
-          <h2 className="text-lg font-bold mb-3">Am Tisch</h2>
           {members.length === 0 ? (
-            <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Verbinde …</p>
+            <p>Verbinde …</p>
           ) : (
-            <ul>
+            <ul className="seat-list">
               {members.map((member, index) => (
-                <li key={member.playerId} className="flex items-center gap-3 py-2.5" style={{ borderTop: index ? '1px solid var(--color-border)' : 'none', opacity: index >= maxPlayers ? 0.5 : 1 }}>
+                <li key={member.playerId} className={index >= maxPlayers ? 'is-off' : ''}>
                   <CommanderThumb image={member.deck?.commanderImage} />
-                  <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-fg leading-tight">
-                      {member.name}
-                      {member.isHost && <span className="font-normal text-xs" style={{ color: 'var(--color-text-muted)' }}> · Gastgeber</span>}
-                      {member.playerId === me.playerId && <span className="font-normal text-xs" style={{ color: 'var(--color-text-muted)' }}> · du</span>}
-                    </div>
-                    <div className="text-sm truncate" style={{ color: 'var(--color-text-secondary)' }}>
+                  <span>
+                    <strong>{member.name}{member.playerId === me.playerId ? ' (du)' : ''}</strong>
+                    <span>
                       {member.deck
-                        ? <>{member.deck.commander || 'ohne Commander'} · {member.deck.label}{member.deck.ownerName && ` (geliehen von ${member.deck.ownerName})`}</>
+                        ? <>{member.deck.commander || 'ohne Commander'}, {member.deck.label}{member.deck.ownerName && ` (geliehen von ${member.deck.ownerName})`}</>
                         : 'wählt noch ein Deck'}
-                    </div>
-                  </div>
-                  <span className="text-sm font-semibold flex-shrink-0" style={{ color: index >= maxPlayers ? 'var(--color-text-muted)' : member.ready ? 'var(--g)' : 'var(--color-text-muted)' }}>
-                    {index >= maxPlayers ? 'kein Platz' : member.ready ? 'bereit' : 'nicht bereit'}
+                    </span>
                   </span>
+                  <em className={index < maxPlayers && member.ready ? 'is-ready' : ''}>
+                    {index < maxPlayers && member.ready && <Icon name="check" size={17} />}
+                    {index >= maxPlayers ? 'kein Platz' : member.ready ? 'bereit' : 'nicht bereit'}
+                  </em>
                 </li>
               ))}
+              {members.length < maxPlayers && (
+                <li>
+                  <span><strong>{maxPlayers - members.length === 1 ? 'Noch ein Platz frei' : `Noch ${maxPlayers - members.length} Plätze frei`}</strong><span>Schick deinen Mitspielern den Link zu dieser Lobby.</span></span>
+                  <button type="button" onClick={copyLink} className="btn-secondary"><Icon name={copied ? 'check' : 'link'} size={18} />{copied ? 'Link kopiert' : 'Link kopieren'}</button>
+                </li>
+              )}
             </ul>
           )}
 
+          <div className="lobby-mode">
+            <h3>Spielmodus{!isHost && <span>, legt der Gastgeber fest</span>}</h3>
+            {isHost ? <ModePicker value={gameMode} onChange={setGameMode} /> : <p><strong>{modeLabel(gameMode)}</strong> {GAME_MODES.find(mode => mode.key === gameMode)?.hint}</p>}
+          </div>
+
           {isHost && (
-            <div className="mt-4 pt-4" style={{ borderTop: '1px solid var(--color-border)' }}>
-              <button type="button" onClick={start} disabled={readyCount < 2 || treacheryBlocked} className="btn-primary w-full min-h-[48px]">
+            <div className="lobby-start">
+              <button type="button" onClick={start} disabled={readyCount < 2 || treacheryBlocked} className="btn-primary">
                 Partie starten{readyCount >= 2 ? ` (${Math.min(readyCount, maxPlayers)} Spieler)` : ''}
               </button>
-              <p className="text-xs mt-2" style={{ color: 'var(--color-text-muted)' }}>
+              <p>
                 {treacheryBlocked
-                  ? `Treachery braucht ${TREACHERY_MIN} bis ${TREACHERY_MAX} bereite Spieler – gerade sind es ${seatedReady}.`
+                  ? `Treachery braucht ${TREACHERY_MIN} bis ${TREACHERY_MAX} bereite Spieler gerade sind es ${seatedReady}.`
                   : readyCount < 2
                   ? 'Sobald mindestens zwei Spieler bereit sind, kannst du starten.'
                   : readyCount < members.length ? 'Wer nicht bereit ist, schaut zu.' : 'Alle sind bereit. Die Sitzreihenfolge wird ausgelost.'}
@@ -255,25 +255,25 @@ function LobbyView({ lobbyId, me, onStarted, onSpectate }) {
             </div>
           )}
           {!isHost && host && (
-            <p className="text-xs mt-4" style={{ color: 'var(--color-text-muted)' }}>{lobby?.hostName || 'Der Gastgeber'} startet die Partie, sobald alle bereit sind.</p>
+            <p className="lobby-start">{lobby?.hostName || 'Der Gastgeber'} startet die Partie, sobald alle bereit sind.</p>
           )}
         </section>
 
-        <section className="card space-y-4">
-          <h2 className="text-lg font-bold">Dein Deck</h2>
+        <section className="panel lobby-deck" aria-labelledby="lobby-deck">
+          <h2 id="lobby-deck">Dein Deck</h2>
           {overCapacity && (
-            <p className="text-sm" style={{ color: 'var(--r)' }}>Die Lobby ist voll – du kannst zuschauen, sobald die Partie läuft.</p>
+            <p className="job-error">Die Lobby ist voll. Du kannst zuschauen, sobald die Partie läuft.</p>
           )}
           {decks.length === 0 ? (
-            <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
-              Du hast noch kein Deck hier. <Link to="/upload" className="underline">Sammlung hochladen</Link> – oder ein Deck
-              eines Mitspielers spielen: Seine Decks erscheinen hier wenige Sekunden, nachdem ihr zusammen in der Lobby seid.
+            <p>
+              Du hast hier noch kein Deck. <Link to="/upload" className="text-link">Sammlung hochladen</Link> oder warte kurz:
+              Wenige Sekunden nachdem ihr zusammen in der Lobby seid, erscheinen hier die Decks deiner Mitspieler.
             </p>
           ) : (
             <select
               value={deckKey}
               onChange={(e) => setDeckKey(e.target.value)}
-              className="w-full text-fg rounded-xl p-2.5 text-sm min-h-[44px]"
+              className="text-input"
               aria-label="Deck wählen"
             >
               <option value="">Deck wählen …</option>
@@ -303,7 +303,7 @@ function LobbyView({ lobbyId, me, onStarted, onSpectate }) {
             type="button"
             onClick={() => update({ ready: !mine.ready })}
             disabled={!canReady || overCapacity}
-            className={mine.ready ? 'btn-secondary w-full min-h-[48px]' : 'btn-primary w-full min-h-[48px]'}
+            className={mine.ready ? 'btn-secondary' : 'btn-primary'}
           >
             {mine.ready ? 'Doch nicht bereit' : 'Bereit'}
           </button>
@@ -533,12 +533,12 @@ function GameView({ lobbyId, me }) {
 
   if (!seats.length) {
     return (
-      <div className="max-w-2xl mx-auto">
+      <div className="lobby">
         <h1>{waitedLong ? 'Keine laufende Partie gefunden' : 'Verbinde mit der Partie …'}</h1>
         {waitedLong && (
           <>
             <p className="mb-6" style={{ color: 'var(--color-text-secondary)' }}>Niemand von dieser Partie ist gerade online.</p>
-            <Link to="/spieltisch" className="btn-secondary min-h-[44px] px-5 inline-flex items-center">Zu den offenen Lobbys</Link>
+            <Link to="/spieltisch" className="btn-secondary">Zu den offenen Lobbys</Link>
           </>
         )}
       </div>
@@ -678,6 +678,49 @@ function GameView({ lobbyId, me }) {
   const columns = shownOthers.length <= (roomy ? 4 : 3) ? shownOthers.length : Math.ceil(shownOthers.length / 2)
   const rows = Math.ceil(shownOthers.length / (columns || 1))
   const tool = 'btn-secondary text-sm px-3 min-h-[40px] whitespace-nowrap'
+  const timer = (
+    <TableTimer
+      timer={state.timer}
+      turnStartedAt={setup ? null : turn.startedAt}
+      gameStartedAt={state.startedAt}
+      canSet={Boolean(mySeat || practice)}
+      onSet={(mode, minutes) => seatDispatch('timer', mode ? { mode, minutes } : { mode: null })}
+    />
+  )
+  const extra = (mySeat || practice) && !setup && (
+    <ExtraTurnMenu
+      state={state}
+      players={state.order.map(seatOf).filter(seat => seat && !state.players[seat.playerId]?.out)}
+      nameOf={nameOf}
+      canUntap={controlled.some(seat => seat.playerId === turn.player)}
+      onExtraTurn={addExtraTurn}
+      onCancelExtra={cancelExtraTurn}
+      onExtraCombat={addExtraCombat}
+    />
+  )
+  // Needed all through a game; a running clock and waiting extra turns join them.
+  const often = (
+    <>
+      {practice && !solo && (
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
+          <label className="flex items-center gap-2 whitespace-nowrap">
+            Du sitzt bei
+            <select value={mySeatId || ''} onChange={(e) => { setViewSeat(e.target.value); setFollowTurn(false) }} className="text-fg px-2 text-sm min-h-[40px] max-w-[10rem]">
+              {seats.map(seat => <option key={seat.playerId} value={seat.playerId}>{seat.name}</option>)}
+            </select>
+          </label>
+          <label className="flex items-center gap-1.5 cursor-pointer whitespace-nowrap" title="Nach jedem Zug sitzt du beim nächsten Spieler">
+            <input type="checkbox" checked={followTurn} onChange={(e) => setFollowTurn(e.target.checked)} /> Platz folgt dem Zug
+          </label>
+        </span>
+      )}
+      {state.timer && timer}
+      {state.extraTurns?.length > 0 && extra}
+      {treacheryMode && <button type="button" onClick={() => { setShowTools(false); setShowIdentities(true) }} className={tool}>Identitäten</button>}
+      {mySeat && !practice && !solo && <ReactionPicker onSend={sendReaction} onMutedChange={setOthersMuted} />}
+      <button type="button" onClick={() => { setShowTools(false); setShowLog(v => !v) }} className={tool} aria-pressed={showLog}>{showLog ? 'Verlauf ausblenden' : 'Verlauf'}</button>
+    </>
+  )
 
   return (
     <div className="table-room flex flex-col gap-2">
@@ -702,59 +745,27 @@ function GameView({ lobbyId, me }) {
         {/* From 1024 px the main button sits at the foot of the phase rail */}
         {main && !wide && <button type="button" onClick={main.onClick} className={`${main.primary ? 'btn-primary' : 'btn-secondary'} text-sm px-3 min-h-[44px] whitespace-nowrap`}>{main.label}</button>}
         <div ref={toolsRef} className="flex-shrink-0">
-          {!roomy && (
-            <button type="button" onClick={() => setShowTools(v => !v)} aria-expanded={showTools} className="btn-secondary text-sm px-3 min-h-[44px]">Mehr</button>
-          )}
-          {(roomy || showTools) && (
-            <div
-              className={roomy ? 'flex items-center gap-2' : 'absolute right-0 top-full mt-1 z-50 w-full max-w-md p-3 flex flex-wrap items-center gap-2'}
-              style={roomy ? undefined : { background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-lg)' }}
-            >
+          {/* On a wide screen what is needed all the time stands in the bar; the rest is behind "Mehr". */}
+          <div className="flex items-center gap-2">
+            {roomy && often}
+            <button type="button" onClick={() => setShowTools(v => !v)} aria-expanded={showTools} className={`${tool} ${roomy ? '' : 'min-h-[44px]'}`}>Mehr{!showTools && !roomy && state.extraTurns?.length ? ` (${state.extraTurns.length})` : ''}</button>
+          </div>
+          {showTools && (
+            <div className={`table-more ${roomy ? 'is-list' : ''}`}>
+              {!roomy && often}
               {!wide && !setup && (
                 <div className="basis-full">
                   <PhaseBar step={turn.step} steps={turn.steps} canControl={myTurn} onJump={jumpTo} manual={manualSteps} onToggleManual={mySeat || practice ? toggleManualSteps : null} />
                 </div>
-              )}
-              {practice && !solo && (
-                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
-                  <label className="flex items-center gap-2 whitespace-nowrap">
-                    Du sitzt bei
-                    <select value={mySeatId || ''} onChange={(e) => { setViewSeat(e.target.value); setFollowTurn(false) }} className="text-fg px-2 text-sm min-h-[40px] max-w-[10rem]">
-                      {seats.map(seat => <option key={seat.playerId} value={seat.playerId}>{seat.name}</option>)}
-                    </select>
-                  </label>
-                  <label className="flex items-center gap-1.5 cursor-pointer whitespace-nowrap" title="Nach jedem Zug sitzt du beim nächsten Spieler">
-                    <input type="checkbox" checked={followTurn} onChange={(e) => setFollowTurn(e.target.checked)} /> Platz folgt dem Zug
-                  </label>
-                </span>
               )}
               {!wide && myTurn && upcoming && <button type="button" onClick={() => { setShowTools(false); endTurn() }} className={tool}>Zug abgeben</button>}
               {!setup && !myTurn && mySeat && (
                 // For when the active player stepped away and forgot.
                 <button type="button" onClick={() => window.confirm(`Den Zug von ${active?.name} für alle beenden?`) && passTurn()} className={tool}>Zug von {active?.name} beenden</button>
               )}
-              {treacheryMode && <button type="button" onClick={() => { setShowTools(false); setShowIdentities(true) }} className={tool}>Identitäten</button>}
-              <TableTimer
-                timer={state.timer}
-                turnStartedAt={setup ? null : turn.startedAt}
-                gameStartedAt={state.startedAt}
-                canSet={Boolean(mySeat || practice)}
-                onSet={(mode, minutes) => seatDispatch('timer', mode ? { mode, minutes } : { mode: null })}
-              />
-              {(mySeat || practice) && !setup && (
-                <ExtraTurnMenu
-                  state={state}
-                  players={state.order.map(seatOf).filter(seat => seat && !state.players[seat.playerId]?.out)}
-                  nameOf={nameOf}
-                  canUntap={controlled.some(seat => seat.playerId === turn.player)}
-                  onExtraTurn={addExtraTurn}
-                  onCancelExtra={cancelExtraTurn}
-                  onExtraCombat={addExtraCombat}
-                />
-              )}
-              {mySeat && !practice && !solo && <ReactionPicker onSend={sendReaction} onMutedChange={setOthersMuted} />}
-              <button type="button" onClick={() => { setShowTools(false); setShowLog(v => !v) }} className={tool} aria-pressed={showLog}>{showLog ? 'Verlauf ausblenden' : 'Verlauf'}</button>
-              <button type="button" onClick={() => setFocus(v => !v)} className={tool} aria-pressed={focus} title={focus ? 'Vollbild beenden (Esc)' : 'Nur der Tisch, ohne Menü der Seite'}>
+              {!state.timer && timer}
+              {!state.extraTurns?.length && extra}
+              <button type="button" onClick={() => { setShowTools(false); setFocus(v => !v) }} className={tool} aria-pressed={focus} title={focus ? 'Vollbild beenden (Esc)' : 'Nur der Tisch, ohne Menü der Seite'}>
                 {focus ? 'Vollbild beenden' : 'Vollbild'}
               </button>
               <button type="button" onClick={leaveTable} className={tool}>{solo ? 'Live Tester schließen' : 'Tisch verlassen'}</button>

@@ -4,6 +4,7 @@ import { locationsFromIndex, formatCardLocations } from '../../lib/collection'
 import { canBeCommander } from '../../lib/cardType'
 import ManaCost from '../ManaCost'
 import CardImage from '../CardImage'
+import Icon from '../Icon'
 
 const TYPES = [
   ['Creature', 'Kreatur'], ['Instant', 'Spontanzauber'], ['Sorcery', 'Hexerei'], ['Artifact', 'Artefakt'],
@@ -277,12 +278,12 @@ export default function CollectionBrowser({ collection, availableQuantities, loc
                             onClick={() => onAdd(row)}
                             disabled={inDeck}
                             aria-label={inDeck ? `${row.name} ist im Deck` : `${row.name} ins Deck`}
-                            className="absolute bottom-2 right-2 text-sm font-bold w-9 h-9"
+                            className="absolute bottom-2 right-2 flex items-center justify-center w-10 h-10"
                             style={inDeck
                               ? { background: 'var(--color-bg)', color: 'var(--color-text-muted)', border: '1px solid var(--color-border)', borderRadius: '50%' }
-                              : { background: 'var(--g)', color: 'var(--on-g)', border: 'none', borderRadius: '50%', boxShadow: '0 1px 4px rgba(0,0,0,0.5)' }}
+                              : { background: 'var(--gold)', color: 'var(--on-gold)', border: 'none', borderRadius: '50%', boxShadow: '0 1px 4px rgba(0,0,0,0.5)' }}
                           >
-                            {inDeck ? '✓' : '+'}
+                            <Icon name={inDeck ? 'check' : 'plus'} size={18} />
                           </button>
                         </div>
                         <div className="mt-1 text-xs leading-snug">

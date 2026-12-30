@@ -1,3 +1,5 @@
+import Segmented from '../Segmented'
+
 // The game mode, chosen before the game: when opening a lobby (the host can still change it in
 // the lobby). At the table it only shows.
 
@@ -8,43 +10,13 @@ export const GAME_MODES = [
 // 'arena' can't be chosen any more (that's what MTG Commander Arena is for); running games keep it.
 export const modeLabel = (mode) => (mode === 'arena' ? 'Arena' : null) || GAME_MODES.find(m => m.key === mode)?.label || 'Standard'
 
-/**
- * Segmented choice with the hint of the chosen mode below. `disabled`: { [mode]: reason } for
- * modes that can't be chosen here (shown as tooltip, greyed out).
- */
-export default function ModePicker({ value = 'standard', onChange, disabled = {}, readOnly = false }) {
+/** Which mode is played, with the hint of the chosen one below. */
+export default function ModePicker({ value = 'standard', onChange, readOnly = false }) {
   const chosen = GAME_MODES.find(m => m.key === value) || GAME_MODES[0]
   return (
     <div>
-      <div role="radiogroup" aria-label="Spielmodus" className="flex gap-2">
-        {GAME_MODES.map(mode => {
-          const selected = mode.key === chosen.key
-          const reason = disabled[mode.key]
-          return (
-            <button
-              key={mode.key}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              disabled={Boolean(reason) || readOnly}
-              onClick={() => onChange?.(mode.key)}
-              title={reason || mode.hint}
-              className="flex-1 min-h-[40px] text-sm font-semibold"
-              style={{
-                background: selected ? 'var(--color-accent)' : 'var(--color-surface)',
-                color: selected ? 'var(--color-bg)' : 'var(--color-text)',
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-sm)',
-                opacity: reason && !selected ? 0.45 : 1,
-                cursor: reason || readOnly ? (selected ? 'default' : 'not-allowed') : 'pointer'
-              }}
-            >
-              {mode.label}
-            </button>
-          )
-        })}
-      </div>
-      <p className="text-xs mt-1.5 m-0 leading-relaxed" style={{ color: 'var(--color-text-muted)' }}>{chosen.hint}</p>
+      <Segmented label="Spielmodus" value={chosen.key} options={GAME_MODES.map(mode => [mode.key, mode.label, mode.hint])} onChange={onChange} disabled={readOnly} />
+      <p className="setup-hint">{chosen.hint}</p>
     </div>
   )
 }
