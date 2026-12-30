@@ -4,7 +4,8 @@ import { randomId } from '../../lib/table/realtime'
 import { saveGameRecord } from '../../lib/table/game'
 import { STORAGE_FULL } from '../../lib/table/solo'
 import { loadCommanderCard, deckCardCount, groupDecksByOwner } from '../../lib/table/decks'
-import ModePicker from './ModePicker'
+import { useDeckLeaders } from '../../hooks/useDeckLeaders'
+import DeckLeader from '../DeckLeader'
 
 const MAX_SEATS = 6
 
@@ -13,12 +14,12 @@ const MAX_SEATS = 6
 // deck against others, or showing a game to someone sitting next to you.
 export default function PracticeSetup({ decks }) {
   const navigate = useNavigate()
-  const playable = decks.filter(deck => deck.commander && deckCardCount(deck) > 0)
+  const { decks: led, choose } = useDeckLeaders(decks)
+  const playable = led.filter(deck => deckCardCount(deck) > 0)
   const groups = groupDecksByOwner(playable)
   const [picked, setPicked] = useState([])
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState(null)
-  const [gameMode, setGameMode] = useState('standard')
 
   const toggle = (key) => setPicked(prev => (prev.includes(key)
     ? prev.filter(k => k !== key)
@@ -44,7 +45,7 @@ export default function PracticeSetup({ decks }) {
     const gameId = `probe-${randomId(8)}`
     const saved = saveGameRecord(gameId, {
       practice: true,
-      mode: gameMode,
+      mode: 'standard',
       seats,
       startedAt: Date.now(),
       events: [],
@@ -68,7 +69,7 @@ export default function PracticeSetup({ decks }) {
       </p>
       {playable.length < 2 ? (
         <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
-          Dafür brauchst du mindestens zwei Decks mit gemerktem Commander.
+          Dafür brauchst du mindestens zwei Decks. Jeder Entwurf zählt mit.
         </p>
       ) : (
         <>
@@ -84,23 +85,19 @@ export default function PracticeSetup({ decks }) {
                     const full = !on && picked.length >= MAX_SEATS
                     return (
                       <li key={deck.key}>
-                        <label className="flex items-start gap-2 px-1 py-1.5 text-sm cursor-pointer" style={{ color: full ? 'var(--color-text-muted)' : 'var(--color-text)', opacity: full ? 0.6 : 1 }}>
-                          <input type="checkbox" checked={on} disabled={full} onChange={() => toggle(deck.key)} className="mt-1" />
-                          <span className="min-w-0">
-                            <span className="font-medium">{deck.label}</span>
-                            <span className="block text-xs truncate" style={{ color: 'var(--color-text-muted)' }}>{deck.commander}</span>
+                        <div className="flex items-start gap-2 px-1 py-1.5 text-sm" style={{ opacity: full || !deck.commander ? 0.6 : 1 }}>
+                          <input id={`probe-${deck.key}`} type="checkbox" checked={on} disabled={full || !deck.commander} onChange={() => toggle(deck.key)} className="mt-1" />
+                          <span className="min-w-0 flex-1">
+                            <label htmlFor={`probe-${deck.key}`} className="block font-medium cursor-pointer">{deck.label}</label>
+                            <DeckLeader deck={deck} onChoose={choose} />
                           </span>
-                        </label>
+                        </div>
                       </li>
                     )
                   })}
                 </ul>
               </div>
             ))}
-          </div>
-          <div>
-            <span className="text-sm block mb-1" style={{ color: 'var(--color-text-secondary)' }}>Spielmodus</span>
-            <ModePicker value={gameMode} onChange={setGameMode} disabled={{ treachery: 'Treachery braucht für jeden ein eigenes Gerät – nicht am Probetisch' }} />
           </div>
           <button type="button" onClick={start} disabled={picked.length < 2 || starting} className="btn-primary w-full min-h-[44px]">
             {starting ? 'Decke den Tisch …' : picked.length < 2 ? 'Mindestens 2 Decks wählen' : `Probetisch mit ${picked.length} Decks starten`}

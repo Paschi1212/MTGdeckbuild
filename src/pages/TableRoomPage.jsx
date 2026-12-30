@@ -31,6 +31,8 @@ import { findCard, transferCard } from '../lib/table/board'
 import { isLand } from '../lib/table/combat'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useDialog } from '../hooks/useDialog'
+import { useDeckLeaders } from '../hooks/useDeckLeaders'
+import DeckLeader from '../components/DeckLeader'
 
 // Where a turn runs on by itself (see GameView): untap → upkeep → draw → main phase 1.
 const AUTO_NEXT_STEP = { untap: 'upkeep', upkeep: 'draw', draw: 'main1' }
@@ -67,7 +69,7 @@ function LobbyView({ lobbyId, me, onStarted, onSpectate }) {
   const [commanderCard, setCommanderCard] = useState(null)
   const [copied, setCopied] = useState(false)
   const [waitedLong, setWaitedLong] = useState(false)
-  const decks = useMemo(() => [...own.decks, ...borrowed], [own, borrowed])
+  const { decks, choose: chooseCommander } = useDeckLeaders(useMemo(() => [...own.decks, ...borrowed], [own, borrowed]))
   const selected = decks.find(deck => deck.key === deckKey) || null
 
   // Friends' decks: free unless their owner locked them, and they change (a deck edited, a
@@ -279,7 +281,7 @@ function LobbyView({ lobbyId, me, onStarted, onSpectate }) {
                 <optgroup key={group.key} label={group.label}>
                   {group.decks.map(deck => (
                     <option key={deck.key} value={deck.key}>
-                      {deck.label}{deck.commander ? ` – ${deck.commander}` : ''}
+                      {deck.label}{deck.commander ? ` – ${deck.guessed ? 'vermutlich ' : ''}${deck.commander}` : ''}
                     </option>
                   ))}
                 </optgroup>
@@ -291,16 +293,10 @@ function LobbyView({ lobbyId, me, onStarted, onSpectate }) {
             <div className="flex items-center gap-3">
               <CommanderThumb image={commanderCard?.image} />
               <div className="min-w-0 text-sm">
-                <div className="font-semibold text-fg truncate">{commanderCard?.name || selected.commander || 'Kein Commander festgelegt'}</div>
+                <div className="text-fg">{selected.guessed || !selected.commander ? <DeckLeader deck={selected} onChoose={chooseCommander} /> : <span className="font-semibold">{commanderCard?.name || selected.commander}</span>}</div>
                 <div style={{ color: 'var(--color-text-muted)' }}><span className="tabular-nums">{deckCardCount(selected)}</span> Karten</div>
               </div>
             </div>
-          )}
-          {selected && !selected.commander && (
-            <p className="text-sm leading-relaxed" style={{ color: 'var(--r)' }}>
-              Für dieses Deck ist noch kein Commander gemerkt.{' '}
-              {selected.source === 'manabox' && <Link to={`/decks/${encodeURIComponent(selected.label)}`} className="underline">Auf der Deck-Seite festlegen</Link>}
-            </p>
           )}
 
           <button

@@ -10,6 +10,8 @@ import { useAiMode } from '../hooks/useAiMode'
 import { useAiJobProgress, describeAiProgress } from '../hooks/useAiJobProgress'
 import ManaCost from '../components/ManaCost'
 import CardImage from '../components/CardImage'
+import DeckLeader from '../components/DeckLeader'
+import { useDeckLeaders } from '../hooks/useDeckLeaders'
 
 const JOB_KEY = 'cardfit'
 const LAST_KEY = 'mtg_card_fit_last'
@@ -69,12 +71,15 @@ export default function CardFitPage() {
     return [...byDay.values()].sort((a, b) => b.day.localeCompare(a.day))
   }, [collection])
 
-  const decks = useMemo(() => (collection?.decks || []).map(deck => ({
+  const { decks, choose } = useDeckLeaders(useMemo(() => (collection?.decks || []).map(deck => ({
+    key: deck.name,
+    source: 'manabox',
     name: deck.name,
+    label: deck.name,
     commander: getCommanderOverride(deck.name) || '',
-    cards: getCardsForBinder(collection, deck.name).map(card => card.name),
+    cards: getCardsForBinder(collection, deck.name).map(card => ({ name: card.name, count: card.quantity || 1, scryfallId: card.scryfallId || '' })),
     strategy: getDeckPreferences(deck.name).strategyOverride || ''
-  })).sort((a, b) => a.name.localeCompare(b.name, 'de')), [collection])
+  })).sort((a, b) => a.name.localeCompare(b.name, 'de')), [collection]))
 
   const [source, setSource] = useState(scanDays.length ? 'added' : sets.length ? 'set' : 'list')
   const [fromDay, setFromDay] = useState(scanDays[0]?.day || '')
@@ -82,7 +87,7 @@ export default function CardFitPage() {
   const [setCode, setSetCode] = useState(sets[0]?.code || '')
   const [looseOnly, setLooseOnly] = useState(true)
   const [listText, setListText] = useState('')
-  const [chosenDecks, setChosenDecks] = useState(() => new Set(decks.filter(d => d.commander).map(d => d.name)))
+  const [chosenDecks, setChosenDecks] = useState(() => new Set(decks.map(d => d.name)))
 
   const cards = useMemo(() => {
     if (source === 'list') return parseList(listText)
@@ -147,7 +152,7 @@ export default function CardFitPage() {
     try {
       const response = await aiFetch('/.netlify/functions/check-cards', {
         method: 'POST',
-        body: JSON.stringify({ cards: cards.slice(0, MAX_CARDS).map(name => ({ name })), decks: selectedDecks, preferences })
+        body: JSON.stringify({ cards: cards.slice(0, MAX_CARDS).map(name => ({ name })), decks: selectedDecks.map(deck => ({ name: deck.name, commander: deck.commander, cards: deck.cards.map(card => card.name), strategy: deck.strategy })), preferences })
       }, { jobKey: JOB_KEY, jobMeta: meta })
       await finish(response, meta)
     } catch (err) {
@@ -297,13 +302,13 @@ export default function CardFitPage() {
           <ul className="max-h-72 overflow-y-auto -mx-1">
             {decks.map(deck => (
               <li key={deck.name}>
-                <label className="flex items-start gap-2 px-1 py-1.5 text-sm cursor-pointer" style={{ opacity: deck.commander ? 1 : 0.55 }}>
-                  <input type="checkbox" checked={Boolean(deck.commander) && chosenDecks.has(deck.name)} disabled={!deck.commander} onChange={() => toggleDeck(deck.name)} className="mt-1" />
-                  <span className="min-w-0">
-                    <span className="font-medium block truncate text-fg">{deck.name}</span>
-                    <span className="block text-xs truncate" style={{ color: 'var(--color-text-muted)' }}>{deck.commander || 'kein Commander gemerkt'}</span>
+                <div className="flex items-start gap-2 px-1 py-1.5 text-sm" style={{ opacity: deck.commander ? 1 : 0.6 }}>
+                  <input id={`fit-${deck.name}`} type="checkbox" checked={Boolean(deck.commander) && chosenDecks.has(deck.name)} disabled={!deck.commander} onChange={() => toggleDeck(deck.name)} className="mt-1" />
+                  <span className="min-w-0 flex-1">
+                    <label htmlFor={`fit-${deck.name}`} className="block font-medium text-fg cursor-pointer">{deck.name}</label>
+                    <DeckLeader deck={deck} onChoose={choose} />
                   </span>
-                </label>
+                </div>
               </li>
             ))}
           </ul>

@@ -1,30 +1,44 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useId, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import CardTile from '../components/CardTile'
 import { loadCollection } from '../lib/collection'
 import { loadSecondaryCollections } from '../lib/secondaryCollections'
 import { loadCardData } from '../lib/cardData'
 import { canBeCommander } from '../lib/cardType'
 import CardImage from '../components/CardImage'
+import Icon from '../components/Icon'
+import { COLORS, COLOR_NAMES, StoneButton } from '../components/LandStone'
+import { useDialog } from '../hooks/useDialog'
+import { useMoreOnScroll } from '../hooks/useMoreOnScroll'
+import { formatCards, formatEuro, formatNumber } from '../lib/format'
 
-const COLOR_OPTIONS = [
-  { id: 'W', hex: '#F8F6D8' },
-  { id: 'U', hex: '#4FA8F5' },
-  // True black doesn't work as a UI accent here — it's nearly identical to the dark-mode
-  // card surface color, which made the border/text disappear into the background entirely.
-  { id: 'B', hex: '#6b6b6b' },
-  { id: 'R', hex: '#E8524A' },
-  { id: 'G', hex: '#4ED689' },
-  { id: 'C', hex: '#9CA3AF' } // colorless
+const TYPE_OPTIONS = [
+  ['Creature', 'Kreaturen'], ['Land', 'Länder'], ['Instant', 'Spontanzauber'], ['Sorcery', 'Hexereien'],
+  ['Artifact', 'Artefakte'], ['Enchantment', 'Verzauberungen'], ['Planeswalker', 'Planeswalker'], ['Battle', 'Schlachten']
 ]
+const NO_FILTERS = { text: '', colors: [], type: '', availability: 'all', reserved: false, commanders: false, binder: '', minQuantity: '', minPrice: '', maxPrice: '', minCmc: '', maxCmc: '' }
 
-const TYPE_OPTIONS = ['Creature', 'Land', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Planeswalker', 'Battle']
+/** The filters in use as short labels, each with what to reset when it is taken off. */
+function activeFilters(f) {
+  const range = (min, max, unit) => (min && max ? `${min} bis ${max}${unit}` : min ? `ab ${min}${unit}` : `bis ${max}${unit}`)
+  return [
+    f.colors.length && { label: `Nur ${f.colors.map(color => (color === 'C' ? 'Farblos' : COLOR_NAMES[color])).join(', ')}`, reset: { colors: [] } },
+    f.type && { label: TYPE_OPTIONS.find(([type]) => type === f.type)[1], reset: { type: '' } },
+    f.availability !== 'all' && { label: f.availability === 'free' ? 'In keinem Deck' : 'In einem Deck', reset: { availability: 'all' } },
+    f.binder && { label: f.binder, reset: { binder: '' } },
+    f.text.trim() && { label: `Text: ${f.text.trim()}`, reset: { text: '' } },
+    f.commanders && { label: 'Mögliche Commander', reset: { commanders: false } },
+    f.reserved && { label: 'Reserved List', reset: { reserved: false } },
+    (f.minCmc || f.maxCmc) && { label: `Manawert ${range(f.minCmc, f.maxCmc, '')}`, reset: { minCmc: '', maxCmc: '' } },
+    (f.minPrice || f.maxPrice) && { label: `Preis ${range(f.minPrice, f.maxPrice, ' €')}`, reset: { minPrice: '', maxPrice: '' } },
+    f.minQuantity && { label: `Mindestens ${f.minQuantity} Stück`, reset: { minQuantity: '' } }
+  ].filter(Boolean)
+}
 
 const PRICE_SORTS = {
-  none: { label: 'Keine', fn: null },
-  priceAsc: { label: 'Preis aufsteigend', fn: (a, b) => a.purchasePrice - b.purchasePrice },
-  priceDesc: { label: 'Preis absteigend', fn: (a, b) => b.purchasePrice - a.purchasePrice },
-  nameAsc: { label: 'Name A-Z', fn: (a, b) => a.name.localeCompare(b.name) }
+  none: { label: 'Wie in ManaBox', fn: null },
+  priceAsc: { label: 'Günstigste zuerst', fn: (a, b) => a.purchasePrice - b.purchasePrice },
+  priceDesc: { label: 'Teuerste zuerst', fn: (a, b) => b.purchasePrice - a.purchasePrice },
+  nameAsc: { label: 'Name', fn: (a, b) => a.name.localeCompare(b.name) }
 }
 
 // Where every copy of a card lies — ordner by ordner, decks apart — and how many are still free
@@ -50,31 +64,35 @@ function cardCopies(collection, name) {
 function CardModal({ card, resolved, copies, onClose, onPrev, onNext }) {
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose()
       if (e.key === 'ArrowLeft') onPrev()
       if (e.key === 'ArrowRight') onNext()
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose, onPrev, onNext])
+  }, [onPrev, onNext])
+  const box = useDialog(onClose)
 
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center p-4"
       style={{ backgroundColor: 'rgba(0,0,0,0.75)' }}
       onClick={onClose}
+      ref={box}
+      role="dialog"
+      aria-modal="true"
+      aria-label={card.name}
+      tabIndex={-1}
     >
       <button
         onClick={(e) => { e.stopPropagation(); onPrev() }}
-        className="hidden sm:flex absolute left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full items-center justify-center text-2xl text-white"
-        style={{ backgroundColor: 'rgba(255,255,255,0.08)' }}
+        className="card-turn left-4"
         aria-label="Vorherige Karte"
       >
-        ‹
+        <Icon name="arrow" size={22} className="rotate-180" />
       </button>
 
       <div
-        className="rounded-2xl overflow-hidden max-w-sm w-full"
+        className="overflow-y-auto max-w-sm w-full max-h-full"
         style={{ backgroundColor: 'var(--surface-solid)', border: '1px solid var(--border)' }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -93,7 +111,7 @@ function CardModal({ card, resolved, copies, onClose, onPrev, onNext }) {
           )}
           <div className="flex justify-between items-center mt-2">
             <span className="text-sm text-cmd-muted">Anzahl: {card.quantity}</span>
-            <span className="font-semibold" style={{ color: 'var(--g)' }}>€{card.purchasePrice.toFixed(2)}</span>
+            <span className="font-semibold" style={{ color: 'var(--g)' }}>{formatEuro(card.purchasePrice)}</span>
           </div>
           {copies && (
             <div className="mt-3 pt-3" style={{ borderTop: '1px solid var(--border)' }}>
@@ -107,7 +125,7 @@ function CardModal({ card, resolved, copies, onClose, onPrev, onNext }) {
                 {copies.list.map(place => (
                   <li key={`${place.inDeck}:${place.label}`} className="flex justify-between gap-3">
                     <span className="min-w-0 text-fg-2">
-                      {place.inDeck ? 'Deck ' : '📍 '}<span className="font-medium text-fg">{place.label}</span>
+                      {place.inDeck ? 'Deck ' : 'Ordner '}<span className="font-medium text-fg">{place.label}</span>
                       {place.label === card.binderName && <span className="text-xs text-cmd-muted"> · diese Karte</span>}
                     </span>
                     <span className="tabular-nums flex-shrink-0" style={{ color: place.inDeck ? 'var(--color-text-muted)' : 'var(--color-text)' }}>
@@ -119,20 +137,19 @@ function CardModal({ card, resolved, copies, onClose, onPrev, onNext }) {
             </div>
           )}
           <div className="flex gap-2 mt-4 sm:hidden">
-            <button onClick={onPrev} className="btn-secondary flex-1 text-sm">‹ Zurück</button>
-            <button onClick={onNext} className="btn-secondary flex-1 text-sm">Weiter ›</button>
+            <button onClick={onPrev} className="btn-secondary flex-1 text-sm">Vorherige</button>
+            <button onClick={onNext} className="btn-secondary flex-1 text-sm">Nächste</button>
           </div>
-          <button onClick={onClose} className="btn-secondary w-full mt-2 text-sm">Schließen</button>
+          <button data-autofocus onClick={onClose} className="btn-secondary w-full mt-2 text-sm">Schließen</button>
         </div>
       </div>
 
       <button
         onClick={(e) => { e.stopPropagation(); onNext() }}
-        className="hidden sm:flex absolute right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full items-center justify-center text-2xl text-white"
-        style={{ backgroundColor: 'rgba(255,255,255,0.08)' }}
+        className="card-turn right-4"
         aria-label="Nächste Karte"
       >
-        ›
+        <Icon name="arrow" size={22} />
       </button>
     </div>
   )
@@ -152,28 +169,18 @@ export default function CollectionPage() {
   // A card picked in the menu's search arrives here as the filter — also when already on this page.
   const [search, setSearch] = useState(location.state?.search || '')
   useEffect(() => { if (location.state?.search) setSearch(location.state.search) }, [location.key, location.state])
-  // Rules text (Scryfall's English oracle text), e.g. "proliferate" or "draw a card".
-  const [textSearch, setTextSearch] = useState('')
+  // All filters in one place; text: rules text (Scryfall's English oracle text), e.g. "proliferate".
+  const [filters, setFilters] = useState(NO_FILTERS)
+  const change = (part) => setFilters(previous => ({ ...previous, ...part }))
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const filterPanel = useId()
   const [imageMap, setImageMap] = useState({ byId: {}, byName: {} })
   const [loadingImages, setLoadingImages] = useState(true)
   // Cards whose image/price didn't come back (Scryfall rate limit) — retried automatically
   // once after Scryfall's 60 s lockout, and on demand.
   const [missingImages, setMissingImages] = useState({ ids: [], names: [] })
   const [retryToken, setRetryToken] = useState(0)
-  const [selectedColors, setSelectedColors] = useState([])
-  const [selectedType, setSelectedType] = useState('')
-  const [availability, setAvailability] = useState('all') // all | free | built
-  // Only cards on Wizards' Reserved List (never reprinted — usually the valuable ones).
-  const [reservedOnly, setReservedOnly] = useState(false)
-  // Legendary creatures & co. — looking for the next deck's commander.
-  const [commandersOnly, setCommandersOnly] = useState(false)
-  const [minQuantity, setMinQuantity] = useState('')
-  const [minPrice, setMinPrice] = useState('')
-  const [maxPrice, setMaxPrice] = useState('')
-  const [minCmc, setMinCmc] = useState('')
-  const [maxCmc, setMaxCmc] = useState('')
   const [sortBy, setSortBy] = useState('none')
-  const [selectedBinder, setSelectedBinder] = useState('')
   const [modalIndex, setModalIndex] = useState(null)
 
   // Built from whatever binders/decks actually exist in this collection — not hardcoded, so
@@ -235,11 +242,7 @@ export default function CollectionPage() {
   // with no Scryfall ID in the CSV only ever has a by-name entry to find.
   const resolveCard = (card) => imageMap.byId[card.scryfallId] ?? imageMap.byName[card.name]
 
-  const toggleColor = (colorId) => {
-    setSelectedColors(prev =>
-      prev.includes(colorId) ? prev.filter(c => c !== colorId) : [...prev, colorId]
-    )
-  }
+  const toggleColor = (color) => change({ colors: filters.colors.includes(color) ? filters.colors.filter(other => other !== color) : [...filters.colors, color] })
 
   const reservedCount = useMemo(
     () => new Set((collection?.cards || []).filter(c => resolveCard(c)?.reserved).map(c => c.name)).size,
@@ -255,6 +258,7 @@ export default function CollectionPage() {
 
   const visibleCards = useMemo(() => {
     if (!collection?.cards) return []
+    const { text: textSearch, colors: selectedColors, type: selectedType, availability, reserved: reservedOnly, commanders: commandersOnly, binder: selectedBinder, minQuantity, minPrice, maxPrice, minCmc, maxCmc } = filters
 
     let result = collection.cards
 
@@ -327,329 +331,145 @@ export default function CollectionPage() {
     }
 
     return result
-  }, [collection, search, textSearch, selectedColors, selectedType, availability, reservedOnly, commandersOnly, selectedBinder, minQuantity, minPrice, maxPrice, minCmc, maxCmc, sortBy, imageMap])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [collection, search, filters, sortBy, imageMap])
+  const { shown, more } = useMoreOnScroll(visibleCards)
 
   if (!collection) {
     return (
-      <div className="max-w-2xl mx-auto">
-        <h1>🗂️ Meine Sammlung</h1>
-        <div className="card">
-          <p className="text-cmd-muted mb-4">Noch keine Sammlung hochgeladen.</p>
-          <button onClick={() => navigate('/upload')} className="btn-primary">
-            Zum Upload
-          </button>
-        </div>
+      <div className="page empty max-w-3xl mx-auto">
+        <h1>Deine Sammlung ist noch leer</h1>
+        <p>Lies deine Karten aus ManaBox ein, dann findest du hier jede davon wieder und siehst, in welchem Ordner oder Deck sie steckt.</p>
+        <button type="button" onClick={() => navigate('/upload')} className="btn-primary">Sammlung hochladen</button>
       </div>
     )
   }
 
+  const active = activeFilters(filters)
+  const copies = visibleCards.reduce((sum, card) => sum + (card.quantity || 1), 0)
+  const everything = !search.trim() && !active.length
+  const number = (key, label, props = {}) => (
+    <input type="number" min="0" className="text-input" aria-label={label} placeholder={key.startsWith('min') ? 'von' : 'bis'} value={filters[key]} onChange={(event) => change({ [key]: event.target.value })} {...props} />
+  )
+
   return (
-    <div className="max-w-6xl mx-auto">
-      <h1>🗂️ {source === 'mine' ? 'Meine Sammlung' : `${collection.label}s Sammlung`}</h1>
-      <p className="text-cmd-muted mb-6">{collection.totalCards} Karten insgesamt</p>
+    <div className="page">
+      <h1>{source === 'mine' ? 'Deine Sammlung' : `Sammlung von ${collection.label}`}</h1>
 
-      {secondaryCollections.length > 0 && (
-        <div className="flex gap-2 mb-6 flex-wrap">
-          <button
-            onClick={() => setSource('mine')}
-            className="px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition-colors"
-            style={source === 'mine'
-              ? { backgroundColor: 'var(--color-accent)', color: 'var(--color-bg)' }
-              : { backgroundColor: 'var(--color-surface)', color: 'var(--color-text)', border: '1px solid var(--color-border)' }}
-          >
-            🗂️ Meine Sammlung
-          </button>
-          {secondaryCollections.map(col => (
-            <button
-              key={col.id}
-              onClick={() => setSource(col.id)}
-              className="px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition-colors"
-              style={source === col.id
-                ? { backgroundColor: 'var(--color-accent)', color: 'var(--color-bg)' }
-                : { backgroundColor: 'var(--color-surface)', color: 'var(--color-text)', border: '1px solid var(--color-border)' }}
-            >
-              👥 {col.label}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="find-bar">
+        <label className="field">
+          <Icon name="search" size={18} />
+          <span className="sr-only">Karte suchen</span>
+          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Kartenname" autoComplete="off" />
+        </label>
+        <button type="button" className="btn-secondary" aria-expanded={filtersOpen} aria-controls={filterPanel} onClick={() => setFiltersOpen(open => !open)}>
+          <Icon name="filter" size={18} />Filter{active.length > 0 ? ` (${active.length})` : ''}
+        </button>
+        <label className="find-sort">
+          <span>Reihenfolge</span>
+          <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
+            {Object.entries(PRICE_SORTS).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+        {secondaryCollections.length > 0 && (
+          <label className="find-sort">
+            <span>Sammlung</span>
+            <select value={source} onChange={(event) => { setSource(event.target.value); change({ binder: '' }) }}>
+              <option value="mine">Meine</option>
+              {secondaryCollections.map(entry => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+            </select>
+          </label>
+        )}
+      </div>
 
-      <div className="card mb-6">
-        <div className="grid sm:grid-cols-2 gap-3 mb-4">
-          <input
-            type="text"
-            placeholder="Kartenname…"
-            aria-label="Nach Kartenname suchen"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full text-fg rounded-xl p-3"
-            style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--border)' }}
-          />
-          <div>
-            <input
-              type="text"
-              placeholder='Kartentext enthält… (z. B. proliferate, "draw a card")'
-              aria-label="Nach Kartentext suchen"
-              value={textSearch}
-              onChange={(e) => setTextSearch(e.target.value)}
-              className="w-full text-fg rounded-xl p-3"
-              style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--border)' }}
-            />
-            {textSearch.trim() && (
-              <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>
-                Englischer Kartentext (Oracle){loadingImages ? ' – Kartendaten laden noch, die Treffer werden mehr' : ''}.
-              </p>
-            )}
+      <div id={filterPanel} className="filters" hidden={!filtersOpen}>
+        <div className="filter is-wide" role="group" aria-label="Farben">
+          <h2>Farben</h2>
+          <div className="stones">
+            {COLORS.map(color => <StoneButton key={color} color={color} pressed={filters.colors.includes(color)} onClick={() => toggleColor(color)} />)}
+            <button type="button" className="toggle" aria-pressed={filters.colors.includes('C')} onClick={() => toggleColor('C')}>Farblos</button>
           </div>
         </div>
-
-        <div className="flex flex-wrap gap-4 items-end">
-          <div>
-            <label className="text-xs text-cmd-muted block mb-2">Farbe</label>
-            <div className="flex gap-1">
-              {COLOR_OPTIONS.map(color => (
-                <button
-                  key={color.id}
-                  onClick={() => toggleColor(color.id)}
-                  className="w-8 h-8 rounded-full text-xs font-bold flex items-center justify-center transition"
-                  aria-pressed={selectedColors.includes(color.id)}
-                  style={{
-                    // Mana-symbol tint with dark ink (same as the editor's pips) — readable on
-                    // light and dark themes; a ring marks the selected colors.
-                    backgroundColor: `var(--pip-${color.id.toLowerCase()})`,
-                    color: 'var(--pip-ink)',
-                    opacity: selectedColors.length === 0 || selectedColors.includes(color.id) ? 1 : 0.55,
-                    boxShadow: selectedColors.includes(color.id)
-                      ? '0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-text)'
-                      : 'inset 0 0 0 1px rgba(0,0,0,0.18)'
-                  }}
-                >
-                  {color.id}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label className="text-xs text-cmd-muted block mb-2">Typ</label>
-            <select
-              value={selectedType}
-              onChange={(e) => setSelectedType(e.target.value)}
-              className="text-fg rounded-xl p-2 text-sm"
-              style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--border)' }}
-            >
-              <option value="">Alle Typen</option>
-              {TYPE_OPTIONS.map(type => (
-                <option key={type} value={type}>{type}</option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <span className="text-xs text-cmd-muted block mb-2">Commander</span>
-            <button
-              type="button"
-              onClick={() => setCommandersOnly(on => !on)}
-              aria-pressed={commandersOnly}
-              title="Legendäre Kreaturen, legendäre Vehicles/Spacecraft, Karten mit „can be your commander“ und Backgrounds"
-              className="text-sm px-3 min-h-[38px] whitespace-nowrap"
-              style={{
-                background: commandersOnly ? 'var(--color-accent)' : 'var(--color-surface)',
-                color: commandersOnly ? 'var(--color-bg)' : 'var(--color-text)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-sm)'
-              }}
-            >
-              {commandersOnly ? '✓ ' : ''}Mögliche Commander{commanderCount ? <span className="tabular-nums" style={{ opacity: 0.7 }}> ({commanderCount})</span> : null}
+        <label className="filter"><h2>Kartentyp</h2>
+          <select value={filters.type} onChange={(event) => change({ type: event.target.value })}>
+            <option value="">Alle</option>
+            {TYPE_OPTIONS.map(([type, label]) => <option key={type} value={type}>{label}</option>)}
+          </select>
+        </label>
+        <label className="filter"><h2>Verbaut</h2>
+          <select value={filters.availability} onChange={(event) => change({ availability: event.target.value })}>
+            <option value="all">Egal</option>
+            <option value="free">In keinem Deck</option>
+            <option value="built">In einem Deck</option>
+          </select>
+        </label>
+        <label className="filter"><h2>Ordner oder Deck</h2>
+          <select value={filters.binder} onChange={(event) => change({ binder: event.target.value })}>
+            <option value="">Alle</option>
+            {[['deck', 'Decks'], ['binder', 'Ordner']].map(([kind, label]) => {
+              const entries = binderOptions.filter(([, type]) => (type === 'deck') === (kind === 'deck'))
+              return entries.length > 0 && <optgroup key={kind} label={label}>{entries.map(([name]) => <option key={name} value={name}>{name}</option>)}</optgroup>
+            })}
+          </select>
+        </label>
+        <label className="filter is-wide"><h2>Englischer Kartentext</h2>
+          <input type="text" className="text-input" placeholder='z. B. proliferate oder "draw a card"' value={filters.text} onChange={(event) => change({ text: event.target.value })} />
+          {filters.text.trim() && loadingImages && <p>Die Kartentexte laden noch, es werden mehr Treffer.</p>}
+        </label>
+        <div className="filter" role="group" aria-label="Manawert"><h2>Manawert</h2><div className="range">{number('minCmc', 'Manawert von')}{number('maxCmc', 'Manawert bis')}</div></div>
+        <div className="filter" role="group" aria-label="Preis in Euro"><h2>Preis in Euro</h2><div className="range">{number('minPrice', 'Preis von', { step: 0.5 })}{number('maxPrice', 'Preis bis', { step: 0.5 })}</div></div>
+        <label className="filter"><h2>Stückzahl ab</h2>{number('minQuantity', 'Mindestens so viele Exemplare', { min: 1, placeholder: '1' })}</label>
+        <div className="filter is-wide">
+          <h2>Nur bestimmte Karten</h2>
+          <div className="toggles">
+            <button type="button" className="toggle" aria-pressed={filters.commanders} onClick={() => change({ commanders: !filters.commanders })} title="Legendäre Kreaturen und andere Karten, die ein Deck anführen dürfen">
+              Mögliche Commander{commanderCount > 0 && <span>{formatNumber(commanderCount)}</span>}
+            </button>
+            <button type="button" className="toggle" aria-pressed={filters.reserved} onClick={() => change({ reserved: !filters.reserved })} title="Diese Karten druckt Wizards nie wieder nach">
+              Reserved List{reservedCount > 0 && <span>{formatNumber(reservedCount)}</span>}
             </button>
           </div>
-
-          <div>
-            <span className="text-xs text-cmd-muted block mb-2">Reserved List</span>
-            <button
-              type="button"
-              onClick={() => setReservedOnly(on => !on)}
-              aria-pressed={reservedOnly}
-              title="Nur Karten der Reserved List – Wizards druckt sie nie wieder nach"
-              className="text-sm px-3 min-h-[38px] whitespace-nowrap"
-              style={{
-                background: reservedOnly ? 'var(--color-accent)' : 'var(--color-surface)',
-                color: reservedOnly ? 'var(--color-bg)' : 'var(--color-text)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-sm)'
-              }}
-            >
-              {reservedOnly ? '✓ ' : ''}Nur Reserved List{reservedCount ? <span className="tabular-nums" style={{ opacity: 0.7 }}> ({reservedCount})</span> : null}
-            </button>
-          </div>
-
-          <div>
-            <label className="text-xs text-cmd-muted block mb-2">Verfügbarkeit</label>
-            <select
-              value={availability}
-              onChange={(e) => setAvailability(e.target.value)}
-              className="text-fg rounded-xl p-2 text-sm"
-              style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--border)' }}
-            >
-              <option value="all">Alle</option>
-              <option value="free">Frei verfügbar</option>
-              <option value="built">Eingebaut (in Deck)</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="text-xs text-cmd-muted block mb-2">Ordner / Deck</label>
-            <select
-              value={selectedBinder}
-              onChange={(e) => setSelectedBinder(e.target.value)}
-              className="text-fg rounded-xl p-2 text-sm max-w-[180px]"
-              style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--border)' }}
-            >
-              <option value="">Alle</option>
-              {binderOptions.map(([name, type]) => (
-                <option key={name} value={name}>{type === 'deck' ? '🃏' : '📁'} {name}</option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="text-xs text-cmd-muted block mb-2">Min. Anzahl</label>
-            <input
-              type="number"
-              min="1"
-              placeholder="1"
-              value={minQuantity}
-              onChange={(e) => setMinQuantity(e.target.value)}
-              className="w-24 text-fg rounded-xl p-2 text-sm"
-              style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--border)' }}
-            />
-          </div>
-
-          <div>
-            <label className="text-xs text-cmd-muted block mb-2">Preis (€)</label>
-            <div className="flex items-center gap-1">
-              <input
-                type="number"
-                min="0"
-                step="0.5"
-                placeholder="min"
-                value={minPrice}
-                onChange={(e) => setMinPrice(e.target.value)}
-                className="w-20 text-fg rounded-xl p-2 text-sm"
-                style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--border)' }}
-              />
-              <span className="text-cmd-muted text-xs">–</span>
-              <input
-                type="number"
-                min="0"
-                step="0.5"
-                placeholder="max"
-                value={maxPrice}
-                onChange={(e) => setMaxPrice(e.target.value)}
-                className="w-20 text-fg rounded-xl p-2 text-sm"
-                style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--border)' }}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="text-xs text-cmd-muted block mb-2">CMC</label>
-            <div className="flex items-center gap-1">
-              <input
-                type="number"
-                min="0"
-                placeholder="min"
-                value={minCmc}
-                onChange={(e) => setMinCmc(e.target.value)}
-                className="w-16 text-fg rounded-xl p-2 text-sm"
-                style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--border)' }}
-              />
-              <span className="text-cmd-muted text-xs">–</span>
-              <input
-                type="number"
-                min="0"
-                placeholder="max"
-                value={maxCmc}
-                onChange={(e) => setMaxCmc(e.target.value)}
-                className="w-16 text-fg rounded-xl p-2 text-sm"
-                style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--border)' }}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="text-xs text-cmd-muted block mb-2">Sortieren</label>
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="text-fg rounded-xl p-2 text-sm"
-              style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--border)' }}
-            >
-              {Object.entries(PRICE_SORTS).map(([key, { label }]) => (
-                <option key={key} value={key}>{label}</option>
-              ))}
-            </select>
-          </div>
-
-          {(selectedColors.length > 0 || selectedType || availability !== 'all' || reservedOnly || selectedBinder || minQuantity || minPrice || maxPrice || minCmc || maxCmc || sortBy !== 'none' || search || textSearch) && (
-            <button
-              onClick={() => {
-                setSearch('')
-                setTextSearch('')
-                setSelectedColors([])
-                setSelectedType('')
-                setAvailability('all')
-                setReservedOnly(false)
-                setSelectedBinder('')
-                setMinQuantity('')
-                setMinPrice('')
-                setMaxPrice('')
-                setMinCmc('')
-                setMaxCmc('')
-                setSortBy('none')
-              }}
-              className="btn-secondary text-xs px-4 py-2"
-            >
-              Filter zurücksetzen
-            </button>
-          )}
         </div>
       </div>
 
-      {loadingImages && (
-        <p className="text-cmd-muted text-sm mb-4">Lade Kartenbilder … (erscheinen nach und nach)</p>
-      )}
+      <div className="found" aria-live="polite">
+        <p>{everything ? `${formatCards(collection.totalCards)}` : `${formatCards(copies)} gefunden`}</p>
+        {active.map(entry => (
+          <button key={entry.label} type="button" className="chip" onClick={() => change(entry.reset)} aria-label={`Filter „${entry.label}“ entfernen`}>{entry.label}<Icon name="close" size={14} /></button>
+        ))}
+        {active.length > 1 && <button type="button" className="text-link" onClick={() => setFilters(NO_FILTERS)}>Alle entfernen</button>}
+      </div>
+
       {!loadingImages && missingCount > 0 && (
-        <p className="text-sm mb-4" style={{ color: 'var(--color-text-secondary)' }}>
-          Für {missingCount} {missingCount === 1 ? 'Karte' : 'Karten'} fehlen noch Bilder – Scryfall hat gebremst.
-          {!autoRetried ? ' Neuer Versuch in etwa einer Minute.' : ' '}
-          <button type="button" onClick={() => setRetryToken(t => t + 1)} className="underline ml-1" style={{ color: 'var(--u)' }}>
-            Jetzt erneut laden
-          </button>
+        <p className="found-note">
+          Für {formatCards(missingCount)} {missingCount === 1 ? 'fehlt' : 'fehlen'} noch Bild und Text, Scryfall hat gebremst.{!autoRetried && ' Neuer Versuch in etwa einer Minute.'}{' '}
+          <button type="button" onClick={() => setRetryToken(t => t + 1)} className="text-link">Jetzt laden</button>
         </p>
       )}
 
-      <p className="text-cmd-muted text-sm mb-4">{visibleCards.length} Karten</p>
-
-      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
-        {visibleCards.map((card, index) => {
-          const resolved = resolveCard(card)
-          return (
-            <CardTile
-              key={`${card.scryfallId || card.name}-${index}`}
-              size="small"
-              onClick={() => setModalIndex(index)}
-              card={{
-                name: card.name,
-                image: resolved?.image,
-                colors: resolved?.colors,
-                eur: card.purchasePrice,
-                deckBadge: card.binderType === 'deck' ? card.binderName : null
-              }}
-            />
-          )
-        })}
-      </div>
+      {visibleCards.length === 0 ? (
+        <div className="empty">
+          <p>{loadingImages && active.length ? 'Noch kein Treffer, die Kartendaten laden noch.' : `Keine Karte passt${search.trim() ? ` zu „${search.trim()}“` : ''}${active.length ? ' mit diesen Filtern' : ''}.`}</p>
+          <button type="button" className="btn-secondary" onClick={() => { setSearch(''); setFilters(NO_FILTERS) }}>Alle Karten zeigen</button>
+        </div>
+      ) : (
+        <ul className="card-grid">
+          {visibleCards.slice(0, shown).map((card, index) => {
+            const resolved = resolveCard(card)
+            const inDeck = card.binderType === 'deck'
+            return (
+              <li key={`${card.scryfallId || card.name}-${index}`}>
+                <button type="button" className="deck-card" onClick={() => setModalIndex(index)} aria-label={`${card.quantity > 1 ? `${card.quantity} ` : ''}${card.name}${inDeck ? `, im Deck ${card.binderName}` : ''}`}>
+                  {resolved?.image ? <CardImage name={card.name} src={resolved.image} alt="" loading="lazy" /> : <span>{card.name}</span>}
+                  {card.quantity > 1 && <strong>{card.quantity}×</strong>}
+                </button>
+                <p>{formatEuro(card.purchasePrice)}{inDeck && <span title={card.binderName}>{card.binderName}</span>}</p>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <div ref={more} />
 
       {modalIndex !== null && visibleCards[modalIndex] && (
         <CardModal

@@ -2,11 +2,16 @@
 // app to "In Produktion" (lets anyone with a Google account log in, not just explicitly
 // added test users). Describes what this app actually does with data, honestly and in plain
 // language — this is a small hobby project, not a reviewed legal document.
+// Changed with the text, not with the calendar.
+const UPDATED = '30. Dezember 2026'
+// Where people reach the operator. While empty the page says so instead of showing a made-up address.
+const CONTACT = ''
+
 export default function PrivacyPage() {
   return (
     <div className="max-w-3xl mx-auto">
       <h1>Datenschutzerklärung</h1>
-      <p className="text-cmd-muted text-sm mb-8">Stand: {new Date().toLocaleDateString('de-DE')}</p>
+      <p className="text-cmd-muted text-sm mb-8">Stand: {UPDATED}</p>
 
       <div className="card mb-6 space-y-3">
         <h2 className="text-lg font-bold">Über dieses Projekt</h2>
@@ -20,11 +25,10 @@ export default function PrivacyPage() {
       <div className="card mb-6 space-y-3">
         <h2 className="text-lg font-bold">Verantwortlicher</h2>
         <p className="text-fg-2 leading-relaxed">
-          Diese App wird von einer Privatperson betrieben. Bei Fragen zum Datenschutz oder zur Löschung
-          deiner Daten erreichst du den Betreiber unter:{' '}
-          <a href="mailto:DEINE-KONTAKT-EMAIL@example.com" style={{ color: 'var(--u)' }} className="underline">
-            DEINE-KONTAKT-EMAIL@example.com
-          </a>
+          Diese App wird von einer Privatperson betrieben.{' '}
+          {CONTACT
+            ? <>Bei Fragen zum Datenschutz oder zur Löschung deiner Daten erreichst du den Betreiber unter <a href={`mailto:${CONTACT}`} className="underline">{CONTACT}</a>.</>
+            : 'Die Kontaktadresse für Fragen zum Datenschutz und zur Löschung deiner Daten wird hier noch ergänzt.'}
         </p>
       </div>
 

@@ -5,9 +5,12 @@ import { aiFetch, isClaudeActive, getClaudeModelLabel, getBridgeTarget } from '.
 
 const HISTORY_LIMIT = 10
 
-// `floatingBottom` (px) lifts the floating button/panel above a page's own bottom bar.
-export default function ChatWidget({ commander, cards, onAction, contextNote, embedded = false, collectionSampleNames, bulkBuild = false, onReply, autoSendMessage, autoSendBuildSpec, floatingBottom = 24 }) {
-  const [open, setOpen] = useState(embedded)
+// `floatingBottom` lifts the floating button/panel above a page's own bottom bar. With `open` and
+// `onOpenChange` the page opens it from a button of its own, and there is no floating one.
+export default function ChatWidget({ commander, cards, onAction, contextNote, embedded = false, collectionSampleNames, bulkBuild = false, onReply, autoSendMessage, autoSendBuildSpec, floatingBottom = 'calc(24px + var(--tabbar-h, 0px))', open: openFromPage, onOpenChange }) {
+  const [ownOpen, setOwnOpen] = useState(embedded)
+  const open = openFromPage ?? ownOpen
+  const setOpen = onOpenChange || setOwnOpen
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
@@ -105,6 +108,7 @@ export default function ChatWidget({ commander, cards, onAction, contextNote, em
     }
   }
 
+  if (!open && onOpenChange) return null
   if (!open) {
     return (
       <button
@@ -121,7 +125,7 @@ export default function ChatWidget({ commander, cards, onAction, contextNote, em
 
   return (
     <div
-      className={embedded ? 'flex flex-col rounded-2xl overflow-hidden' : 'fixed right-6 z-[90] flex flex-col rounded-2xl overflow-hidden'}
+      className={embedded ? 'flex flex-col rounded-2xl overflow-hidden' : 'fixed right-3 sm:right-6 z-[90] flex flex-col rounded-2xl overflow-hidden'}
       style={embedded
         ? {
           width: '100%',
@@ -148,7 +152,7 @@ export default function ChatWidget({ commander, cards, onAction, contextNote, em
           {embedded ? 'Deck bauen' : 'Schnellhilfe'}
         </div>
         {!embedded && (
-          <button onClick={() => setOpen(false)} className="text-cmd-muted hover:text-fg text-lg leading-none">✕</button>
+          <button type="button" onClick={() => setOpen(false)} className="tool -my-2 -mr-3" aria-label="Schnellhilfe schließen"><Icon name="close" size={18} /></button>
         )}
       </div>
 
@@ -168,7 +172,7 @@ export default function ChatWidget({ commander, cards, onAction, contextNote, em
             <div
               className="rounded-xl px-3 py-2 text-sm leading-snug max-w-[85%] whitespace-pre-wrap"
               style={m.role === 'user'
-                ? { backgroundColor: 'var(--u)', color: '#000' }
+                ? { backgroundColor: 'var(--color-accent-light)', color: 'var(--color-text)' }
                 : { backgroundColor: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)' }}
             >
               {m.text}
@@ -180,7 +184,7 @@ export default function ChatWidget({ commander, cards, onAction, contextNote, em
           <div className="flex justify-start">
             <div className="rounded-xl px-3 py-2 text-sm text-cmd-muted" style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}>
               {bulkBuild ? '…baut Kartenladung auf, kann etwas dauern' : '…denkt nach'}
-              {isClaudeActive() && ` (🧠 Claude ${getClaudeModelLabel()} prüft Karten, bis zu einigen Minuten)`}
+              {isClaudeActive() && ` (Claude ${getClaudeModelLabel()} prüft Karten, bis zu einigen Minuten)`}
               {isClaudeActive() && (
                 <span className="block text-xs mt-0.5">
                   Läuft auf {getBridgeTarget() === 'remote' ? 'deinem PC' : 'diesem PC'} · <span className="tabular-nums">{waitedLabel}</span> · du kannst schon weiterschreiben
@@ -224,8 +228,9 @@ export default function ChatWidget({ commander, cards, onAction, contextNote, em
           disabled={!input.trim() || Boolean(loading && queued)}
           className="btn-primary px-4 text-sm"
           title={loading ? 'Wird nach der laufenden Antwort gesendet' : 'Senden'}
+          aria-label="Senden"
         >
-          {loading ? '⏳' : '➤'}
+          <Icon name={loading ? 'clock' : 'arrow'} size={18} />
         </button>
       </div>
     </div>

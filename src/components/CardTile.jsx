@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import CardImage from './CardImage'
+import { useDialog } from '../hooks/useDialog'
+import { formatEuro } from '../lib/format'
 
 const COLOR_VARS = {
   W: 'var(--w)',
@@ -18,6 +20,7 @@ function parseColorLetters(colors) {
 }
 
 export function CardZoomModal({ card, letters = [], onClose }) {
+  const box = useDialog(onClose)
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center p-4"
@@ -25,7 +28,12 @@ export function CardZoomModal({ card, letters = [], onClose }) {
       onClick={onClose}
     >
       <div
-        className="rounded-2xl overflow-hidden max-w-sm w-full"
+        ref={box}
+        role="dialog"
+        aria-modal="true"
+        aria-label={card.name}
+        tabIndex={-1}
+        className="overflow-y-auto max-w-sm w-full max-h-full"
         style={{ backgroundColor: 'var(--surface-solid)', border: '1px solid var(--border)' }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -49,7 +57,7 @@ export function CardZoomModal({ card, letters = [], onClose }) {
           {card.strategy && <div className="text-xs text-cmd-muted mb-2">{card.strategy}</div>}
           {(card.estimatedCost || card.eur != null) && (
             <div className="font-semibold" style={{ color: 'var(--g)' }}>
-              {card.estimatedCost || `€${card.eur.toFixed(2)}`}
+              {card.estimatedCost || formatEuro(card.eur)}
             </div>
           )}
           <button onClick={onClose} className="btn-secondary w-full mt-4 text-sm">Schließen</button>
@@ -121,14 +129,14 @@ export default function CardTile({ card, onClick, size = 'default' }) {
 
       {(card.estimatedCost || card.eur != null) && (
         <div className={`font-semibold ${isSmall ? 'text-[11px]' : 'text-[11px]'}`} style={{ color: 'var(--g)' }}>
-          {card.estimatedCost || `€${card.eur.toFixed(2)}`}
+          {card.estimatedCost || formatEuro(card.eur)}
         </div>
       )}
 
       {/* Where an owned card is stored (ManaBox binder) — to pull it for the deck. */}
       {card.location && (
         <div className="text-[11px] mt-0.5 leading-snug break-words" style={{ color: 'var(--color-text-secondary)' }} title={`Ablageort: ${card.location}`}>
-          📍 {card.location}
+          Liegt in {card.location}
         </div>
       )}
 
@@ -136,7 +144,7 @@ export default function CardTile({ card, onClick, size = 'default' }) {
           collection — purely informational, never affects ownership/availability elsewhere. */}
       {card.friendAvailability?.length > 0 && (
         <div className="text-[10px] mt-0.5 truncate" style={{ color: 'var(--u)' }} title={`Bei: ${card.friendAvailability.map(h => h.label).join(', ')}`}>
-          📦 bei {card.friendAvailability.map(h => h.label).join(', ')}
+          Bei {card.friendAvailability.map(h => h.label).join(', ')}
         </div>
       )}
     </div>

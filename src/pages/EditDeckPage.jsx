@@ -10,6 +10,8 @@ import { getDeckPreferences } from '../lib/deckPreferences'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { CardZoomModal } from '../components/CardTile'
 import ChatWidget from '../components/ChatWidget'
+import Icon from '../components/Icon'
+import { formatNumber } from '../lib/format'
 import { openSoloTable } from '../lib/table/solo'
 import DeckList, { DECK_VIEWS } from '../components/editor/DeckList'
 import CardSearch from '../components/editor/CardSearch'
@@ -608,6 +610,7 @@ export default function EditDeckPage(embeddedState) {
     else downloadTextFile(`${base}.txt`, buildDecklistText(rows), 'text/plain')
   }
 
+  const [chatOpen, setChatOpen] = useState(false)
   const goBack = () => (onBack ? onBack() : navigate(-1))
 
   const shoppingCount = shoppingList.reduce((sum, c) => sum + c.missingCount, 0)
@@ -895,12 +898,12 @@ export default function EditDeckPage(embeddedState) {
             </div>
             <div className="hidden sm:block">
               <dt className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>Wert</dt>
-              <dd className="m-0 font-semibold tabular-nums" style={{ color: 'var(--color-text)' }}>€{deckTotal.toFixed(0)}</dd>
+              <dd className="m-0 font-semibold tabular-nums" style={{ color: 'var(--color-text)' }}>{formatNumber(Math.round(deckTotal))} €</dd>
             </div>
             {shoppingCount > 0 && (
               <div title={`${shoppingCount} ${shoppingCount === 1 ? 'Karte fehlt' : 'Karten fehlen'} in deiner Sammlung`}>
                 <dt className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>Zukauf</dt>
-                <dd className="m-0 font-semibold tabular-nums" style={{ color: 'var(--r)' }}>€{shoppingTotal.toFixed(0)}</dd>
+                <dd className="m-0 font-semibold tabular-nums" style={{ color: 'var(--r)' }}>{formatNumber(Math.round(shoppingTotal))} €</dd>
               </div>
             )}
           </dl>
@@ -955,11 +958,13 @@ export default function EditDeckPage(embeddedState) {
       {!isDesktop && (
         <nav
           className="fixed inset-x-0 z-40 grid gap-2 px-3 py-3"
-          style={{ bottom: 'var(--tabbar-h)', gridTemplateColumns: `repeat(${actionButtons.length}, minmax(0, 1fr))`, background: 'var(--color-bg)', borderTop: '1px solid var(--color-border)' }}
+          style={{ bottom: 'var(--tabbar-h)', gridTemplateColumns: `44px 44px repeat(${actionButtons.length - 1}, minmax(0, 1fr))`, background: 'var(--color-bg)', borderTop: '1px solid var(--color-border)' }}
           aria-label="Deck-Aktionen"
         >
-          {actionButtons.map(action => (
-            <button key={action.label} onClick={action.onClick} disabled={action.disabled} className={`${action.className} text-xs px-2 py-2.5`}>
+          <button type="button" onClick={goBack} className="tool" aria-label="Zurück"><Icon name="arrow" size={22} className="rotate-180" /></button>
+          <button type="button" onClick={() => setChatOpen(open => !open)} className="tool" aria-expanded={chatOpen} aria-label="Schnellhilfe"><Icon name="chat" size={22} /></button>
+          {actionButtons.slice(1).map(action => (
+            <button key={action.label} onClick={action.onClick} disabled={action.disabled} className={`${action.className} text-sm px-2 min-h-[44px]`}>
               {action.mobileLabel || action.label}
             </button>
           ))}
@@ -990,7 +995,7 @@ export default function EditDeckPage(embeddedState) {
         onAction={handleChatAction}
         collectionSampleNames={availableCardNames}
         onReply={setStrategyNote}
-        floatingBottom={isDesktop ? 24 : 'calc(84px + var(--tabbar-h))'}
+        {...(isDesktop ? {} : { open: chatOpen, onOpenChange: setChatOpen, floatingBottom: 'calc(84px + var(--tabbar-h))' })}
       />
     </div>
   )

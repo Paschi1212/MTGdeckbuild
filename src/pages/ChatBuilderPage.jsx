@@ -194,14 +194,14 @@ export default function ChatBuilderPage({ initialCommander, initialMessage, init
     <div className="max-w-6xl mx-auto">
       <div className="flex items-start justify-between gap-4 mb-6">
         <div>
-          <h1 className="mb-1">🤖 Deck per Chat bauen</h1>
+          <h1 className="mb-1">Deck im Gespräch bauen</h1>
           <p className="text-cmd-muted">
             Beschreib einfach, was du spielen willst — der Assistent schlägt einen Commander vor und baut mit dir zusammen die Kartenliste auf. Kein Formular, nur Gespräch.
           </p>
         </div>
         {(cards.length > 0 || commander) && (
           <button onClick={handleReset} className="btn-secondary text-xs px-3 py-2 whitespace-nowrap flex-shrink-0">
-            🔄 Neu anfangen
+            Neu anfangen
           </button>
         )}
       </div>
@@ -214,7 +214,7 @@ export default function ChatBuilderPage({ initialCommander, initialMessage, init
             onChange={(e) => setPreferCollection(e.target.checked)}
             className="w-4 h-4"
           />
-          🎯 Meine Sammlung bevorzugen (nur wenn es zur Strategie passt)
+          Meine Sammlung bevorzugen (nur wenn es zur Strategie passt)
         </label>
       )}
 
@@ -239,7 +239,7 @@ export default function ChatBuilderPage({ initialCommander, initialMessage, init
           {!collection && (
             <div className="card" style={{ borderColor: 'var(--u)' }}>
               <p className="text-sm text-cmd-muted">
-                💡 Noch keine Sammlung hochgeladen — der Assistent schlägt dann Karten unabhängig davon vor, was du besitzt.{' '}
+                Noch keine Sammlung hochgeladen — der Assistent schlägt dann Karten unabhängig davon vor, was du besitzt.{' '}
                 <button onClick={() => navigate('/upload')} className="underline" style={{ color: 'var(--u)' }}>
                   Zum Upload
                 </button>

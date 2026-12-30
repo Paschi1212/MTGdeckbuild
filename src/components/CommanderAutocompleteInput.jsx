@@ -4,7 +4,7 @@ import { useState, useMemo } from 'react'
 // it inconsistently (prefix-only in some, ignored entirely in others) and its popup can't
 // be themed to match the app's dark UI — reports were "suggestions don't show up at all".
 // A small controlled dropdown guarantees consistent, substring, case-insensitive matching.
-export default function CommanderAutocompleteInput({ value, onChange, onSubmit, cardNames, placeholder, className }) {
+export default function CommanderAutocompleteInput({ value, onChange, onSubmit, cardNames, placeholder, className, label }) {
   const [open, setOpen] = useState(false)
 
   const matches = useMemo(() => {
@@ -26,6 +26,7 @@ export default function CommanderAutocompleteInput({ value, onChange, onSubmit, 
           if (e.key === 'Escape') setOpen(false)
         }}
         placeholder={placeholder}
+        aria-label={label}
         className={className}
         style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--border)' }}
       />

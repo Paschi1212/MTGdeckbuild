@@ -58,6 +58,7 @@ export default function TablePage({ user }) {
   const own = useMemo(() => loadOwnDecks(), [])
   // Friends' decks — playable at the practice table too.
   const [friendsDecks, setFriendsDecks] = useState([])
+  const practiceDecks = useMemo(() => [...own.decks, ...friendsDecks], [own, friendsDecks])
   useEffect(() => { fetchBorrowedDecks().then(setFriendsDecks) }, [])
 
   const createLobby = (event) => {
@@ -181,7 +182,7 @@ export default function TablePage({ user }) {
           </label>
           <button type="submit" className="btn-primary w-full min-h-[44px]" disabled={!user.playerId}>Lobby öffnen</button>
         </form>
-        <PracticeSetup decks={[...own.decks, ...friendsDecks]} />
+        <PracticeSetup decks={practiceDecks} />
         {/* Own project (../Regeltisch), served as finished files from public/regeltisch. */}
         <section className="card space-y-3">
           <h2 className="text-lg font-bold">MTG Commander Arena</h2>

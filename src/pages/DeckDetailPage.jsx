@@ -1,31 +1,31 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
-import CardTile from '../components/CardTile'
 import { loadCollection, getCardsForBinder, getAvailableCardNames } from '../lib/collection'
 import { getCommanderOverride, setCommanderOverride } from '../lib/commanderOverrides'
 import { getDeckPreferences, setDeckPreferences } from '../lib/deckPreferences'
 import { getSavedAudit, setSavedAudit } from '../lib/deckAudit'
-import CommanderAutocompleteInput from '../components/CommanderAutocompleteInput'
+import DeckHead from '../components/deck/DeckHead'
+import DeckCards from '../components/deck/DeckCards'
+import DeckSettings from '../components/deck/DeckSettings'
 import DeckAuditPage from './DeckAuditPage'
 import { getPendingAiJob, cancelAiJob } from '../lib/aiMode'
 import EditDeckPage from './EditDeckPage'
-import DeckLockCard from '../components/DeckLockCard'
-import CommanderColors from '../components/CommanderColors'
 import { getAppDeck, removeAppDeck } from '../lib/appDecks'
 import { saveDraftDeck, draftStorageKey } from '../lib/draftDecks'
 import { deckKey, rememberDeck } from '../lib/recentDecks'
 import { guessCommander } from '../lib/guessCommander'
+import { openSoloTable } from '../lib/table/solo'
+import { useCardInfo } from '../hooks/useCardInfo'
 
 // Was 150 — far too small to let the AI actually consider "which of my cards would fit" for
 // a real collection (observed live: ~2790 unique priced cards, only the first 150 in
 // arbitrary CSV order were ever shown to it). Raised to cover realistically every collection
 // while still bounding worst-case prompt size for a pathologically huge one.
 const SAMPLE_CARD_LIMIT = 2000
-const POWER_LEVELS = ['Casual', 'Semi-Casual', 'Semi-Competitive', 'Competitive']
 const TABS = [
-  { id: 'overview', label: '🃏 Übersicht' },
-  { id: 'analyse', label: '📊 Analyse' },
-  { id: 'editor', label: '✏️ Editor' }
+  { id: 'overview', label: 'Karten' },
+  { id: 'analyse', label: 'Analyse' },
+  { id: 'editor', label: 'Bearbeiten' }
 ]
 
 export default function DeckDetailPage() {
@@ -36,12 +36,8 @@ export default function DeckDetailPage() {
   useEffect(() => rememberDeck(deckKey(deckName)), [deckName])
 
   const [collection] = useState(loadCollection)
-  const [imageMap, setImageMap] = useState({})
-  const [loadingImages, setLoadingImages] = useState(true)
   const initialOverride = getCommanderOverride(deckName)
   const [commander, setCommander] = useState(initialOverride)
-  // A saved override is authoritative — skip the auto-guess entirely once one exists.
-  const [commanderInitialized, setCommanderInitialized] = useState(!!initialOverride)
   const [savedOverride, setSavedOverride] = useState(initialOverride)
   // "Weak card" means something different in a Casual precon upgrade than in a
   // Competitive/cEDH list — remembered per deck so it's set once, not re-picked every audit.
@@ -92,37 +88,8 @@ export default function DeckDetailPage() {
 
   const deckCards = useMemo(() => getCardsForBinder(collection, deckName), [collection, deckName])
 
-  useEffect(() => {
-    if (deckCards.length === 0) {
-      setLoadingImages(false)
-      return
-    }
-
-    const ids = [...new Set(deckCards.map(c => c.scryfallId).filter(Boolean))]
-    if (ids.length === 0) {
-      setLoadingImages(false)
-      return
-    }
-
-    fetch('/.netlify/functions/get-card-price', {
-      method: 'POST',
-      body: JSON.stringify({ ids })
-    })
-      .then(res => (res.ok ? res.json() : {}))
-      .then(setImageMap)
-      .catch(() => {})
-      .finally(() => setLoadingImages(false))
-  }, [deckCards])
-
-  const [nameImages, setNameImages] = useState({})
-  useEffect(() => {
-    const names = [...new Set(deckCards.filter(c => !c.scryfallId).map(c => c.name))]
-    if (!names.length) return
-    fetch('/.netlify/functions/get-card-price', { method: 'POST', body: JSON.stringify({ names }) })
-      .then(res => (res.ok ? res.json() : {}))
-      .then(setNameImages)
-      .catch(() => {})
-  }, [deckCards])
+  const cards = useMemo(() => deckCards.map(card => ({ name: card.name, count: card.quantity || 1, scryfallId: card.scryfallId || '', price: card.purchasePrice || 0, missing: card.missing })), [deckCards])
+  const { infoOf, ready } = useCardInfo(cards)
 
   // Taken over from a draft (not a ManaBox deck): it can go back to being a draft.
   const appDeck = getAppDeck(deckName)
@@ -143,12 +110,14 @@ export default function DeckDetailPage() {
     navigate('/decks', { state: { tab: 'drafts' } })
   }
 
+  // Nobody named a commander yet: the likely one, read from the cards.
   useEffect(() => {
-    if (!commanderInitialized && Object.keys(imageMap).length > 0) {
-      setCommander(guessCommander(deckCards, card => imageMap[card.scryfallId], deckName))
-      setCommanderInitialized(true)
-    }
-  }, [imageMap, commanderInitialized, deckCards])
+    if (ready && !commanderRef.current.trim()) setCommander(guessCommander(cards, infoOf, deckName))
+  }, [ready, cards, infoOf, deckName])
+  const inDeck = cards.find(card => sameName(card.name, commander) || sameName(card.name.split(' // ')[0], commander))
+  const elsewhere = useCardInfo(useMemo(() => (commander && !inDeck ? [{ name: commander }] : []), [commander, inDeck]))
+  const leader = commander ? (inDeck ? infoOf(inDeck) : elsewhere.infoOf({ name: commander })) : null
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   // A new commander makes analyses still running for the old one worthless: stop them on the PC.
   const saveCommander = (name) => {
@@ -159,7 +128,10 @@ export default function DeckDetailPage() {
     setCommanderOverride(deckName, name)
     setSavedOverride(name)
   }
-  const handleSaveCommander = () => saveCommander(commander.trim())
+  const chooseCommander = (name) => {
+    setCommander(name)
+    saveCommander(name)
+  }
 
   // Available (not already committed to a DIFFERENT deck) and not already in this one — don't
   // suggest adding a card that's either already here or physically used elsewhere.
@@ -183,143 +155,57 @@ export default function DeckDetailPage() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto">
-      <h1>🃏 {deckName}</h1>
-      {/* deckCards.length counts distinct rows, not physical copies — a row for "7x Forest"
-          is one row but 7 cards, so the displayed size undercounted decks with stacked basics. */}
-      <p className="text-cmd-muted mb-6">{deckCards.reduce((sum, c) => sum + c.quantity, 0)} Karten</p>
-
-      <div className="flex gap-2 mb-6 flex-wrap">
+    <div className="page">
+      <div className="section-tabs" role="tablist" aria-label="Deck">
         {TABS.map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className="px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors"
-            style={activeTab === tab.id
-              ? { backgroundColor: 'var(--color-accent)', color: 'var(--color-bg)' }
-              : { backgroundColor: 'var(--color-surface)', color: 'var(--color-text)', border: '1px solid var(--color-border)' }}
-          >
-            {tab.label}
-          </button>
+          <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}>{tab.label}</button>
         ))}
+        {activeTab !== 'overview' && <span className="section-name">{deckName}</span>}
       </div>
 
       {activeTab === 'overview' && (
         <>
-          <div className="card mb-6">
-            <label className="text-sm text-cmd-muted block mb-2">Commander (zur Analyse)</label>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <div className="flex-1">
-                <CommanderAutocompleteInput
-                  value={commander}
-                  onChange={setCommander}
-                  cardNames={collection?.uniqueCardNames || []}
-                  placeholder="z.B. Wrexial, the Pet-Devourer"
-                  className="w-full text-fg rounded-xl p-3"
-                />
-              </div>
-              <button
-                onClick={handleSaveCommander}
-                disabled={!commander.trim() || commander.trim() === savedOverride}
-                className="btn-secondary whitespace-nowrap"
-                title="Merkt diesen Commander dauerhaft für dieses Deck, statt ihn jedes Mal neu zu erraten"
-              >
-                {commander.trim() && commander.trim() === savedOverride ? '✓ Gemerkt' : '📌 Merken'}
-              </button>
-            </div>
-            <CommanderColors name={commander} />
-            {!savedOverride && commanderInitialized && (
-              <p className="text-xs text-cmd-muted mt-2">
-                Dies ist nur eine Schätzung (legendäre Kreatur, deren Farben das ganze Deck abdecken). Falls falsch: korrigieren und auf "Merken" klicken.
-              </p>
-            )}
-
-            <div className="mt-4 pt-4" style={{ borderTop: '1px solid var(--border)' }}>
-              <label className="text-sm text-cmd-muted block mb-2">Power Level (für die Analyse)</label>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                {POWER_LEVELS.map(level => (
-                  <button
-                    key={level}
-                    onClick={() => handlePowerLevelChange(level)}
-                    className={`p-2 text-sm transition ${
-                      powerLevel === level
-                        ? ''
-                        : 'text-cmd-muted hover:text-fg bg-[color:var(--surface)] border border-[color:var(--border)]'
-                    }`}
-                    style={powerLevel === level ? { backgroundColor: 'var(--color-accent)', color: 'var(--color-bg)' } : undefined}
-                  >
-                    {level}
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-cmd-muted mt-2">
-                Bestimmt, was "schwache Karte" bei der Analyse bedeutet — wird gespeichert.
-              </p>
-            </div>
-          </div>
-
+          <DeckHead
+            name={deckName}
+            commander={commander}
+            guessed={!savedOverride}
+            reading={!ready}
+            leader={leader}
+            cards={cards}
+            toBuy={missingCards.reduce((sum, card) => sum + card.quantity, 0)}
+            value={cards.reduce((sum, card) => sum + (card.price || infoOf(card)?.eur || 0) * card.count, 0)}
+            infoOf={infoOf}
+            ready={ready || cards.every(card => infoOf(card))}
+            onConfirm={() => saveCommander(commander)}
+            onSettings={() => setSettingsOpen(true)}
+            onTest={() => openSoloTable({ label: deckName, commander, cards: cards.filter(card => card !== inDeck).map(({ name, count, scryfallId }) => ({ name, count, scryfallId })) })}
+          />
           {rememberedStrategy && (
-            <div className="card mb-6" style={{ borderColor: 'var(--u)' }}>
-              <h2 className="text-lg font-bold mb-2" style={{ color: 'var(--u)' }}>🎯 Spielplan</h2>
-              <p className="text-sm text-fg-2 whitespace-pre-wrap leading-relaxed mb-3">{rememberedStrategy}</p>
-              <p className="text-xs text-cmd-muted">
-                {strategyByPlayer
-                  ? 'Von dir festgelegt — jede Analyse richtet sich danach. Zum Ändern: Tab "📊 Analyse" öffnen und dort auf "✏️ Korrigieren" klicken.'
-                  : 'Einschätzung der letzten Analyse — die nächste Analyse liest den Spielplan neu aus dem Deck. Soll er so bleiben: Tab "📊 Analyse" → "✏️ Korrigieren" → "Neu bewerten mit diesem Spielplan".'}
+            <details className="plan">
+              <summary>Spielplan <span>{strategyByPlayer ? 'von dir festgelegt' : 'aus der letzten Analyse'}</span></summary>
+              <p>{rememberedStrategy}</p>
+              <p>
+                {strategyByPlayer ? 'Jede Analyse richtet sich danach.' : 'Die nächste Analyse liest ihn neu aus den Karten, außer du legst ihn selbst fest.'}{' '}
+                <button type="button" className="text-link" onClick={() => setActiveTab('analyse')}>In der Analyse ändern</button>
               </p>
-            </div>
+            </details>
           )}
-
-          {appDeck && (
-            <div className="card mb-6">
-              <h2 className="text-lg font-bold mb-1">Aus einem Entwurf übernommen</h2>
-              <p className="text-sm text-fg-2 leading-relaxed mb-3">
-                Dieses Deck gibt es nur hier, nicht in ManaBox. Deine freien Exemplare gelten als darin verbaut.
-                Für ManaBox: Tab „✏️ Editor“ → „Exportieren“ → „CSV für ManaBox“ – sobald es dort mit gleichem Namen
-                existiert, zählt die ManaBox-Version.
-              </p>
-              {missingCards.length > 0 ? (
-                <p className="text-sm mb-3" style={{ color: 'var(--gold)' }}>
-                  Fehlen noch ({missingCards.reduce((sum, c) => sum + c.quantity, 0)}): {missingCards.map(c => (c.quantity > 1 ? `${c.quantity} ${c.name}` : c.name)).join(', ')}
-                </p>
-              ) : (
-                <p className="text-sm mb-3" style={{ color: 'var(--g)' }}>Alle Karten aus deiner Sammlung vorhanden.</p>
-              )}
-              <button type="button" onClick={backToDraft} className="btn-secondary text-sm px-4 min-h-[40px]">Wieder zum Entwurf machen</button>
-            </div>
-          )}
-
-          <DeckLockCard deckName={deckName} />
-
-          {loadingImages && (
-            <p className="text-cmd-muted text-sm mb-4">Lade Kartenbilder…</p>
-          )}
-
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
-            {deckCards.map((card, index) => {
-              const resolved = imageMap[card.scryfallId] || nameImages[card.name]
-              const tile = (
-                <CardTile
-                  key={`${card.scryfallId || card.name}-${index}`}
-                  size="small"
-                  card={{
-                    name: card.name,
-                    image: resolved?.image,
-                    colors: resolved?.colors ?? resolved?.colorIdentity,
-                    eur: card.purchasePrice || resolved?.eur
-                  }}
-                />
-              )
-              // Still missing (deck taken over from a draft): faded, with a note.
-              return card.missing ? (
-                <div key={`missing-${card.name}-${index}`} title="Fehlt in deiner Sammlung">
-                  <div style={{ opacity: 0.45 }}>{tile}</div>
-                  <p className="text-[11px] font-semibold mt-0.5" style={{ color: 'var(--gold)' }}>fehlt{card.quantity > 1 ? ` (${card.quantity}×)` : ''}</p>
-                </div>
-              ) : tile
-            })}
-          </div>
+          <DeckCards cards={cards} infoOf={infoOf} ready={ready} />
         </>
+      )}
+
+      {settingsOpen && (
+        <DeckSettings
+          deckName={deckName}
+          commander={commander}
+          remembered={savedOverride}
+          cardNames={collection?.uniqueCardNames || []}
+          powerLevel={powerLevel}
+          onCommander={chooseCommander}
+          onPowerLevel={handlePowerLevelChange}
+          onBackToDraft={appDeck ? backToDraft : undefined}
+          onClose={() => setSettingsOpen(false)}
+        />
       )}
 
       {activeTab === 'analyse' && (
@@ -338,10 +224,13 @@ export default function DeckDetailPage() {
               setActiveTab('editor')
             }}
             onBack={() => setActiveTab('overview')}
-            onChangeCommander={() => setActiveTab('overview')}
+            onChangeCommander={() => setSettingsOpen(true)}
           />
         ) : (
-          <p className="text-cmd-muted">Erst einen Commander im Tab "Übersicht" setzen (oder bestätigen), um analysieren zu können.</p>
+          <div className="empty">
+            <p>{ready ? 'Die Analyse braucht den Commander dieses Decks.' : 'Lese die Karten des Decks …'}</p>
+            {ready && <button type="button" className="btn-secondary" onClick={() => setSettingsOpen(true)}>Commander festlegen</button>}
+          </div>
         )
       )}
 

@@ -1,15 +1,24 @@
 import { useState, useEffect, useMemo } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
 import CardTile from '../components/CardTile'
+import ChatWidget from '../components/ChatWidget'
+import CommanderSearchInput from '../components/CommanderSearchInput'
+import Icon from '../components/Icon'
+import { COLORS, COLOR_NAMES, StoneButton } from '../components/LandStone'
+import ChatBuilderPage from './ChatBuilderPage'
 import { readApiError } from '../lib/apiError'
 import { aiFetch } from '../lib/aiMode'
-import ChatWidget from '../components/ChatWidget'
-import ChatBuilderPage from './ChatBuilderPage'
-import AnalyzePage from './AnalyzePage'
-import CommanderSearchInput from '../components/CommanderSearchInput'
 import { loadCollection, getAvailableCardNames } from '../lib/collection'
 import { loadCardData } from '../lib/cardData'
 import { canBeCommander } from '../lib/cardType'
+import { formatNumber } from '../lib/format'
+
+const POWER_LEVELS = [
+  ['Casual', 'Thema und Spaß vor Effizienz'],
+  ['Semi-Casual', 'fokussiert, aber fair'],
+  ['Semi-Competitive', 'stark, Tutoren und Combos erlaubt'],
+  ['Competitive', 'cEDH-nah, maximale Effizienz']
+]
 
 // Possible commanders the player owns (any binder or deck) — read from the card data cache,
 // with a time limit so a never-opened big collection doesn't hold up the suggestions.
@@ -33,12 +42,6 @@ async function ownedCommanders(collection, timeoutMs = 12000) {
   return [...found.values()]
 }
 
-const HUB_TABS = [
-  { id: 'find', label: '🔍 Commander finden' },
-  { id: 'chat', label: '🤖 Chat-Aufbau' },
-  { id: 'analyze', label: '📊 Analysieren' }
-]
-
 function buildCommanderSearchContextNote(preferences) {
   const parts = []
   if (preferences.colors.length) parts.push(`Farben: ${preferences.colors.join(', ')}`)
@@ -50,17 +53,60 @@ function buildCommanderSearchContextNote(preferences) {
   return `Der Nutzer sucht gerade einen passenden Commander (noch keiner gewählt).${prefsText} Hilf ihm bei der Wahl im Gespräch, schlage bei Bedarf konkrete, echte Commander-Namen mit kurzer Begründung vor — er trägt den Namen danach selbst im Formular/der Suche ein.`
 }
 
+/** One way forward inside a panel: what it is, what it gives, and the whole row leads there. */
+function Way({ title, children, onClick }) {
+  return (
+    <li>
+      <button type="button" onClick={onClick}>
+        <span><strong>{title}</strong>{children}</span>
+        <Icon name="arrow" size={18} />
+      </button>
+    </li>
+  )
+}
+
+/** The page's one question: is there a commander already? */
+function Start({ onBuild, onManual, go }) {
+  const [name, setName] = useState('')
+  const typed = name.trim()
+  return (
+    <>
+      <h1>Hast du schon einen Commander?</h1>
+      <div className="ways">
+        <section className="panel" aria-labelledby="way-known">
+          <h2 id="way-known">Ich habe einen Commander</h2>
+          <p>Nenne ihn und entscheide, wer die Karten aussucht.</p>
+          <CommanderSearchInput value={name} onChange={setName} onSubmit={() => typed && onBuild(typed)} placeholder="z. B. Magus Lucea Kane" label="Commander" className="w-full" />
+          <div className="acts">
+            <button type="button" className="btn-primary" disabled={!typed} onClick={() => onBuild(typed)}>Deck vorschlagen lassen</button>
+            <button type="button" className="btn-secondary" disabled={!typed} onClick={() => onManual(typed)}>Selbst zusammenstellen</button>
+          </div>
+        </section>
+        <section className="panel" aria-labelledby="way-find">
+          <h2 id="way-find">Hilf mir beim Finden</h2>
+          <ul className="way-list">
+            <Way title="Wünsche beschreiben" onClick={() => go('questionnaire')}>Farben, Idee und Budget nennen, passende Commander bekommen</Way>
+            <Way title="Themen durchstöbern" onClick={() => go('theme')}>Tokens, Voltron, Friedhof: sehen, wen andere dafür spielen</Way>
+            <Way title="Im Gespräch entwickeln" onClick={() => go('chat')}>Erzählen, was dir Spaß macht, und das Deck gemeinsam aufbauen</Way>
+          </ul>
+        </section>
+      </div>
+      <p className="ways-more">
+        <button type="button" className="text-link" onClick={() => onManual('')}>Leeres Deck ohne Commander öffnen</button>
+        <Link className="text-link" to="/decks">Vorhandenes Deck analysieren</Link>
+      </p>
+    </>
+  )
+}
+
 export default function CommanderSelectPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  // The questionnaire (StrategyPage) funnels its answers into the chat builder instead of a
-  // separate results page — arriving with that handoff state should land straight on the
-  // chat tab with the commander and a ready-to-send first message, not back on "Finden".
-  const [activeTab, setActiveTab] = useState(location.state?.activeTab || 'find')
-  const chatHandoff = location.state?.activeTab === 'chat'
-    ? { commander: location.state?.chatCommander, autoMessage: location.state?.chatAutoMessage, buildSpec: location.state?.chatBuildSpec, playerPlan: location.state?.playerPlan }
-    : null
-  const [step, setStep] = useState(location.state?.step || 'method') // method | questionnaire | search | manual | results | theme | themeResults
+  // Every step is its own entry in the browser's history: "back" goes one step back, and the menu's
+  // "Deck bauen" always leads to the start. The deck questionnaire (StrategyPage) arrives with
+  // activeTab 'chat': its answers go into the chat builder as a ready-to-send first message.
+  const step = location.state?.activeTab === 'chat' ? 'chat' : location.state?.step || 'start'
+  const go = (next) => navigate('/select-commander', { state: { step: next } })
   const [preferences, setPreferences] = useState({
     colors: location.state?.colors || [],
     // What the player wants to play, in their own words (no fixed play-style list).
@@ -68,69 +114,57 @@ export default function CommanderSelectPage() {
     budget: 500,
     powerLevel: 'Semi-Casual'
   })
+  const change = (part) => setPreferences(previous => ({ ...previous, ...part }))
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
   const [loadingNote, setLoadingNote] = useState('')
-  const [selectedCommander, setSelectedCommander] = useState(null)
-  const [searchCommanderInput, setSearchCommanderInput] = useState('')
-  const [directCommanderInput, setDirectCommanderInput] = useState('')
-  const [manualCommanderInput, setManualCommanderInput] = useState('')
+  const [error, setError] = useState('')
 
-  // EDHREC's full site-wide theme list (Tokens, Aristocrats, Voltron, ...) — loaded once,
-  // lazily, the first time the user actually opens the theme browser rather than on every
-  // page load. Real community deck counts instead of an AI-guessed suggestion.
+  // EDHREC's full site-wide theme list (Tokens, Aristocrats, Voltron, ...) — loaded once, when
+  // the theme browser is first opened. Real community deck counts instead of a guess.
   const [themes, setThemes] = useState([])
   const [themesLoading, setThemesLoading] = useState(false)
   const [themeFilter, setThemeFilter] = useState('')
-  // Multi-select, not single-click-and-navigate — the point is pooling ideas from several
-  // themes at once (e.g. Aristocrats + Sacrifice), not picking one theme in isolation.
+  // Several themes at once (e.g. Aristocrats + Sacrifice) to pool ideas.
   const [selectedThemeSlugs, setSelectedThemeSlugs] = useState([])
   const [themeCommanders, setThemeCommanders] = useState(null) // null = not fetched yet
   const [themeCommandersLoading, setThemeCommandersLoading] = useState(false)
 
+  useEffect(() => { window.scrollTo(0, 0); setError('') }, [step])
+
   useEffect(() => {
-    if (step !== 'theme' || themes.length > 0 || themesLoading) return
+    if (step !== 'theme' || themes.length > 0) return
     setThemesLoading(true)
     fetch('/.netlify/functions/get-edhrec-themes')
       .then(res => (res.ok ? res.json() : { themes: [] }))
       .then(data => setThemes(data.themes || []))
       .catch(() => {})
       .finally(() => setThemesLoading(false))
-  }, [step, themes.length, themesLoading])
+  }, [step, themes.length])
 
   const filteredThemes = useMemo(() => {
     const q = themeFilter.trim().toLowerCase()
-    if (!q) return themes
-    return themes.filter(t => t.name.toLowerCase().includes(q))
+    return q ? themes.filter(t => t.name.toLowerCase().includes(q)) : themes
   }, [themes, themeFilter])
 
-  const toggleThemeSelection = (theme) => {
+  const toggleTheme = (theme) => {
     setThemeCommanders(null) // selection changed — stale results, force a fresh fetch
-    setSelectedThemeSlugs(prev =>
-      prev.includes(theme.slug) ? prev.filter(s => s !== theme.slug) : [...prev, theme.slug]
-    )
+    setSelectedThemeSlugs(prev => (prev.includes(theme.slug) ? prev.filter(s => s !== theme.slug) : [...prev, theme.slug]))
   }
 
-  // Fetches every selected theme's commander list in parallel and merges them into one
-  // deduplicated list, ranked by HOW MANY of the selected themes a commander matches first
-  // (a commander that shows up for both "Aristocrats" and "Sacrifice" is a real cross-theme
-  // signal, not just popular in one bucket) and total deck count as the tiebreaker.
-  const handleShowThemeCommanders = async () => {
-    if (selectedThemeSlugs.length === 0) return
-    setStep('themeResults')
+  // Every selected theme's commanders merged into one list, ranked by how many of the themes a
+  // commander matches, then by deck count.
+  const showThemeCommanders = async () => {
+    go('themeResults')
     setThemeCommandersLoading(true)
     setThemeCommanders(null)
-
     try {
-      const results = await Promise.all(
-        selectedThemeSlugs.map(slug =>
-          fetch(`/.netlify/functions/get-theme-commanders?theme=${encodeURIComponent(slug)}`)
-            .then(res => (res.ok ? res.json() : { commanders: [] }))
-            .then(data => ({ slug, commanders: data.commanders || [] }))
-            .catch(() => ({ slug, commanders: [] }))
-        )
-      )
-
+      const results = await Promise.all(selectedThemeSlugs.map(slug =>
+        fetch(`/.netlify/functions/get-theme-commanders?theme=${encodeURIComponent(slug)}`)
+          .then(res => (res.ok ? res.json() : { commanders: [] }))
+          .then(data => ({ slug, commanders: data.commanders || [] }))
+          .catch(() => ({ slug, commanders: [] }))
+      ))
       const byName = new Map()
       for (const { slug, commanders } of results) {
         const themeName = themes.find(t => t.slug === slug)?.name || slug
@@ -139,43 +173,18 @@ export default function CommanderSelectPage() {
           if (existing) {
             existing.themeNames.push(themeName)
             existing.numDecks = Math.max(existing.numDecks, c.numDecks)
-          } else {
-            byName.set(c.name, { name: c.name, numDecks: c.numDecks, themeNames: [themeName] })
-          }
+          } else byName.set(c.name, { name: c.name, numDecks: c.numDecks, themeNames: [themeName] })
         }
       }
-
-      const merged = [...byName.values()].sort((a, b) =>
-        b.themeNames.length - a.themeNames.length || b.numDecks - a.numDecks
-      )
-      setThemeCommanders(merged)
+      setThemeCommanders([...byName.values()].sort((a, b) => b.themeNames.length - a.themeNames.length || b.numDecks - a.numDecks))
     } finally {
       setThemeCommandersLoading(false)
     }
   }
 
-  const contextNote = buildCommanderSearchContextNote(preferences)
-
-  const colors = [
-    { id: 'W', name: 'Weiß', hex: '#F8F6D8', textColor: '#000' },
-    { id: 'U', name: 'Blau', hex: '#4FA8F5', textColor: '#000' },
-    { id: 'B', name: 'Schwarz', hex: '#1A1A1A', textColor: '#fff' },
-    { id: 'R', name: 'Rot', hex: '#E8524A', textColor: '#fff' },
-    { id: 'G', name: 'Grün', hex: '#4ED689', textColor: '#000' },
-    { id: 'C', name: 'Farblos', hex: '#C7C2D6', textColor: '#000' }
-  ]
-
-  const toggleColor = (colorId) => {
-    setPreferences(prev => ({
-      ...prev,
-      colors: prev.colors.includes(colorId)
-        ? prev.colors.filter(c => c !== colorId)
-        : [...prev.colors, colorId]
-    }))
-  }
-
-  const handleSuggestCommanders = async () => {
+  const suggest = async () => {
     setLoading(true)
+    setError('')
     try {
       // The collection goes along: commanders the player owns first, built from cards they have.
       const collection = loadCollection()
@@ -195,481 +204,164 @@ export default function CommanderSelectPage() {
           powerLevel: preferences.powerLevel
         })
       })
-
       if (response.ok) {
-        const data = await response.json()
-        setResult(data)
-        setStep('results')
-      } else {
-        alert(await readApiError(response))
-      }
-    } catch (error) {
-      console.error('Error:', error)
-      alert('Fehler: ' + error.message)
+        setResult(await response.json())
+        go('results')
+      } else setError(await readApiError(response))
+    } catch (problem) {
+      setError(problem.message)
     } finally {
       setLoading(false)
     }
   }
 
   // Building by hand: straight into the empty editor with this commander — no AI involved.
-  const startManualBuild = (commander) => {
-    const name = String(commander || '').trim()
-    navigate('/edit-deck', { state: { commander: name, cards: [] } })
-  }
-
-  const handleSelectCommander = (commander) => {
-    setSelectedCommander(commander)
-    // Save to session/context and navigate to strategy
+  const buildByHand = (commander) => navigate('/edit-deck', { state: { commander, cards: [] } })
+  const buildWith = (commander) => {
     sessionStorage.setItem('selectedCommander', commander)
     navigate('/strategy', { state: { commander } })
   }
 
-  function renderFindTab() {
-    // Step 1: Choose method
-    if (step === 'method') {
-      return (
-        <div className="max-w-2xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <button
-              onClick={() => setStep('questionnaire')}
-              className="card-hover"
-            >
-              <h3 className="text-xl font-bold mb-2 text-cmd-u">❓ Guided Auswahl</h3>
-              <p className="text-fg-muted">
-                Beantworte ein paar Fragen und wir empfehlen dir Commander
-              </p>
-            </button>
+  const back = (target, label) => (
+    <button type="button" className="back-link" onClick={() => (target === 'start' ? navigate('/select-commander') : go(target))}><Icon name="arrow" size={17} />{label}</button>
+  )
 
-            <button
-              onClick={() => setStep('search')}
-              className="card-hover"
-            >
-              <h3 className="text-xl font-bold mb-2 text-mtg-green">🔍 Direkte Suche</h3>
-              <p className="text-fg-muted">
-                Du kennst bereits einen Commander, den du spielen möchtest?
-              </p>
-            </button>
-
-            <button
-              onClick={() => setStep('manual')}
-              className="card-hover md:col-span-2"
-            >
-              <h3 className="text-xl font-bold mb-2 text-fg">✍️ Selbst bauen</h3>
-              <p className="text-fg-muted">
-                Leeres Deck mit deinem Commander: Karten selbst suchen und hinzufügen – mit EDHREC-Vorschlägen, Scryfall-Suche und deiner Sammlung, ganz ohne KI-Aufbau.
-              </p>
-            </button>
-
-            <button
-              onClick={() => setStep('theme')}
-              className="card-hover md:col-span-2"
-            >
-              <h3 className="text-xl font-bold mb-2 text-mtg-gold">🏷️ Nach Thema suchen</h3>
-              <p className="text-fg-muted">
-                Durchsuche echte EDHREC-Themen (Aristocrats, Voltron, Tokens, ...) und finde die dort beliebtesten Commander dafür — auf Basis echter Deck-Zahlen, nicht KI-geraten.
-              </p>
-            </button>
-
-            <button
-              onClick={() => navigate('/upload')}
-              className="card-hover md:col-span-2"
-            >
-              <h3 className="text-xl font-bold mb-2 text-mtg-red">↩️ Zurück</h3>
-              <p className="text-fg-muted">
-                Zuerst Sammlung hochladen oder bearbeiten
-              </p>
-            </button>
-          </div>
-
-          <ChatWidget contextNote={contextNote} />
-        </div>
-      )
-    }
-
-    // Step 2: Questionnaire
-    if (step === 'questionnaire') {
-      return (
-        <div className="max-w-2xl mx-auto">
-          <div className="card mb-6">
-            <h2 className="text-xl font-bold mb-4">Lieblings-Farben</h2>
-            <div className="grid grid-cols-5 gap-2 mb-4">
-              {colors.map(color => (
-                <button
-                  key={color.id}
-                  onClick={() => toggleColor(color.id)}
-                  className={`p-3 rounded-lg font-bold text-xs sm:text-sm transition ${
-                    preferences.colors.includes(color.id)
-                      ? 'ring-2 ring-mtg-gold'
-                      : 'border border-[color:var(--border)]'
-                  }`}
-                  style={{
-                    backgroundColor: preferences.colors.includes(color.id)
-                      ? color.hex
-                      : 'transparent',
-                    color: preferences.colors.includes(color.id) ? color.textColor : 'var(--color-text)'
-                  }}
-                >
-                  {color.name}
-                </button>
-              ))}
-            </div>
-            <p className="text-sm text-fg-muted">
-              {preferences.colors.length === 0 ? 'Optional – ohne Auswahl sind alle Farben offen' : `${preferences.colors.length} Farbe(n) gewählt`}
-            </p>
-          </div>
-
-          <div className="card mb-6">
-            <h2 className="text-xl font-bold mb-1">Was möchtest du spielen?</h2>
-            <p className="text-sm text-fg-muted mb-3">In deinen Worten – Mechanik, Kreaturentyp, Lieblingskarte, Gefühl am Tisch. Je konkreter, desto passender die Commander.</p>
-            <textarea
-              value={preferences.idea}
-              onChange={(e) => setPreferences(prev => ({ ...prev, idea: e.target.value }))}
-              placeholder="z. B. Ich will viele kleine Kreaturen opfern und jedes Mal Leben abziehen – gern mit Vampiren, ohne Infinite-Combos."
-              rows={4}
-              maxLength={1500}
-              className="w-full text-fg rounded-xl p-3 text-sm leading-relaxed"
-              style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--border)' }}
-            />
-          </div>
-
-          <div className="card mb-6">
-            <h2 className="text-xl font-bold mb-4">Budget</h2>
-            <div className="flex items-center gap-4">
-              <input
-                type="range"
-                min="50"
-                max="1000"
-                value={preferences.budget}
-                onChange={(e) => setPreferences(prev => ({ ...prev, budget: parseInt(e.target.value) }))}
-                className="flex-1"
-              />
-              <span className="text-lg font-bold">€{preferences.budget}</span>
-            </div>
-            <p className="text-sm text-fg-muted mt-2">
-              Deck-Budget insgesamt
-            </p>
-          </div>
-
-          <div className="card mb-6">
-            <h2 className="text-xl font-bold mb-4">Power Level</h2>
-            <div className="grid grid-cols-2 gap-3">
-              {['Casual', 'Semi-Casual', 'Semi-Competitive', 'Competitive'].map(level => (
-                <button
-                  key={level}
-                  onClick={() => setPreferences(prev => ({ ...prev, powerLevel: level }))}
-                  className={`p-3 rounded-lg transition ${
-                    preferences.powerLevel === level
-                      ? 'bg-mtg-blue text-white'
-                      : 'text-cmd-muted hover:text-fg bg-[color:var(--surface)] border border-[color:var(--border)]'
-                  }`}
-                >
-                  {level}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex gap-3">
-            <button
-              onClick={() => setStep('method')}
-              className="btn-secondary flex-1"
-            >
-              ← Zurück
-            </button>
-            <button
-              onClick={handleSuggestCommanders}
-              disabled={(preferences.colors.length === 0 && !preferences.idea.trim()) || loading}
-              className="btn-primary flex-1"
-            >
-              {loading ? (loadingNote || 'Sucht passende Commander …') : 'Empfehlungen abrufen'}
-            </button>
-          </div>
-
-          <ChatWidget contextNote={contextNote} />
-        </div>
-      )
-    }
-
-    // Step 3: Results
-    if (step === 'results' && result) {
-      return (
-        <div className="max-w-4xl mx-auto">
-          {result.intro && (
-            <p className="text-cmd-muted mb-6 whitespace-pre-wrap">{result.intro}</p>
-          )}
-
-          {result.suggestions?.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 mb-8">
-              {result.suggestions.map(card => (
-                <div key={card.name}>
-                  {/* No onClick passed here on purpose — CardTile's own click then zooms it
-                      (its built-in default behavior), instead of jumping straight to select. */}
-                  <CardTile card={card} />
-                  {card.owned && (
-                    <p className="text-xs font-semibold mt-1.5" style={{ color: 'var(--g)' }}>In deiner Sammlung</p>
-                  )}
-                  <button
-                    onClick={() => handleSelectCommander(card.name)}
-                    className="btn-primary w-full mt-2 text-xs px-2 py-1.5"
-                  >
-                    Auswählen
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {result.parseError && (
-            <div className="card mb-8">
-              <p className="text-cmd-muted text-sm">
-                Die Antwort konnte nicht als Kartenliste erkannt werden — hier die rohe Antwort:
-              </p>
-              <p className="text-fg-2 whitespace-pre-wrap mt-2">{result.intro}</p>
-            </div>
-          )}
-
-          <div className="card mb-6">
-            <h2 className="text-xl font-bold mb-4">Oder gib einen Commander direkt ein:</h2>
-            <CommanderSearchInput
-              value={directCommanderInput}
-              onChange={setDirectCommanderInput}
-              onSubmit={handleSelectCommander}
-              placeholder="z.B. Magus Lucea Kane"
-              className="w-full text-fg rounded-xl p-3"
-            />
-            <p className="text-sm text-fg-muted mt-2">
-              Enter zum Bestätigen — Vorschläge über alle Commander, nicht nur deine Sammlung
-            </p>
-          </div>
-
-          <button
-            onClick={() => setStep('questionnaire')}
-            className="btn-secondary w-full"
-          >
-            ← Neue Suche
-          </button>
-
-          <ChatWidget contextNote={contextNote} />
-        </div>
-      )
-    }
-
-    // Step 4: Search
-    if (step === 'search') {
-      return (
-        <div className="max-w-2xl mx-auto">
-          <div className="card mb-6">
-            <CommanderSearchInput
-              value={searchCommanderInput}
-              onChange={setSearchCommanderInput}
-              onSubmit={handleSelectCommander}
-              placeholder="z.B. Magus Lucea Kane, Marisi Goat, etc."
-              className="w-full text-fg rounded-xl p-3 text-lg mb-4"
-            />
-            <button
-              onClick={() => {
-                if (searchCommanderInput) {
-                  handleSelectCommander(searchCommanderInput)
-                }
-              }}
-              className="btn-primary w-full"
-            >
-              Wählen →
-            </button>
-            <p className="text-sm text-fg-muted mt-2">
-              Vorschläge über alle Commander beim Tippen, nicht nur deine Sammlung
-            </p>
-          </div>
-
-          <button
-            onClick={() => setStep('method')}
-            className="btn-secondary w-full"
-          >
-            ← Zurück
-          </button>
-
-          <ChatWidget contextNote={contextNote} />
-        </div>
-      )
-    }
-
-    // Build by hand: pick the commander, then the empty editor
-    if (step === 'manual') {
-      return (
-        <div className="max-w-2xl mx-auto">
-          <div className="card mb-6">
-            <h2 className="text-xl font-bold mb-1">✍️ Selbst bauen</h2>
-            <p className="text-sm text-fg-muted mb-4">
-              Wähle den Commander – danach öffnet sich der Editor mit einem leeren Deck. Den Commander kannst du dort jederzeit ändern.
-            </p>
-            <CommanderSearchInput
-              value={manualCommanderInput}
-              onChange={setManualCommanderInput}
-              onSubmit={startManualBuild}
-              placeholder="z.B. Magus Lucea Kane"
-              className="w-full text-fg rounded-xl p-3 text-lg mb-4"
-            />
-            <button onClick={() => startManualBuild(manualCommanderInput)} disabled={!manualCommanderInput.trim()} className="btn-primary w-full">
-              Editor öffnen
-            </button>
-            <button onClick={() => startManualBuild('')} className="text-sm underline underline-offset-2 mt-3 block mx-auto text-fg-muted">
-              Ohne Commander anfangen
-            </button>
-          </div>
-
-          <button onClick={() => setStep('method')} className="btn-secondary w-full">
-            ← Zurück
-          </button>
-        </div>
-      )
-    }
-
-    // Step 5: Browse EDHREC themes (multi-select — pool ideas from several at once)
-    if (step === 'theme') {
-      return (
-        <div className="max-w-3xl mx-auto">
-          <div className="card mb-6">
-            <h2 className="text-xl font-bold mb-1">🏷️ Nach Thema suchen</h2>
-            <p className="text-cmd-muted text-sm mb-4">
-              Wähle ein oder mehrere Themen — ein Commander, der in mehreren davon beliebt ist, deckt mehrere deiner Ideen gleichzeitig ab.
-            </p>
-            <input
-              type="text"
-              value={themeFilter}
-              onChange={(e) => setThemeFilter(e.target.value)}
-              placeholder="Thema filtern… z.B. Voltron, Tokens, Reanimator"
-              className="w-full text-fg rounded-xl p-3 mb-4"
-              style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--border)' }}
-              autoFocus
-            />
-
-            {themesLoading ? (
-              <p className="text-cmd-muted text-sm py-6 text-center">Lade EDHREC-Themen…</p>
-            ) : filteredThemes.length === 0 ? (
-              <p className="text-cmd-muted text-sm py-6 text-center">Kein Thema gefunden.</p>
-            ) : (
-              <div className="flex flex-wrap gap-2 max-h-[380px] overflow-y-auto pr-1">
-                {filteredThemes.map(theme => {
-                  const selected = selectedThemeSlugs.includes(theme.slug)
-                  return (
-                    <button
-                      key={theme.slug}
-                      onClick={() => toggleThemeSelection(theme)}
-                      className="px-3 py-2 rounded-xl text-sm text-left transition hover:brightness-125"
-                      style={selected
-                        ? { backgroundColor: 'var(--color-accent)', color: 'var(--color-bg)' }
-                        : { backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}
-                    >
-                      <span className="font-medium">{selected ? '✓ ' : ''}{theme.name}</span>
-                      <span className={selected ? 'text-xs ml-2 opacity-70' : 'text-cmd-muted text-xs ml-2'}>
-                        {theme.numDecks.toLocaleString('de-DE')} Decks
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-
-          <div className="flex gap-3">
-            <button
-              onClick={() => setStep('method')}
-              className="btn-secondary flex-1"
-            >
-              ← Zurück
-            </button>
-            <button
-              onClick={handleShowThemeCommanders}
-              disabled={selectedThemeSlugs.length === 0}
-              className="btn-primary flex-1"
-            >
-              Commander anzeigen {selectedThemeSlugs.length > 0 ? `(${selectedThemeSlugs.length} Thema/Themen)` : ''}
-            </button>
-          </div>
-
-          <ChatWidget contextNote={contextNote} />
-        </div>
-      )
-    }
-
-    // Step 6: Merged, deduplicated commander list across all selected themes
-    if (step === 'themeResults') {
-      return (
-        <div className="max-w-3xl mx-auto">
-          <h2 className="text-xl font-bold mb-1">🏷️ {selectedThemeSlugs.length} Thema/Themen ausgewählt</h2>
-          <p className="text-cmd-muted mb-6">
-            Echte EDHREC-Commander für deine gewählten Themen — Treffer in mehreren Themen stehen oben.
-          </p>
-
-          {themeCommandersLoading ? (
-            <p className="text-cmd-muted text-sm py-10 text-center">Lade Commander…</p>
-          ) : !themeCommanders?.length ? (
-            <p className="text-cmd-muted text-sm py-10 text-center">Keine Commander-Daten gefunden.</p>
-          ) : (
-            <div className="space-y-2 mb-8 max-h-[480px] overflow-y-auto pr-1">
-              {themeCommanders.map(c => (
-                <button
-                  key={c.name}
-                  onClick={() => handleSelectCommander(c.name)}
-                  className="w-full flex items-center justify-between gap-3 p-3 rounded-xl text-left transition hover:brightness-125"
-                  style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}
-                >
-                  <div className="min-w-0">
-                    <div className="text-fg font-medium truncate">{c.name}</div>
-                    <div className="text-xs text-cmd-muted truncate">{c.themeNames.join(' · ')}</div>
-                  </div>
-                  <div className="flex-shrink-0 text-right">
-                    <div className="text-xs text-cmd-muted">{c.numDecks.toLocaleString('de-DE')} Decks</div>
-                    {c.themeNames.length > 1 && (
-                      <div className="text-xs font-semibold" style={{ color: 'var(--g)' }}>
-                        {c.themeNames.length}x Treffer
-                      </div>
-                    )}
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-
-          <button
-            onClick={() => setStep('theme')}
-            className="btn-secondary w-full"
-          >
-            ← Andere Themen
-          </button>
-
-          <ChatWidget contextNote={contextNote} />
-        </div>
-      )
-    }
-
-    return null
+  if (step === 'chat') {
+    return (
+      <div className="page">
+        {back('start', 'Andere Wege')}
+        <ChatBuilderPage initialCommander={location.state?.chatCommander} initialMessage={location.state?.chatAutoMessage} initialBuildSpec={location.state?.chatBuildSpec} playerPlan={location.state?.playerPlan} />
+      </div>
+    )
   }
 
-  return (
-    <div className="max-w-4xl mx-auto">
-      <h1>🧙 Commander</h1>
-
-      <div className="flex gap-2 mb-6 flex-wrap">
-        {HUB_TABS.map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className="px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition-colors"
-            style={activeTab === tab.id
-              ? { backgroundColor: 'var(--color-accent)', color: 'var(--color-bg)' }
-              : { backgroundColor: 'var(--color-surface)', color: 'var(--color-text)', border: '1px solid var(--color-border)' }}
-          >
-            {tab.label}
-          </button>
-        ))}
+  if (step === 'questionnaire' || (step === 'results' && !result)) {
+    const empty = !preferences.colors.length && !preferences.idea.trim()
+    const toggleColor = (color) => change({ colors: preferences.colors.includes(color) ? preferences.colors.filter(c => c !== color) : [...preferences.colors, color] })
+    return (
+      <div className="page build max-w-3xl mx-auto">
+        {back('start', 'Andere Wege')}
+        <h1>Was möchtest du spielen?</h1>
+        <section className="setting">
+          <h2><label htmlFor="wish">In deinen Worten</label></h2>
+          <p>Mechanik, Kreaturentyp, Lieblingskarte oder das Gefühl am Tisch. Je genauer, desto besser passt der Commander.</p>
+          <textarea
+            id="wish"
+            value={preferences.idea}
+            onChange={(event) => change({ idea: event.target.value })}
+            placeholder="z. B. Ich will viele kleine Kreaturen opfern und jedes Mal Leben abziehen, gern mit Vampiren, ohne unendliche Combos."
+            rows={4}
+            maxLength={1500}
+            className="text-input"
+          />
+        </section>
+        <section className="setting" role="group" aria-label="Farben">
+          <h2>Farben</h2>
+          <p>{preferences.colors.length ? preferences.colors.map(color => (color === 'C' ? 'Farblos' : COLOR_NAMES[color])).join(', ') : 'Ohne Auswahl sind alle Farben offen.'}</p>
+          <div className="filter"><div className="stones">
+            {COLORS.map(color => <StoneButton key={color} color={color} pressed={preferences.colors.includes(color)} onClick={() => toggleColor(color)} />)}
+            <button type="button" className="toggle" aria-pressed={preferences.colors.includes('C')} onClick={() => toggleColor('C')}>Farblos</button>
+          </div></div>
+        </section>
+        <section className="setting">
+          <h2><label htmlFor="budget">Budget für das ganze Deck</label></h2>
+          <div className="budget">
+            <input id="budget" type="range" min="50" max="1000" step="10" value={preferences.budget} onChange={(event) => change({ budget: Number(event.target.value) })} />
+            <output htmlFor="budget">{formatNumber(preferences.budget)} €</output>
+          </div>
+        </section>
+        <fieldset className="setting">
+          <legend>Power-Level</legend>
+          {POWER_LEVELS.map(([level, hint]) => (
+            <label key={level} className="choice">
+              <input type="radio" name="power" checked={preferences.powerLevel === level} onChange={() => change({ powerLevel: level })} />
+              <span><strong>{level}</strong> {hint}</span>
+            </label>
+          ))}
+        </fieldset>
+        <div className="acts">
+          <button type="button" className="btn-primary" onClick={suggest} disabled={empty || loading}>{loading ? (loadingNote || 'Suche passende Commander …') : 'Commander vorschlagen'}</button>
+        </div>
+        {empty && <p className="build-hint">Beschreib deine Idee oder wähle mindestens eine Farbe.</p>}
+        {error && <p role="alert" className="job-error">{error}</p>}
+        <ChatWidget contextNote={buildCommanderSearchContextNote(preferences)} />
       </div>
+    )
+  }
 
-      {activeTab === 'find' && renderFindTab()}
-      {activeTab === 'chat' && (
-        <ChatBuilderPage initialCommander={chatHandoff?.commander} initialMessage={chatHandoff?.autoMessage} initialBuildSpec={chatHandoff?.buildSpec} playerPlan={chatHandoff?.playerPlan} />
-      )}
-      {activeTab === 'analyze' && <AnalyzePage />}
-    </div>
-  )
+  if (step === 'results') {
+    return (
+      <div className="page build max-w-5xl mx-auto">
+        {back('questionnaire', 'Wünsche ändern')}
+        <h1>{result.suggestions?.length ? 'Diese Commander passen' : 'Das kam zurück'}</h1>
+        {result.intro && <p className="build-intro">{result.intro}</p>}
+        {result.suggestions?.length > 0 && (
+          <div className="suggestions">
+            {result.suggestions.map(card => (
+              <div key={card.name}>
+                <CardTile card={card} />
+                {card.owned && <p>In deiner Sammlung</p>}
+                <button type="button" onClick={() => buildWith(card.name)} className="btn-secondary" aria-label={`Deck mit ${card.name} bauen`}>Damit bauen</button>
+              </div>
+            ))}
+          </div>
+        )}
+        <ChatWidget contextNote={buildCommanderSearchContextNote(preferences)} />
+      </div>
+    )
+  }
+
+  if (step === 'themeResults' && selectedThemeSlugs.length > 0) {
+    const names = selectedThemeSlugs.map(slug => themes.find(t => t.slug === slug)?.name || slug)
+    return (
+      <div className="page build max-w-3xl mx-auto">
+        {back('theme', 'Andere Themen')}
+        <h1>Beliebt für {names.join(' und ')}</h1>
+        {themeCommandersLoading ? <p className="build-intro" role="status">Lade Commander …</p>
+          : !themeCommanders?.length ? <p className="build-intro">Dafür liefert EDHREC gerade keine Commander. Versuch ein anderes Thema.</p>
+            : (
+              <ul className="way-list">
+                {themeCommanders.map(c => (
+                  <Way key={c.name} title={c.name} onClick={() => buildWith(c.name)}>
+                    {formatNumber(c.numDecks)} Decks{names.length > 1 && `, passt zu ${c.themeNames.join(' und ')}`}
+                  </Way>
+                ))}
+              </ul>
+            )}
+      </div>
+    )
+  }
+
+  if (step === 'theme' || step === 'themeResults') {
+    return (
+      <div className="page build max-w-4xl mx-auto">
+        {back('start', 'Andere Wege')}
+        <h1>Welches Thema reizt dich?</h1>
+        <p className="build-intro">Wähle eins oder mehrere. Die Zahl zeigt, wie viele Decks auf EDHREC damit gespielt werden.</p>
+        <label className="field">
+          <Icon name="search" size={18} />
+          <span className="sr-only">Thema suchen</span>
+          <input type="search" value={themeFilter} onChange={(event) => setThemeFilter(event.target.value)} placeholder="Thema suchen, z. B. Tokens" />
+        </label>
+        {themesLoading ? <p className="build-intro" role="status">Lade Themen …</p>
+          : filteredThemes.length === 0 ? <p className="build-intro">{themes.length ? `Kein Thema heißt wie „${themeFilter.trim()}“.` : 'EDHREC antwortet gerade nicht. Versuch es in ein paar Minuten noch einmal.'}</p>
+            : (
+              <div className="toggles themes">
+                {filteredThemes.map(theme => (
+                  <button key={theme.slug} type="button" className="toggle" aria-pressed={selectedThemeSlugs.includes(theme.slug)} onClick={() => toggleTheme(theme)}>
+                    {theme.name}<span>{formatNumber(theme.numDecks)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+        <div className="build-foot">
+          <button type="button" onClick={showThemeCommanders} disabled={!selectedThemeSlugs.length} className="btn-primary">
+            {selectedThemeSlugs.length > 1 ? `Commander für ${selectedThemeSlugs.length} Themen zeigen` : 'Commander zeigen'}
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return <div className="page build max-w-6xl mx-auto"><Start onBuild={buildWith} onManual={buildByHand} go={go} /></div>
 }
