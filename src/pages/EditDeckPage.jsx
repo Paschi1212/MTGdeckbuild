@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { loadCollection, getCardsForBinder, getAvailableQuantities, getAvailableCardNames, buildLocationIndex, locationsFromIndex, formatCardLocations } from '../lib/collection'
 import { saveDraftDeck, getDraftDeck } from '../lib/draftDecks'
+import { draftKey, rememberDeck } from '../lib/recentDecks'
 import { buildManaBoxCsv, buildExcelCsv, buildDecklistText, buildNamesPdf, downloadBytes, downloadTextFile, exportFileBase } from '../lib/deckExport'
 import { classifyType, BASIC_LAND_NAMES } from '../lib/cardType'
 import { getSecondaryAvailability } from '../lib/secondaryCollections'
@@ -94,6 +95,7 @@ export default function EditDeckPage(embeddedState) {
   // Re-saving a draft you opened from "Meine Entwürfe" overwrites it in place instead of
   // piling up duplicates — only set when this session actually started from a saved draft.
   const [draftId, setDraftId] = useState(state.draftId || null)
+  useEffect(() => { if (draftId) rememberDeck(draftKey(draftId)) }, [draftId])
   // From the deck questionnaire: becomes the draft's binding game plan on the first save.
   const playerPlan = state.playerPlan || ''
 
@@ -952,8 +954,8 @@ export default function EditDeckPage(embeddedState) {
 
       {!isDesktop && (
         <nav
-          className="fixed bottom-0 inset-x-0 z-40 grid gap-2 px-3 py-3"
-          style={{ gridTemplateColumns: `repeat(${actionButtons.length}, minmax(0, 1fr))`, background: 'var(--color-bg)', borderTop: '1px solid var(--color-border)' }}
+          className="fixed inset-x-0 z-40 grid gap-2 px-3 py-3"
+          style={{ bottom: 'var(--tabbar-h)', gridTemplateColumns: `repeat(${actionButtons.length}, minmax(0, 1fr))`, background: 'var(--color-bg)', borderTop: '1px solid var(--color-border)' }}
           aria-label="Deck-Aktionen"
         >
           {actionButtons.map(action => (
@@ -988,7 +990,7 @@ export default function EditDeckPage(embeddedState) {
         onAction={handleChatAction}
         collectionSampleNames={availableCardNames}
         onReply={setStrategyNote}
-        floatingBottom={isDesktop ? 24 : 84}
+        floatingBottom={isDesktop ? 24 : 'calc(84px + var(--tabbar-h))'}
       />
     </div>
   )

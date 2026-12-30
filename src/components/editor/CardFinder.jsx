@@ -34,7 +34,7 @@ function AddRow({ name, detail, owned, onAdd, onZoom }) {
         onClick={onAdd}
         aria-label={`${name} ins Deck`}
         className="text-xs font-semibold px-2.5 py-1"
-        style={{ color: '#fff', border: '1px solid var(--g)', background: 'var(--g)', borderRadius: 'var(--radius-sm)' }}
+        style={{ color: 'var(--on-g)', border: '1px solid var(--g)', background: 'var(--g)', borderRadius: 'var(--radius-sm)' }}
       >
         +
       </button>
@@ -206,7 +206,7 @@ export default function CardFinder({ commanderName, identity, existingNames, isO
                         onClick={() => onAdd(card.name)}
                         aria-label={`${card.name} ins Deck`}
                         className="text-xs font-semibold px-2.5 py-1"
-                        style={{ color: '#fff', border: '1px solid var(--g)', background: 'var(--g)', borderRadius: 'var(--radius-sm)' }}
+                        style={{ color: 'var(--on-g)', border: '1px solid var(--g)', background: 'var(--g)', borderRadius: 'var(--radius-sm)' }}
                       >
                         +
                       </button>

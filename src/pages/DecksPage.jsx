@@ -38,7 +38,7 @@ export default function DecksPage() {
   const [collection] = useState(loadCollection)
   const [drafts, setDrafts] = useState(loadDraftDecks)
 
-  const [showImport, setShowImport] = useState(false)
+  const [showImport, setShowImport] = useState(Boolean(location.state?.import))
   // Importing an externally-built deck (Archidekt, Moxfield, ManaBox, Arena …) as a draft lets
   // the Editor check it against the user's own and friends' collections.
   const handleImport = ({ name, commander, cards }) => {

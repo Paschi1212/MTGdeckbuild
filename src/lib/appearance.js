@@ -1,15 +1,17 @@
 // Look of the site, chosen under Einstellungen — kept per device (a convenience, not data).
-// The style goes on <html> as data-style="tavern" | "modern" (none = Standard); the table look
+// The style goes on <html> as data-style="lands" | "tavern" | "modern" (none = "Schlicht"); the table look
 // as data-table="wood" | "felt" on the game table itself (TableRoomPage), so the previews on
 // the settings page can show each look side by side. src/themes.css reads both.
 // Light/dark stays its own switch (data-theme, src/hooks/useTheme.js).
 
-const STYLE_KEY = 'mtg_style'
+// A new key with the redesign of December 2026: everyone starts with it, whatever was chosen before.
+const STYLE_KEY = 'mtg_look'
 const TABLE_KEY = 'mtg_table_look'
 const EVENT = 'mtg-appearance'
 
 export const STYLES = [
-  { id: 'standard', label: 'Standard', hint: 'Ruhig und neutral – die Karten sind der Inhalt.' },
+  { id: 'lands', label: 'Fünf Länder', hint: 'Landschaft bei Nacht oder am Morgen, Gold und Schrift wie aus alten Büchern.' },
+  { id: 'standard', label: 'Schlicht', hint: 'Ruhig und neutral – die Karten sind der Inhalt.' },
   { id: 'tavern', label: 'Kartenstube', hint: 'Pergament, Leder und Gold, Schrift wie auf Kartentiteln, Symbole in der Navigation.' },
   { id: 'modern', label: 'Modern', hint: 'Klar und luftig: runde Ecken, weiche Schatten, blaue Akzente.' }
 ]
@@ -20,22 +22,22 @@ export const TABLE_LOOKS = [
   { id: 'felt', label: 'Grüner Filz', hint: 'Klassischer Kartentisch mit Filzbespannung.' }
 ]
 
-// Webfonts only for the style that uses them — Standard loads none.
+// Webfonts only for the style that uses them — the fonts of „Fünf Länder“ come with the site (themes.css).
 const FONTS = {
   tavern: 'https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&display=swap',
   modern: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap'
 }
 
-const read = (key, allowed) => {
+const read = (key, allowed, fallback = 'standard') => {
   try {
     const value = localStorage.getItem(key)
-    return allowed.some(option => option.id === value) ? value : 'standard'
+    return allowed.some(option => option.id === value) ? value : fallback
   } catch {
-    return 'standard'
+    return fallback
   }
 }
 
-export const getStyle = () => read(STYLE_KEY, STYLES)
+export const getStyle = () => read(STYLE_KEY, STYLES, 'lands')
 export const getTableLook = () => read(TABLE_KEY, TABLE_LOOKS)
 
 function loadFont(style) {

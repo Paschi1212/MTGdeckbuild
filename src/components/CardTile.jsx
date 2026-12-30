@@ -91,10 +91,10 @@ export default function CardTile({ card, onClick, size = 'default' }) {
         {card.deckBadge && (
           <div
             className="absolute top-1 left-1 right-1 rounded-md px-1.5 py-0.5 text-center truncate"
-            style={{ backgroundColor: 'rgba(14,11,26,0.85)', color: 'var(--w)', fontSize: 10, fontWeight: 600 }}
+            style={{ backgroundColor: 'rgba(14,11,26,0.85)', color: '#efe6b8', fontSize: 10, fontWeight: 600 }}
             title={`Bereits verbaut in: ${card.deckBadge}`}
           >
-            🃏 {card.deckBadge}
+            {card.deckBadge}
           </div>
         )}
       </div>

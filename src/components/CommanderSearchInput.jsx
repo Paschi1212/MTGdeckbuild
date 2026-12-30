@@ -5,7 +5,8 @@ import CommanderSearchResultsModal from './CommanderSearchResultsModal'
 // correct for "which of my cards is the commander"), this searches ALL of Magic via
 // get-commander-autocomplete, for "I want to discover/pick any commander, not just one I
 // already own". Debounced (300ms) since every keystroke would otherwise fire a request.
-export default function CommanderSearchInput({ value, onChange, onSubmit, placeholder, className }) {
+// `onPick`: what choosing a suggestion does beyond filling the field (default: nothing).
+export default function CommanderSearchInput({ value, onChange, onSubmit, onPick, placeholder, label, className = '' }) {
   const [open, setOpen] = useState(false)
   const [matches, setMatches] = useState([]) // [{name, image, colors}]
   const [showResultsModal, setShowResultsModal] = useState(false)
@@ -39,6 +40,7 @@ export default function CommanderSearchInput({ value, onChange, onSubmit, placeh
     onChange(name)
     setOpen(false)
     setShowResultsModal(false)
+    onPick?.(name)
   }
 
   return (
@@ -50,12 +52,22 @@ export default function CommanderSearchInput({ value, onChange, onSubmit, placeh
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') { setOpen(false); onSubmit?.(value) }
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            // A half-typed name takes the first suggestion instead of starting with "atr".
+            if (onPick) {
+              const best = matches.find(card => card.name.toLowerCase() === value.trim().toLowerCase()) || matches[0]
+              if (best) handlePick(best.name)
+              return
+            }
+            setOpen(false)
+            onSubmit?.(value)
+          }
           if (e.key === 'Escape') setOpen(false)
         }}
         placeholder={placeholder}
-        className={className}
-        style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--border)' }}
+        aria-label={label}
+        className={`text-input ${className}`}
       />
       {open && matches.length > 0 && (
         <div
@@ -80,7 +92,7 @@ export default function CommanderSearchInput({ value, onChange, onSubmit, placeh
             className="block w-full text-left px-3 py-2 text-xs font-semibold"
             style={{ color: 'var(--u)', borderTop: '1px solid var(--border)' }}
           >
-            🖼️ Alle {matches.length} Treffer mit Bildern anzeigen
+            Alle {matches.length} Treffer mit Bildern anzeigen
           </button>
         </div>
       )}
@@ -89,7 +101,7 @@ export default function CommanderSearchInput({ value, onChange, onSubmit, placeh
         <CommanderSearchResultsModal
           query={value}
           results={matches}
-          onSelect={(name) => { handlePick(name); onSubmit?.(name) }}
+          onSelect={(name) => { handlePick(name); if (!onPick) onSubmit?.(name) }}
           onClose={() => setShowResultsModal(false)}
         />
       )}

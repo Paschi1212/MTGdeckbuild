@@ -7,7 +7,7 @@ const textStyle = { color: 'var(--color-text)' }
 function SmallButton({ children, onClick, tone = 'neutral', label }) {
   const colors = {
     neutral: { color: 'var(--color-text)', border: '1px solid var(--color-border)', background: 'var(--color-bg)' },
-    add: { color: '#fff', border: '1px solid var(--g)', background: 'var(--g)' },
+    add: { color: 'var(--on-g)', border: '1px solid var(--g)', background: 'var(--g)' },
     remove: { color: 'var(--r)', border: '1px solid var(--r)', background: 'transparent' }
   }
   return (

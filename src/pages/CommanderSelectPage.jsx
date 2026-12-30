@@ -62,7 +62,7 @@ export default function CommanderSelectPage() {
     : null
   const [step, setStep] = useState(location.state?.step || 'method') // method | questionnaire | search | manual | results | theme | themeResults
   const [preferences, setPreferences] = useState({
-    colors: [],
+    colors: location.state?.colors || [],
     // What the player wants to play, in their own words (no fixed play-style list).
     idea: '',
     budget: 500,

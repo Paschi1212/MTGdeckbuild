@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import CardTile from '../components/CardTile'
 import { loadCollection } from '../lib/collection'
 import { loadSecondaryCollections } from '../lib/secondaryCollections'
@@ -140,6 +140,7 @@ function CardModal({ card, resolved, copies, onClose, onPrev, onNext }) {
 
 export default function CollectionPage() {
   const navigate = useNavigate()
+  const location = useLocation()
 
   const [myCollection] = useState(loadCollection)
   const [secondaryCollections] = useState(loadSecondaryCollections)
@@ -148,7 +149,9 @@ export default function CollectionPage() {
   const [source, setSource] = useState('mine')
   const collection = source === 'mine' ? myCollection : secondaryCollections.find(c => c.id === source) || myCollection
 
-  const [search, setSearch] = useState('')
+  // A card picked in the menu's search arrives here as the filter — also when already on this page.
+  const [search, setSearch] = useState(location.state?.search || '')
+  useEffect(() => { if (location.state?.search) setSearch(location.state.search) }, [location.key, location.state])
   // Rules text (Scryfall's English oracle text), e.g. "proliferate" or "draw a card".
   const [textSearch, setTextSearch] = useState('')
   const [imageMap, setImageMap] = useState({ byId: {}, byName: {} })

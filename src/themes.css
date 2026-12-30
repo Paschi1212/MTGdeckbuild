@@ -1,6 +1,188 @@
-/* Optional looks, chosen under Einstellungen (src/lib/appearance.js). Standard is index.css
-   untouched; everything here only applies with data-style / data-table on <html>. Each style
-   redefines the same tokens as index.css, so every page follows without its own changes. */
+/* The looks to choose from under Einstellungen (src/lib/appearance.js): "Fünf Länder", which
+   everyone starts with, Kartenstube and Modern. "Schlicht" is index.css untouched; everything
+   here only applies with data-style / data-table on <html>. Each style redefines the same tokens
+   as index.css and site.css, so every page follows without its own changes. */
+
+/* ───────────── Fünf Länder: the landscape of the five basic lands ─────────────
+   Night over the lands or a misty morning; gold plaques and panels with concave corners and a
+   double line. Type: Almendra (names and headings) + Proza Libre (everything read). Both are
+   under the SIL Open Font License and come with the site. */
+@font-face { font-family: 'Almendra'; font-weight: 700; font-display: swap; src: url('./assets/fonts/almendra-700.woff2') format('woff2'); }
+@font-face { font-family: 'Proza Libre'; font-weight: 400; font-display: swap; src: url('./assets/fonts/proza-libre-400.woff2') format('woff2'); }
+@font-face { font-family: 'Proza Libre'; font-weight: 600; font-display: swap; src: url('./assets/fonts/proza-libre-600.woff2') format('woff2'); }
+@font-face { font-family: 'Proza Libre'; font-weight: 700; font-display: swap; src: url('./assets/fonts/proza-libre-700.woff2') format('woff2'); }
+
+[data-style="lands"] {
+  --font-heading: 'Almendra', Georgia, serif;
+  --font-body: 0.9375rem;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  /* The gold of the plaques is metal, the same by day and night; --gold is gold as text. */
+  --plaque: #d9b166;
+  --plaque-hi: #ecca86;
+  --plaque-lo: #c1924a;
+  --on-plaque: #22170a;
+  --plaque-line: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2232%22%20height=%2232%22%3E%3Cpath%20d=%22M7%200.7H25A6.3%206.3%200%200%200%2031.3%207V25A6.3%206.3%200%200%200%2025%2031.3H7A6.3%206.3%200%200%200%200.7%2025V7A6.3%206.3%200%200%200%207%200.7Z%22%20fill=%22none%22%20stroke=%22%235b3d10%22%20stroke-width=%221.1%22/%3E%3C/svg%3E");
+}
+
+[data-style="lands"][data-theme="dark"] {
+  --color-bg: #0c0f16;
+  --color-surface: #141924;
+  --color-border: #2d3340;
+  --color-text: #f2ecdd;
+  --color-text-secondary: #cfcac0;
+  --color-text-muted: #b0aeac;
+  --gold: #e6c27a;
+  --color-accent: #e6c27a;
+  --color-accent-light: #232a38;
+  --w: #efe6b8;
+  --u: #8dbfe6;
+  --b: #a08fb0;
+  --r: #f0907c;
+  --g: #84c78b;
+  --on-g: #0c0f16;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 18px 36px rgba(0, 0, 0, 0.55);
+  --panel-bg: #11151ef2;
+  --panel-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.6);
+  --well: #0a0d13;
+  --edge: #6d6e74;
+  --on-scenery: #e2dccd;
+  --warn: #f0c26c;
+  --panel-frame: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2266%22%20height=%2266%22%3E%3Cpath%20d=%22M11.75%200.75H54.25A11%2011%200%200%200%2065.25%2011.75V54.25A11%2011%200%200%200%2054.25%2065.25H11.75A11%2011%200%200%200%200.75%2054.25V11.75A11%2011%200%200%200%2011.75%200.75Z%22%20fill=%22%2311151ef5%22%20stroke=%22%238f7343%22%20stroke-width=%221.2%22/%3E%3Cpath%20d=%22M15.5%205.5H50.5A10%2010%200%200%200%2060.5%2015.5V50.5A10%2010%200%200%200%2050.5%2060.5H15.5A10%2010%200%200%200%205.5%2050.5V15.5A10%2010%200%200%200%2015.5%205.5Z%22%20fill=%22none%22%20stroke=%22%233a3a3d%22%20stroke-width=%22.9%22/%3E%3Cpath%20d=%22m4.5%201.9%202.6%202.6-2.6%202.6-2.6-2.6z%22%20fill=%22%23d9b166%22/%3E%3Cpath%20d=%22m4.5%2058.9%202.6%202.6-2.6%202.6-2.6-2.6z%22%20fill=%22%23d9b166%22/%3E%3Cpath%20d=%22m61.5%201.9%202.6%202.6-2.6%202.6-2.6-2.6z%22%20fill=%22%23d9b166%22/%3E%3Cpath%20d=%22m61.5%2058.9%202.6%202.6-2.6%202.6-2.6-2.6z%22%20fill=%22%23d9b166%22/%3E%3C/svg%3E");
+  --button-line: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2236%22%20height=%2236%22%3E%3Cpath%20d=%22M8%200.7H28A7.3%207.3%200%200%200%2035.3%208V28A7.3%207.3%200%200%200%2028%2035.3H8A7.3%207.3%200%200%200%200.7%2028V8A7.3%207.3%200%200%200%208%200.7Z%22%20fill=%22none%22%20stroke=%22%23a58a57%22%20stroke-width=%221.4%22/%3E%3C/svg%3E");
+  --strip: url('./assets/kulisse/streifen-nacht.webp');
+  --strip-shade: rgba(10, 13, 20, 0.66);
+}
+
+[data-style="lands"]:not([data-theme="dark"]) {
+  --color-bg: #dde2de;
+  --color-surface: #f3f5f1;
+  --color-border: #c3cbc5;
+  --color-text: #1a232b;
+  --color-text-secondary: #3c4850;
+  --color-text-muted: #4b565d;
+  --gold: #6d4c10;
+  --color-accent: #6d4c10;
+  --color-accent-light: #e6e2cf;
+  --w: #8a6d1c;
+  --u: #1f5d8c;
+  --b: #54465f;
+  --r: #a23a26;
+  --g: #22683a;
+  --on-g: #ffffff;
+  --shadow-sm: 0 1px 2px rgba(43, 58, 66, 0.12);
+  --shadow-md: 0 6px 16px rgba(43, 58, 66, 0.16);
+  --shadow-lg: 0 18px 36px rgba(43, 58, 66, 0.2);
+  --panel-bg: #f3f5f1f5;
+  --panel-shadow: 0 14px 34px -12px rgba(43, 58, 66, 0.4);
+  --well: #ffffff;
+  --edge: #6e7a7c;
+  --on-scenery: #2f3a42;
+  --warn: #7a4a00;
+  --land-W: #d8c56f;
+  --panel-frame: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2266%22%20height=%2266%22%3E%3Cpath%20d=%22M11.75%200.75H54.25A11%2011%200%200%200%2065.25%2011.75V54.25A11%2011%200%200%200%2054.25%2065.25H11.75A11%2011%200%200%200%200.75%2054.25V11.75A11%2011%200%200%200%2011.75%200.75Z%22%20fill=%22%23f4f6f2f7%22%20stroke=%22%238d7440%22%20stroke-width=%221.2%22/%3E%3Cpath%20d=%22M15.5%205.5H50.5A10%2010%200%200%200%2060.5%2015.5V50.5A10%2010%200%200%200%2050.5%2060.5H15.5A10%2010%200%200%200%205.5%2050.5V15.5A10%2010%200%200%200%2015.5%205.5Z%22%20fill=%22none%22%20stroke=%22%23cfcdbb%22%20stroke-width=%22.9%22/%3E%3Cpath%20d=%22m4.5%201.9%202.6%202.6-2.6%202.6-2.6-2.6z%22%20fill=%22%239a7327%22/%3E%3Cpath%20d=%22m4.5%2058.9%202.6%202.6-2.6%202.6-2.6-2.6z%22%20fill=%22%239a7327%22/%3E%3Cpath%20d=%22m61.5%201.9%202.6%202.6-2.6%202.6-2.6-2.6z%22%20fill=%22%239a7327%22/%3E%3Cpath%20d=%22m61.5%2058.9%202.6%202.6-2.6%202.6-2.6-2.6z%22%20fill=%22%239a7327%22/%3E%3C/svg%3E");
+  --button-line: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2236%22%20height=%2236%22%3E%3Cpath%20d=%22M8%200.7H28A7.3%207.3%200%200%200%2035.3%208V28A7.3%207.3%200%200%200%2028%2035.3H8A7.3%207.3%200%200%200%200.7%2028V8A7.3%207.3%200%200%200%208%200.7Z%22%20fill=%22none%22%20stroke=%22%237d6636%22%20stroke-width=%221.4%22/%3E%3C/svg%3E");
+  --strip: url('./assets/kulisse/streifen-tag.webp');
+  --strip-shade: rgba(238, 241, 236, 0.74);
+}
+
+[data-style="lands"] body {
+  font-family: 'Proza Libre', 'Segoe UI', sans-serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1.5;
+}
+[data-style="lands"] h1,
+[data-style="lands"] h2 { font-family: var(--font-heading); font-weight: 700; line-height: 1.1; text-wrap: balance; }
+[data-style="lands"] h1 { letter-spacing: -0.01em; }
+
+/* Panels: the frame is drawn, not a rounded box. */
+[data-style="lands"] .panel {
+  padding: 0;
+  border: 22px solid;
+  border-image: var(--panel-frame) 22 fill;
+  background: none;
+}
+@media (max-width: 1023px) { [data-style="lands"] .panel { border-width: 18px; } }
+
+/* Buttons. One pseudo-element is the metal (concave corners by mask, the light at the pointer),
+   the other the fine line. Works on every .btn-… of the site as it is. */
+@property --glow { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --fill { syntax: '<length>'; inherits: false; initial-value: 0px; }
+
+[data-style="lands"] :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger) {
+  --x: 50%;
+  --y: 50%;
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-weight: 700;
+  transition: color 0.25s, transform 0.25s var(--ease-out), filter 0.25s;
+}
+[data-style="lands"] :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger)::before {
+  --c: 8px;
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  -webkit-mask: radial-gradient(var(--c) at 0 0, #0000 96%, #000) 0 0 / 51% 51% no-repeat, radial-gradient(var(--c) at 100% 0, #0000 96%, #000) 100% 0 / 51% 51% no-repeat, radial-gradient(var(--c) at 0 100%, #0000 96%, #000) 0 100% / 51% 51% no-repeat, radial-gradient(var(--c) at 100% 100%, #0000 96%, #000) 100% 100% / 51% 51% no-repeat;
+  mask: radial-gradient(var(--c) at 0 0, #0000 96%, #000) 0 0 / 51% 51% no-repeat, radial-gradient(var(--c) at 100% 0, #0000 96%, #000) 100% 0 / 51% 51% no-repeat, radial-gradient(var(--c) at 0 100%, #0000 96%, #000) 0 100% / 51% 51% no-repeat, radial-gradient(var(--c) at 100% 100%, #0000 96%, #000) 100% 100% / 51% 51% no-repeat;
+}
+[data-style="lands"] :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 12px solid;
+  border-image: var(--button-line) 12;
+  pointer-events: none;
+}
+[data-style="lands"] :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger):active:not(:disabled) { transform: translateY(1px) scale(0.985); }
+
+[data-style="lands"] .btn-primary { color: var(--on-plaque); filter: drop-shadow(0 4px 7px rgba(0, 0, 0, 0.35)); }
+[data-style="lands"] .btn-primary::before {
+  background: radial-gradient(110px circle at var(--x) var(--y), rgba(255, 246, 220, calc(var(--glow) * 0.92)), rgba(255, 240, 197, 0)), linear-gradient(var(--plaque-hi), var(--plaque) 45%, var(--plaque-lo));
+  transition: --glow 0.35s;
+}
+[data-style="lands"] .btn-primary::after { inset: 4px; border-image: var(--plaque-line) 12; opacity: 0.55; transition: opacity 0.3s, inset 0.35s var(--ease-out); }
+[data-style="lands"] .btn-primary:hover:not(:disabled) { background: none; color: var(--on-plaque); }
+[data-style="lands"] .btn-primary:is(:hover, :focus-visible):not(:disabled)::before { --glow: 1; }
+[data-style="lands"] .btn-primary:hover:not(:disabled)::after { opacity: 1; inset: 3px; }
+
+[data-style="lands"] .btn-secondary { color: var(--color-text); }
+[data-style="lands"] .btn-secondary::before {
+  background: radial-gradient(circle at var(--x) var(--y), var(--plaque) var(--fill), transparent calc(var(--fill) + 1px)), var(--panel-bg);
+  transition: --fill 0.5s var(--ease-out);
+}
+[data-style="lands"] .btn-secondary:is(:hover, :focus-visible):not(:disabled) { background: none; color: var(--on-plaque); }
+[data-style="lands"] .btn-secondary:is(:hover, :focus-visible):not(:disabled)::before { --fill: 420px; }
+
+[data-style="lands"] .btn-success { color: var(--on-g); }
+[data-style="lands"] .btn-success::before { background: var(--g); }
+[data-style="lands"] .btn-danger { color: var(--on-g); }
+[data-style="lands"] .btn-danger::before { background: var(--r); }
+
+[data-style="lands"] :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger):disabled { background: none; color: var(--color-text-muted); filter: none; }
+[data-style="lands"] :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger):disabled::before { background: var(--panel-bg); }
+[data-style="lands"] :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger):disabled::after { inset: 0; border-image: var(--button-line) 12; opacity: 0.4; }
+
+/* The menu: a slice of the landscape on every page; on the start page the landscape itself. */
+[data-style="lands"] .site-header { border-bottom-color: transparent; }
+[data-style="lands"] .site-header::before {
+  background: linear-gradient(var(--strip-shade), var(--strip-shade)), var(--strip) 50% 60% / cover, var(--color-bg);
+  border-bottom: 1px solid var(--color-border);
+}
+[data-style="lands"] .site-header.is-clear::before { opacity: 0; }
+@media (max-width: 1023px) { [data-style="lands"] .site-nav { background: var(--color-bg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-style="lands"] :is(.btn-primary, .btn-secondary)::before { transition: none; }
+}
+
 
 /* ───────────── Kartenstube: parchment, leather, gold foil ─────────────
    Colors from a well-used card table: aged paper, saddle leather, the gold of a set symbol.
@@ -65,7 +247,7 @@
 }
 [data-style="tavern"] h1 { font-weight: 600; }
 [data-style="tavern"] h2 { font-weight: 700; }
-[data-style="tavern"] .nav-link { font-weight: 600; font-size: 0.82rem; }
+[data-style="tavern"] .nav-link { font-size: 0.82rem; }
 
 /* A gilt rule with a diamond under page titles — only the big ones, not compact bars. */
 [data-style="tavern"] h1:not(.m-0):not(.truncate)::after {
@@ -103,24 +285,10 @@
   filter: brightness(1.08);
 }
 
-[data-style="tavern"] .site-header { border-bottom-color: var(--gold) !important; }
-/* Inscriptional capitals and icons make the links wider — the logo alone until there's room. */
-@media (max-width: 1535px) {
-  [data-style] .site-wordmark { display: none !important; }
-}
-@media (min-width: 1024px) and (max-width: 1279px) {
-  [data-style="tavern"] .style-icon { display: none; }
-}
-
-/* Little card-table icons next to the navigation entries (only in this style). */
-.style-icon { display: none; }
-[data-style="tavern"] .style-icon {
-  display: inline-block;
-  width: 1.05em;
-  height: 1.05em;
-  margin-right: 0.4em;
-  vertical-align: -0.16em;
-  color: var(--gold);
+[data-style="tavern"] .site-header { border-bottom-color: var(--gold); }
+/* Little card-table signs next to the menu entries, where there is room (only in this style). */
+@media (min-width: 1360px) {
+  [data-style="tavern"] .nav-icon { display: inline-block; color: var(--gold); }
 }
 
 /* ───────────── Modern: clear, airy, rounded ─────────────
@@ -177,8 +345,6 @@
 [data-style="modern"] .card-hover:hover { box-shadow: var(--shadow-md); }
 [data-style="modern"] .btn-primary { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1), 0 4px 12px color-mix(in srgb, var(--color-accent) 30%, transparent); }
 [data-style="modern"] .btn-primary:hover { background: var(--color-accent); color: var(--color-bg); filter: brightness(1.08); }
-[data-style="modern"] .site-header { border-bottom: 1px solid var(--color-border) !important; }
-[data-style="modern"] .nav-link::after { height: 3px; border-radius: 3px; }
 
 /* ───────────── Spieltisch: Holztisch ─────────────
    The board area is a walnut table top (grain from stretched noise), each player's area a

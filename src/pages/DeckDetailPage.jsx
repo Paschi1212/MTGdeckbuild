@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import CardTile from '../components/CardTile'
 import { loadCollection, getCardsForBinder, getAvailableCardNames } from '../lib/collection'
 import { getCommanderOverride, setCommanderOverride } from '../lib/commanderOverrides'
@@ -13,6 +13,8 @@ import DeckLockCard from '../components/DeckLockCard'
 import CommanderColors from '../components/CommanderColors'
 import { getAppDeck, removeAppDeck } from '../lib/appDecks'
 import { saveDraftDeck, draftStorageKey } from '../lib/draftDecks'
+import { deckKey, rememberDeck } from '../lib/recentDecks'
+import { guessCommander } from '../lib/guessCommander'
 
 // Was 150 — far too small to let the AI actually consider "which of my cards would fit" for
 // a real collection (observed live: ~2790 unique priced cards, only the first 150 in
@@ -26,24 +28,12 @@ const TABS = [
   { id: 'editor', label: '✏️ Editor' }
 ]
 
-// Only a first guess until the player confirms one ("Merken"). The commander's colors must
-// cover every colored card in the deck (color identity) — "most expensive legend" alone picked
-// Sheoldred (black) in a blue-black Wrexial deck. Among the legends that fit, the priciest wins;
-// if none covers everything alone (partners), all legends compete.
-function guessCommander(cards, imageMap) {
-  const known = cards.map(card => ({ card, info: imageMap[card.scryfallId] })).filter(entry => entry.info)
-  const deckColors = new Set(known.filter(({ info }) => !info.typeLine?.includes('Land')).flatMap(({ info }) => info.colors || []))
-  const legends = known.filter(({ info }) => info.typeLine?.includes('Legendary') && (info.typeLine.includes('Creature') || info.typeLine.includes('Planeswalker')))
-  const fitting = legends.filter(({ info }) => [...deckColors].every(color => (info.colors || []).includes(color)))
-  const pool = fitting.length ? fitting : legends
-  pool.sort((a, b) => (b.info.eur || 0) - (a.info.eur || 0))
-  return pool[0]?.card.name || ''
-}
-
 export default function DeckDetailPage() {
   const { deckName: encodedDeckName } = useParams()
   const deckName = decodeURIComponent(encodedDeckName)
   const navigate = useNavigate()
+  const location = useLocation()
+  useEffect(() => rememberDeck(deckKey(deckName)), [deckName])
 
   const [collection] = useState(loadCollection)
   const [imageMap, setImageMap] = useState({})
@@ -63,7 +53,7 @@ export default function DeckDetailPage() {
   // real AI call; editorHandoff carries an Analyse result's suggestions into the Editor tab.
   // An analysis still running on the PC (page reloaded meanwhile, e.g. tablet standby) opens
   // straight on the Analyse tab, where it is picked up again.
-  const [activeTab, setActiveTab] = useState(() => (getPendingAiJob(`audit:${deckName}:strategy`) || getPendingAiJob(`audit:${deckName}:suggestions`) ? 'analyse' : 'overview'))
+  const [activeTab, setActiveTab] = useState(() => (getPendingAiJob(`audit:${deckName}:strategy`) || getPendingAiJob(`audit:${deckName}:suggestions`) ? 'analyse' : TABS.some(tab => tab.id === location.state?.tab) ? location.state.tab : 'overview'))
   // Hydrated from localStorage, not just in-memory — otherwise a page reload (not just a
   // tab switch within the session) silently lost the last analysis, forcing a re-run even
   // though nothing about the deck changed.
@@ -155,7 +145,7 @@ export default function DeckDetailPage() {
 
   useEffect(() => {
     if (!commanderInitialized && Object.keys(imageMap).length > 0) {
-      setCommander(guessCommander(deckCards, imageMap))
+      setCommander(guessCommander(deckCards, card => imageMap[card.scryfallId], deckName))
       setCommanderInitialized(true)
     }
   }, [imageMap, commanderInitialized, deckCards])

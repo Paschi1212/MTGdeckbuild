@@ -280,7 +280,7 @@ export default function CollectionBrowser({ collection, availableQuantities, loc
                             className="absolute bottom-2 right-2 text-sm font-bold w-9 h-9"
                             style={inDeck
                               ? { background: 'var(--color-bg)', color: 'var(--color-text-muted)', border: '1px solid var(--color-border)', borderRadius: '50%' }
-                              : { background: 'var(--g)', color: '#fff', border: 'none', borderRadius: '50%', boxShadow: '0 1px 4px rgba(0,0,0,0.5)' }}
+                              : { background: 'var(--g)', color: 'var(--on-g)', border: 'none', borderRadius: '50%', boxShadow: '0 1px 4px rgba(0,0,0,0.5)' }}
                           >
                             {inDeck ? '✓' : '+'}
                           </button>

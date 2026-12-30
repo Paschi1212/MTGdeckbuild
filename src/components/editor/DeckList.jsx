@@ -163,7 +163,7 @@ function ImageTile({ card, cutReason, onUpdateCount, onRemove, onMove, onZoom, d
           </span>
         )}
         {isCut && (
-          <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 text-[11px] font-semibold" style={{ background: 'var(--r)', color: '#fff', borderRadius: 3 }}>
+          <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 text-[11px] font-semibold" style={{ background: 'var(--r)', color: 'var(--on-g)', borderRadius: 3 }}>
             Streichen?
           </span>
         )}

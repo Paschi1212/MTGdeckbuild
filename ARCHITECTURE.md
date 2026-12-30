@@ -34,7 +34,11 @@
 - `EditDeckPage` — Deck Editor & Preis-Tracking
 
 **Navigation:**
-- `Navigation` — Top Bar mit User-Info
+- `Navigation` — Menü: oben am PC, unterhalb von 1024 px als Leiste am unteren Rand; Suche (`GlobalSearch`), Hell/Dunkel, Konto-Menü
+- `SectionTabs` — Reiter zwischen den Seiten eines Bereichs
+- `Scenery` + `lib/scenery.js` — Landschaft hinter der Startseite (WebGL, sonst Standbild); leuchtet in den Farben des Decks
+- `components/home/*` — Teile der Startseite
+- Aussehen: `index.css` (Grundwerte), `site.css` (Rahmen und Startseite), `themes.css` (wählbare Stile; Standard ist „Fünf Länder")
 
 ### Backend (Netlify Functions)
 

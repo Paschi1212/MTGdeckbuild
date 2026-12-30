@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import Icon from './Icon'
 import { readApiError } from '../lib/apiError'
 import { aiFetch, isClaudeActive, getClaudeModelLabel, getBridgeTarget } from '../lib/aiMode'
 
@@ -109,10 +110,11 @@ export default function ChatWidget({ commander, cards, onAction, contextNote, em
       <button
         onClick={() => setOpen(true)}
         className="fixed right-6 z-[90] w-14 h-14 rounded-full flex items-center justify-center text-2xl shadow-lg transition hover:-translate-y-1"
-        style={{ bottom: floatingBottom, backgroundColor: 'var(--u)', boxShadow: '0 12px 28px -8px rgba(79,168,245,0.6)' }}
+        style={{ bottom: floatingBottom, backgroundColor: 'var(--color-accent)', color: 'var(--color-bg)', boxShadow: 'var(--shadow-lg)' }}
         title="Schnellhilfe öffnen"
+        aria-label="Schnellhilfe öffnen"
       >
-        💬
+        <Icon name="chat" size={26} />
       </button>
     )
   }
@@ -143,7 +145,7 @@ export default function ChatWidget({ commander, cards, onAction, contextNote, em
         style={{ borderBottom: '1px solid var(--border)' }}
       >
         <div className="font-bold text-fg text-sm">
-          {embedded ? '🤖 Deck bauen' : '💬 Schnellhilfe'}
+          {embedded ? 'Deck bauen' : 'Schnellhilfe'}
         </div>
         {!embedded && (
           <button onClick={() => setOpen(false)} className="text-cmd-muted hover:text-fg text-lg leading-none">✕</button>

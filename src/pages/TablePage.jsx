@@ -22,12 +22,12 @@ function RunningGames({ onOpen }) {
   return (
     <section className="mb-6">
       <h2 className="text-lg font-bold mb-2">Deine Partien</h2>
-      <ul className="grid sm:grid-cols-2 xl:grid-cols-3 gap-2">
+      <ul className="grid grid-cols-1 lg:grid-cols-2 gap-2">
         {games.map(({ id, record }) => (
-          <li key={id} className="card flex items-center gap-3" style={{ padding: '0.75rem 1rem' }}>
-            <div className="min-w-0 flex-1">
+          <li key={id} className="card flex flex-wrap items-center gap-x-4 gap-y-2" style={{ padding: '0.75rem 1rem' }}>
+            <div className="min-w-0 flex-1 basis-48">
               <p className="m-0 text-xs" style={{ color: 'var(--color-text-muted)' }}>{kind(record)} · zuletzt {when(record.savedAt)}</p>
-              <p className="m-0 text-sm font-semibold text-fg truncate">{record.seats.map(seat => seat.name).join(', ')}</p>
+              <p className="m-0 text-sm font-semibold text-fg">{record.seats.map(seat => seat.name).join(', ')}</p>
             </div>
             <button type="button" onClick={() => onOpen(id)} className="btn-primary text-sm px-3 min-h-[40px]">Weiterspielen</button>
             <button type="button" onClick={() => forget(id)} className="text-xs underline" style={{ color: 'var(--color-text-muted)' }} title="Aus dieser Liste entfernen">Entfernen</button>

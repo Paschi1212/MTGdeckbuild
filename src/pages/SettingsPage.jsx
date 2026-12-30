@@ -6,6 +6,13 @@ import { useTheme } from '../hooks/useTheme'
 // What each style looks like, painted with its own colors — the page around it may be in
 // another style, so the previews carry their palette themselves.
 const SWATCHES = {
+  lands: {
+    light: { bg: '#dde2de', surface: '#f3f5f1', border: '#8d7440', text: '#1a232b', muted: '#4b565d', accent: '#d9b166', onAccent: '#22170a', gold: '#6d4c10' },
+    dark: { bg: '#0c0f16', surface: '#11151e', border: '#8f7343', text: '#f2ecdd', muted: '#b0aeac', accent: '#d9b166', onAccent: '#22170a', gold: '#e6c27a' },
+    font: "'Proza Libre', 'Segoe UI', sans-serif",
+    heading: "'Almendra', Georgia, serif",
+    radius: 2
+  },
   standard: {
     light: { bg: '#ffffff', surface: '#f9f9f7', border: '#e5e5e0', text: '#1a1a1a', muted: '#6e6e6e', accent: '#1a1a1a', onAccent: '#ffffff', gold: '#8a6a1c' },
     dark: { bg: '#0f0f0f', surface: '#1a1a1a', border: '#2a2a2a', text: '#f5f5f5', muted: '#8c8c8c', accent: '#f5f5f5', onAccent: '#0f0f0f', gold: '#cdb27e' },
@@ -65,7 +72,7 @@ function StylePreview({ id, theme }) {
       </span>
       <span className="block p-2.5 mb-2" style={{ background: c.surface, border: `1px solid ${c.border}`, borderRadius: style.radius, boxShadow: id === 'tavern' ? `inset 0 0 0 2px ${c.surface}, inset 0 0 0 3px ${c.border}` : id === 'modern' ? '0 2px 8px rgba(20,30,50,0.08)' : 'none' }}>
         <span className="block text-sm" style={{ color: c.text }}>Olivia, Crimson Bride</span>
-        <span className="block text-xs" style={{ color: c.muted }}>100 Karten · <span style={{ color: c.gold }}>€312</span></span>
+        <span className="block text-xs" style={{ color: c.muted }}>100 Karten · <span style={{ color: c.gold }}>312 €</span></span>
       </span>
       <span className="inline-block text-xs font-semibold px-3 py-1.5" style={{ background: c.accent, color: c.onAccent, borderRadius: Math.min(style.radius, 8) }}>Analysieren</span>
     </span>
@@ -112,7 +119,7 @@ export default function SettingsPage() {
 
       <section className="mb-10">
         <h2>Stil</h2>
-        <div className="grid sm:grid-cols-3 gap-3">
+        <div className="grid sm:grid-cols-2 gap-3">
           {STYLES.map(option => (
             <Choice key={option.id} selected={style === option.id} onSelect={() => setStyle(option.id)} label={option.label} hint={option.hint}>
               <StylePreview id={option.id} theme={theme} />

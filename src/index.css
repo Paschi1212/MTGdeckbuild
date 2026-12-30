@@ -65,7 +65,8 @@
   --u: #0e68ab;
   --b: #2b2b2b;
   --r: #c13832;
-  --g: #00a651;
+  --g: #0b7a41; /* as text (prices, counts) 4.5:1 on light surfaces */
+  --on-g: #ffffff; /* text on a green or red area */
 
   /* Mana-symbol tints as printed on the cards (the pips in a card's cost line) — used for
      the editor's mana-cost pips and color bars. Same in light and dark: they are card ink. */
@@ -77,13 +78,15 @@
   --pip-c: #cbc2bf;
   --pip-ink: #1a1a1a;
 
-  /* Height of the sticky site header (Navigation: py-4/md:py-6 + 44/48px controls + 3px
-     rule) — sticky elements below it (the editor's deck bar) start here. */
-  --nav-h: 79px;
+  /* Height of the sticky site header (site.css) — sticky elements below it (the editor's deck
+     bar) start here — and of the menu at the bottom edge on phones and tablets. */
+  --nav-h: 72px;
+  --tabbar-h: 0px;
 }
 
-@media (min-width: 768px) {
-  :root { --nav-h: 99px; }
+@media (max-width: 1023px) {
+  :root { --nav-h: 60px; --tabbar-h: 62px; }
+  html.no-tabbar { --tabbar-h: 0px; }
 }
 
 [data-theme="dark"] {
@@ -99,6 +102,8 @@
   /* Blue and red as text on the dark surface: the light-theme tones only reach ~3:1 there. */
   --u: #4fa8f5;
   --r: #e5534b;
+  --g: #2fae6b;
+  --on-g: #0f0f0f;
   --color-accent: #f5f5f5;
   --color-accent-light: #2a2a2a;
 
@@ -108,7 +113,13 @@
 }
 
 @layer base {
+  input::placeholder, textarea::placeholder { color: var(--color-text-muted); opacity: 1; }
+  ::selection { background: var(--gold); color: var(--color-bg); }
+  html { scrollbar-color: var(--color-text-muted) var(--color-bg); }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+
   body {
+    padding-bottom: var(--tabbar-h);
     background: var(--color-bg);
     color: var(--color-text);
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif;
@@ -255,30 +266,20 @@
     transform: translateY(-2px);
   }
 
-  .nav-link {
-    position: relative;
-    text-decoration: none;
-    transition: color var(--transition-fast);
+  .btn-primary:disabled, .btn-secondary:disabled, .btn-success:disabled, .btn-danger:disabled {
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+    border-color: var(--color-border);
+    box-shadow: none;
+    transform: none;
+    filter: none;
+    cursor: not-allowed;
   }
-  .nav-link::after {
-    content: '';
-    position: absolute;
-    bottom: -8px;
-    left: 0;
-    width: 0;
-    height: 2px;
-    background: var(--color-accent);
-    transition: width var(--transition-fast);
-  }
-  .nav-link:hover {
-    color: var(--color-accent) !important;
-  }
-  .nav-link:hover::after, .nav-link-active::after {
-    width: 100%;
-  }
-  .nav-link-active {
-    color: var(--color-accent) !important;
-    font-weight: 600;
+
+  .text-input {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    caret-color: var(--color-accent);
   }
 }
 
@@ -314,7 +315,7 @@
 }
 
 /* Game table "Vollbild" (TableRoomPage): only the table — no site header, banners or page margins. */
-html.table-focus { --nav-h: 0px; }
+html.table-focus { --nav-h: 0px; --tabbar-h: 0px; }
 html.table-focus .site-header,
 html.table-focus .sync-banner { display: none !important; }
 html.table-focus main { padding: 6px 8px !important; }

@@ -6,3 +6,7 @@ dist/
 *.log
 netlify/functions/node_modules/
 .netlify/
+
+# Working files of the design tool (reviews, questions, mock-ups)
+.impeccable/*
+!.impeccable/surfaces/
