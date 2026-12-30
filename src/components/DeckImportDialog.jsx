@@ -3,6 +3,7 @@ import { parseDeckListText, parseDeckCsv, deckFromCsvRows, parseDekXml } from '.
 import { loadCollection, getAvailableQuantities } from '../lib/collection'
 import { canBeCommander } from '../lib/cardType'
 import CommanderSearchInput from './CommanderSearchInput'
+import { formatNumber } from '../lib/format'
 
 const SOURCES = [['file', 'Datei'], ['text', 'Text'], ['link', 'Link']]
 const NAME_CHUNK = 150
@@ -275,7 +276,7 @@ export default function DeckImportDialog({ onClose, onImport }) {
               <div><dt className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Karten</dt><dd className="m-0 font-semibold tabular-nums" style={{ color: total === 100 ? 'var(--g)' : 'var(--gold)' }}>{total}/100</dd></div>
               <div><dt className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Hast du frei</dt><dd className="m-0 font-semibold tabular-nums text-fg">{collection ? ownedCount : '–'}</dd></div>
               <div><dt className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Fehlen</dt><dd className="m-0 font-semibold tabular-nums" style={{ color: missingCount ? 'var(--r)' : 'var(--g)' }}>{collection ? missingCount : '–'}</dd></div>
-              <div><dt className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Zukauf ca.</dt><dd className="m-0 font-semibold tabular-nums text-fg">{info ? `€${buyTotal.toFixed(0)}` : '…'}</dd></div>
+              <div><dt className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Zukauf ca.</dt><dd className="m-0 font-semibold tabular-nums text-fg">{info ? `${formatNumber(Math.round(buyTotal))} €` : '…'}</dd></div>
             </dl>
 
             {sideCount > 0 && (

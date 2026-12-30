@@ -2,6 +2,7 @@ import { useState } from 'react'
 import ManaCost from '../ManaCost'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import CardImage from '../CardImage'
+import { formatEuro } from '../../lib/format'
 
 const PREVIEW_WIDTH = 230
 const PREVIEW_HEIGHT = 320
@@ -117,7 +118,7 @@ function ListRow({ card, cutReason, onUpdateCount, onRemove, onMove, onZoom, onP
       )}
       <span className="flex-shrink-0"><ManaCost cost={card.manaCost} size={15} /></span>
       <span className="hidden sm:inline-block w-14 text-right tabular-nums text-xs flex-shrink-0" style={{ color: 'var(--color-text-muted)' }}>
-        {card.price > 0 ? `€${(card.count * card.price).toFixed(2)}` : ''}
+        {card.price > 0 ? formatEuro(card.count * card.price) : ''}
       </span>
       {/* With a mouse the controls float over the row's right end on hover, so they don't
           take width from the name; on touch screens they sit inline and stay visible. */}
@@ -178,7 +179,7 @@ function ImageTile({ card, cutReason, onUpdateCount, onRemove, onMove, onZoom, d
       </div>
       <figcaption className="mt-1 flex items-start justify-between gap-1 text-xs leading-snug">
         <span className="min-w-0 break-words" style={{ color: 'var(--color-text)' }}>{card.name}</span>
-        {card.price > 0 && <span className="tabular-nums flex-shrink-0" style={{ color: 'var(--color-text-muted)' }}>€{(card.count * card.price).toFixed(2)}</span>}
+        {card.price > 0 && <span className="tabular-nums flex-shrink-0" style={{ color: 'var(--color-text-muted)' }}>{formatEuro(card.count * card.price)}</span>}
       </figcaption>
       {ownership && <div className="text-[11px]" style={{ color: ownership.color }}>{ownership.text}</div>}
     </figure>
@@ -235,7 +236,7 @@ function TableView({ groups, cutReasonMap, onUpdateCount, onRemove, onMove, onZo
                   <td className="px-2 py-1.5 text-xs leading-snug align-top hidden md:table-cell" style={{ color: 'var(--color-text-secondary)' }}>{card.typeLine || '–'}</td>
                   <td className="px-2 py-1.5 align-top"><ManaCost cost={card.manaCost} size={15} /></td>
                   <td className="px-2 py-1.5 text-right tabular-nums text-xs align-top whitespace-nowrap" style={{ color: 'var(--color-text-muted)' }}>
-                    {card.price > 0 ? `€${(card.count * card.price).toFixed(2)}` : '–'}
+                    {card.price > 0 ? formatEuro(card.count * card.price) : '–'}
                   </td>
                   <td className="px-2 py-1.5 text-xs leading-snug align-top">
                     {cutReason && <div style={{ color: 'var(--r)' }} title={cutReason}>Streichkandidat</div>}

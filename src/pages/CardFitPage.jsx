@@ -12,6 +12,7 @@ import ManaCost from '../components/ManaCost'
 import CardImage from '../components/CardImage'
 import DeckLeader from '../components/DeckLeader'
 import { useDeckLeaders } from '../hooks/useDeckLeaders'
+import { formatEuro } from '../lib/format'
 
 const JOB_KEY = 'cardfit'
 const LAST_KEY = 'mtg_card_fit_last'
@@ -378,7 +379,7 @@ export default function CardFitPage() {
                         <div className="min-w-0 text-sm">
                           <div className="font-semibold text-fg">
                             {pick.card}
-                            {pick.eur ? <span className="font-normal text-xs ml-2" style={{ color: 'var(--color-text-muted)' }}>€{Number(pick.eur).toFixed(2)}</span> : null}
+                            {pick.eur ? <span className="font-normal text-xs ml-2" style={{ color: 'var(--color-text-muted)' }}>{formatEuro(Number(pick.eur))}</span> : null}
                           </div>
                           {where && <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>📍 {where}</div>}
                           <p className="mt-1 text-fg-2 leading-snug">{pick.reason}</p>

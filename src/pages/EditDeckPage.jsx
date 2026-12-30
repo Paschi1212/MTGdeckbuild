@@ -958,13 +958,13 @@ export default function EditDeckPage(embeddedState) {
       {!isDesktop && (
         <nav
           className="fixed inset-x-0 z-40 grid gap-2 px-3 py-3"
-          style={{ bottom: 'var(--tabbar-h)', gridTemplateColumns: `44px 44px repeat(${actionButtons.length - 1}, minmax(0, 1fr))`, background: 'var(--color-bg)', borderTop: '1px solid var(--color-border)' }}
+          style={{ bottom: 'var(--tabbar-h)', gridTemplateColumns: `40px 40px repeat(${actionButtons.length - 1}, auto)`, background: 'var(--color-bg)', borderTop: '1px solid var(--color-border)' }}
           aria-label="Deck-Aktionen"
         >
           <button type="button" onClick={goBack} className="tool" aria-label="Zurück"><Icon name="arrow" size={22} className="rotate-180" /></button>
           <button type="button" onClick={() => setChatOpen(open => !open)} className="tool" aria-expanded={chatOpen} aria-label="Schnellhilfe"><Icon name="chat" size={22} /></button>
           {actionButtons.slice(1).map(action => (
-            <button key={action.label} onClick={action.onClick} disabled={action.disabled} className={`${action.className} text-sm px-2 min-h-[44px]`}>
+            <button key={action.label} onClick={action.onClick} disabled={action.disabled} className={`${action.className} bar-button`}>
               {action.mobileLabel || action.label}
             </button>
           ))}

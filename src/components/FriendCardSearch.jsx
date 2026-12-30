@@ -9,6 +9,7 @@ import { BASIC_LAND_NAMES } from '../lib/cardType'
 import { useAiJobProgress, describeAiProgress } from '../hooks/useAiJobProgress'
 import { useCommanderColors } from './CommanderColors'
 import CardImage from './CardImage'
+import { formatEuro } from '../lib/format'
 
 // check-cards takes up to 400 cards per request; a big friend's binder is checked in parts.
 const CHUNK = 400
@@ -193,7 +194,7 @@ export default function FriendCardSearch({ commander, deckName, storageKey, deck
                     <div className="min-w-0 text-sm">
                       <div className="font-semibold text-fg">
                         {pick.card}
-                        {pick.eur ? <span className="font-normal text-xs ml-2" style={{ color: 'var(--color-text-muted)' }}>€{Number(pick.eur).toFixed(2)}</span> : null}
+                        {pick.eur ? <span className="font-normal text-xs ml-2" style={{ color: 'var(--color-text-muted)' }}>{formatEuro(Number(pick.eur))}</span> : null}
                       </div>
                       <div className="text-xs" style={{ color: 'var(--gold)' }}>
                         bei {pick.owners.map(o => (o.quantity > 1 ? `${o.label} (${o.quantity}×)` : o.label)).join(', ')}

@@ -8,6 +8,7 @@ import CommanderColors from '../components/CommanderColors'
 import { loadDraftDecks, deleteDraftDeck, saveDraftDeck, draftStorageKey } from '../lib/draftDecks'
 import { getSavedAudit, setSavedAudit } from '../lib/deckAudit'
 import DeckImportDialog from '../components/DeckImportDialog'
+import { formatEuro } from '../lib/format'
 
 function formatDate(iso) {
   try {
@@ -166,7 +167,7 @@ export default function DecksPage() {
                 )}
                 <div className="flex justify-between text-sm text-cmd-muted">
                   <span>{deck.cardCount + (deck.missingCount || 0)} Karten</span>
-                  <span style={{ color: 'var(--g)' }}>€{(deck.totalValue ?? 0).toFixed(2)}</span>
+                  <span style={{ color: 'var(--g)' }}>{formatEuro(deck.totalValue ?? 0)}</span>
                 </div>
               </button>
             ))}
@@ -209,7 +210,7 @@ export default function DecksPage() {
                       )}
                       <div className="flex justify-between text-sm text-cmd-muted mb-1">
                         <span>{deckSize} / 99 Karten</span>
-                        <span style={{ color: 'var(--g)' }}>€{deckTotal.toFixed(2)}</span>
+                        <span style={{ color: 'var(--g)' }}>{formatEuro(deckTotal)}</span>
                       </div>
                       <p className="text-xs text-cmd-muted">Zuletzt geändert: {formatDate(draft.updatedAt)}</p>
                       {savedAudit && (

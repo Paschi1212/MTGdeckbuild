@@ -1,4 +1,5 @@
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid } from 'recharts'
+import { formatEuro } from '../../lib/format'
 
 const sectionTitle = 'text-xs font-semibold mb-2 flex items-baseline justify-between'
 const mutedStyle = { color: 'var(--color-text-muted)' }
@@ -72,7 +73,7 @@ export function SuggestionsPanel({ cuts, adds, isOwned, friendsFor, locationFor 
                     <div className="text-[11px] mt-0.5">
                       {owned
                         ? <span style={{ color: 'var(--g)' }}>vorhanden{locationFor(card.name) && <span style={{ color: 'var(--color-text-secondary)' }}> · 📍 {locationFor(card.name)}</span>}</span>
-                        : <span style={{ color: 'var(--r)' }}>Zukauf{card.eur ? ` €${card.eur.toFixed(2)}` : ''}</span>}
+                        : <span style={{ color: 'var(--r)' }}>Zukauf{card.eur ? ` ${formatEuro(card.eur)}` : ''}</span>}
                       {friends.length > 0 && <span style={{ color: 'var(--u)' }}> · bei {friends.map(f => f.label).join(', ')}</span>}
                     </div>
                     {card.reason && <p className="text-xs leading-snug mt-0.5" style={mutedStyle}>{card.reason}</p>}
@@ -95,7 +96,7 @@ export function ShoppingPanel({ items, total, onExport }) {
     <div>
       <div className="flex items-baseline justify-between mb-3">
         <p className="text-sm" style={textStyle}>
-          {count} {count === 1 ? 'Karte' : 'Karten'} · <span className="font-semibold tabular-nums">€{total.toFixed(2)}</span>
+          {count} {count === 1 ? 'Karte' : 'Karten'} · <span className="font-semibold tabular-nums">{formatEuro(total)}</span>
         </p>
         <SmallButton onClick={onExport}>Kartennamen als .txt</SmallButton>
       </div>
@@ -108,7 +109,7 @@ export function ShoppingPanel({ items, total, onExport }) {
                 <span className="text-[11px]" style={{ color: 'var(--u)' }}> · bei {c.friendAvailability.map(h => h.label).join(', ')}</span>
               )}
             </span>
-            <span className="tabular-nums flex-shrink-0" style={mutedStyle}>{c.price > 0 ? `€${(c.missingCount * c.price).toFixed(2)}` : '–'}</span>
+            <span className="tabular-nums flex-shrink-0" style={mutedStyle}>{c.price > 0 ? formatEuro(c.missingCount * c.price) : '–'}</span>
           </li>
         ))}
       </ul>
@@ -142,8 +143,8 @@ export function StatsPanel({ manaCurve, colorCounts, typeCounts, averageCmc, lan
       <div className="grid grid-cols-2 gap-3">
         <Figure label="Länder" value={landCount} />
         <Figure label="Ø Manawert (ohne Länder)" value={averageCmc.toFixed(2)} />
-        <Figure label="Deckwert" value={`€${deckValue.toFixed(2)}`} />
-        <Figure label="Ø pro Karte" value={`€${valuePerCard.toFixed(2)}`} />
+        <Figure label="Deckwert" value={formatEuro(deckValue)} />
+        <Figure label="Ø pro Karte" value={formatEuro(valuePerCard)} />
       </div>
 
       <section>

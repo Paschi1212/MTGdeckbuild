@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import ManaCost from '../ManaCost'
+import { formatEuro } from '../../lib/format'
 
 // EDHREC lists per card type, in the order a deck is usually built.
 const EDHREC_GROUPS = [
@@ -197,7 +198,7 @@ export default function CardFinder({ commanderName, identity, existingNames, isO
                           {card.manaCost && <ManaCost cost={card.manaCost.split(' // ')[0]} size={12} />}
                         </span>
                         <span className="block text-[11px] truncate" style={{ color: 'var(--color-text-muted)' }}>
-                          {card.typeLine}{card.eur ? ` · €${card.eur.toFixed(2)}` : ''}
+                          {card.typeLine}{card.eur ? ` · ${formatEuro(card.eur)}` : ''}
                         </span>
                       </button>
                       {isOwned(card.name) && <span className="text-[11px] whitespace-nowrap" style={{ color: 'var(--g)' }}>vorhanden</span>}

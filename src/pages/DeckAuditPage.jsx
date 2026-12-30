@@ -11,6 +11,7 @@ import { getDeckMemory, updateDeckMemory, forgetDeckMemoryEntry } from '../lib/d
 import { getBrainMirror, refreshBrain, brainRequestFields, logToBrain } from '../lib/brain'
 import { useAiMode } from '../hooks/useAiMode'
 import { useAiJobProgress, describeAiProgress } from '../hooks/useAiJobProgress'
+import { formatEuro } from '../lib/format'
 
 const normalizeName = (name) => String(name || '').split('//')[0].trim().toLowerCase()
 const sameCard = (a, b) => normalizeName(a) === normalizeName(b)
@@ -113,7 +114,7 @@ export default function DeckAuditPage({ commander, deckName, storageKey = deckNa
     const data = await response.json()
     const where = (name) => formatCardLocations(locationsFromIndex(locationIndex, name))
     const fromCollection = (data.cardsToAdd || []).map(c => (where(c.name) ? `${c.name} (📍 ${where(c.name)})` : c.name))
-    const toBuy = (data.cardsToBuy || []).map(c => (c.eur != null ? `${c.name} (€${Number(c.eur).toFixed(2)})` : c.estimatedCost ? `${c.name} (${c.estimatedCost})` : c.name))
+    const toBuy = (data.cardsToBuy || []).map(c => (c.eur != null ? `${c.name} (${formatEuro(Number(c.eur))})` : c.estimatedCost ? `${c.name} (${c.estimatedCost})` : c.name))
     // Another tab of this deck already logged this result.
     if (!response.handledElsewhere) logToBrain({
       deck: deckName,
@@ -295,7 +296,7 @@ export default function DeckAuditPage({ commander, deckName, storageKey = deckNa
           {onChangeCommander && <> · <button type="button" onClick={onChangeCommander} className="underline">ändern</button></>}
         </p>
         <button onClick={() => runAudit(playerStrategy || undefined)} className="btn-primary">
-          🔍 Jetzt analysieren
+          Jetzt analysieren
         </button>
         <div className="text-left mt-10">
           <FriendCardSearch

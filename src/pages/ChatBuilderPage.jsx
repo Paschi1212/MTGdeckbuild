@@ -6,6 +6,7 @@ import { BASIC_LAND_NAMES, classifyType } from '../lib/cardType'
 import { getSecondaryAvailability } from '../lib/secondaryCollections'
 import { saveDraftDeck } from '../lib/draftDecks'
 import CardImage from '../components/CardImage'
+import { formatEuro } from '../lib/format'
 
 const TYPE_ORDER = ['Creature', 'Planeswalker', 'Battle', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Land', 'Sonstige']
 // Every free card — the build should see the whole collection, not a slice of it.
@@ -267,7 +268,7 @@ export default function ChatBuilderPage({ initialCommander, initialMessage, init
 
           {strategyNote && (
             <div className="card" style={{ borderColor: 'var(--g)' }}>
-              <h2 className="text-sm font-bold mb-2" style={{ color: 'var(--g)' }}>📋 Strategie</h2>
+              <h2 className="text-sm font-bold mb-2" style={{ color: 'var(--g)' }}>Strategie</h2>
               <p className="text-sm text-fg-2 leading-relaxed whitespace-pre-wrap max-h-[280px] overflow-y-auto pr-1">
                 {strategyNote}
               </p>
@@ -287,7 +288,7 @@ export default function ChatBuilderPage({ initialCommander, initialMessage, init
             </div>
             <div className="card">
               <div className="text-xs text-fg-muted">Kosten</div>
-              <div className="text-xl font-bold text-mtg-green">€{deckTotal.toFixed(2)}</div>
+              <div className="text-xl font-bold text-mtg-green">{formatEuro(deckTotal)}</div>
             </div>
             <div className="card">
               <div className="text-xs text-fg-muted">Zu kaufen</div>
@@ -326,7 +327,7 @@ export default function ChatBuilderPage({ initialCommander, initialMessage, init
                           <div className="flex-1 min-w-0">
                             <div className="text-sm text-fg truncate">{card.count > 1 ? `${card.count}x ` : ''}{card.name}</div>
                             <div className="flex items-center gap-1.5">
-                              <span className="text-xs text-cmd-muted">€{(card.count * card.price).toFixed(2)}</span>
+                              <span className="text-xs text-cmd-muted">{formatEuro(card.count * card.price)}</span>
                               {card.missingCount > 0 ? (
                                 <>
                                   <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded" style={{ backgroundColor: 'rgba(239,106,99,0.15)', color: 'var(--r)' }}>
