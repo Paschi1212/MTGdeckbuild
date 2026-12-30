@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { BF_W, BF_H, CARD_W, counterLabel, roman } from '../../lib/table/board'
+import { fieldLayout, counterLabel, roman } from '../../lib/table/board'
+import { moveBetweenCards } from '../../lib/table/cardKeys'
 import CardImage from '../CardImage'
 
 // What a card's counters read like on the table: "+3/+3", "Loyalität 4", "Ladung 2".
@@ -20,13 +21,35 @@ function counterBadges(counters, saga = 0) {
 // Blue: a card under someone else's control than its owner's (`card.owner`).
 const BORROWED = '#3a6db3'
 
-export function TableCard({ card, width, interactive = false, onPointerDown, onContextMenu, onClick, onHover, style, dim = false }) {
+// `onKey(card, x, y, key)`: makes the card reachable by keyboard (Enter / Space on it).
+export function TableCard({ card, width, interactive = false, onPointerDown, onContextMenu, onClick, onHover, onKey, tabIndex = 0, style, dim = false }) {
   const height = Math.round(width * 7 / 5)
   const frameW = card.tapped ? height : width
   const frameH = card.tapped ? width : height
   const radius = Math.max(3, width * 0.05)
+  const title = [card.name, card.owner && `gehört ${card.ownerName || 'jemand anderem'}`, card.token && 'Spielmarke', card.tapped && 'getappt', ...counterBadges(card.counters, card.saga).map(b => b.text)].filter(Boolean).join(' · ')
+  const keyboard = onKey ? {
+    role: 'button',
+    tabIndex,
+    'data-card': card.iid,
+    'aria-label': title,
+    onKeyDown: (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return
+      event.preventDefault()
+      const rect = event.currentTarget.getBoundingClientRect()
+      onKey(card, rect.left + rect.width / 2, rect.top + rect.height / 2, event.key)
+    },
+    // Reached with the keyboard: the big picture shows as under the mouse.
+    onFocus: (event) => {
+      if (!event.currentTarget.matches(':focus-visible')) return
+      const rect = event.currentTarget.getBoundingClientRect()
+      onHover?.(card, { clientX: rect.right, clientY: rect.top + rect.height / 2 })
+    },
+    onBlur: () => onHover?.(null)
+  } : null
   return (
     <div
+      {...keyboard}
       className="relative select-none flex-shrink-0"
       style={{
         width: frameW,
@@ -42,7 +65,7 @@ export function TableCard({ card, width, interactive = false, onPointerDown, onC
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') onHover?.(card, e) }}
       onPointerMove={(e) => { if (e.pointerType === 'mouse') onHover?.(card, e) }}
       onPointerLeave={() => onHover?.(null)}
-      title={[card.name, card.owner && `gehört ${card.ownerName || 'jemand anderem'}`, card.token && 'Spielmarke', card.tapped && 'getappt', ...counterBadges(card.counters, card.saga).map(b => b.text)].filter(Boolean).join(' · ')}
+      title={title}
     >
       <div
         className="absolute left-1/2 top-1/2"
@@ -82,7 +105,7 @@ export function TableCard({ card, width, interactive = false, onPointerDown, onC
         // would read like power/toughness.)
         <span
           className="absolute right-0 top-0 font-bold pointer-events-none"
-          style={{ fontSize: Math.max(7, width * 0.1), background: card.flipped ? 'var(--gold, #c99a2e)' : 'rgba(29,31,36,0.85)', color: card.flipped ? '#1d1f24' : '#e8eaed', borderRadius: '0 3px 0 3px', lineHeight: 1.4, padding: '0 3px' }}
+          style={{ fontSize: Math.max(7, width * 0.1), background: card.flipped ? 'var(--gold, #c99a2e)' : 'rgba(29,31,36,0.85)', color: card.flipped ? 'var(--on-gold)' : '#e8eaed', borderRadius: '0 3px 0 3px', lineHeight: 1.4, padding: '0 3px' }}
           title={card.flipped ? 'Doppelseitig – Rückseite oben' : 'Doppelseitig – im Kartenmenü umdrehen'}
         >
           ⇄
@@ -104,7 +127,7 @@ export function TableCard({ card, width, interactive = false, onPointerDown, onC
       {card.commander && (
         <span
           className="absolute -top-1 -right-1 rounded-full flex items-center justify-center"
-          style={{ width: Math.max(14, width * 0.2), height: Math.max(14, width * 0.2), background: 'var(--gold)', color: '#1d1f24', fontSize: Math.max(8, width * 0.12), fontWeight: 700 }}
+          style={{ width: Math.max(14, width * 0.2), height: Math.max(14, width * 0.2), background: 'var(--gold)', color: 'var(--on-gold)', fontSize: Math.max(8, width * 0.12), fontWeight: 700 }}
           title="Commander"
         >
           C
@@ -135,60 +158,55 @@ export function CardBack({ width, count, label }) {
 }
 
 /**
- * A battlefield drawn from virtual coordinates at whatever width it gets. `dropzone` marks it
- * as a target for dragged cards (own board only); `onCardPointerDown` makes cards interactive.
+ * A battlefield filling whatever space it gets, drawn from virtual coordinates (fieldLayout).
+ * `dropzone` marks it as a target for dragged cards (own board only); `onCardPointerDown` makes
+ * cards interactive; `onOpen`: a click on a (read-only) battlefield opens it big.
  */
-// `onOpen`: a click on a (read-only) battlefield opens it big.
-export function Battlefield({ cards, dropzone, onCardPointerDown, onCardContextMenu, onCardClick, onHover, emptyText, highlight, maxHeight = '40vh', onOpen }) {
-  const outer = useRef(null)
-  const probe = useRef(null)
-  const [size, setSize] = useState({ width: 0, maxHeight: 0 })
+export function Battlefield({ cards, dropzone, onCardPointerDown, onCardContextMenu, onCardClick, onCardKey, onHover, emptyText, highlight, onOpen }) {
+  const ref = useRef(null)
+  const [size, setSize] = useState({ width: 0, height: 0 })
   useLayoutEffect(() => {
-    if (!outer.current) return undefined
-    const measure = () => setSize({ width: outer.current.clientWidth, maxHeight: probe.current?.clientHeight || Infinity })
+    if (!ref.current) return undefined
+    const measure = () => setSize({ width: ref.current.clientWidth, height: ref.current.clientHeight })
     const observer = new ResizeObserver(measure)
-    observer.observe(outer.current)
-    window.addEventListener('resize', measure)
+    observer.observe(ref.current)
     measure()
-    return () => { observer.disconnect(); window.removeEventListener('resize', measure) }
+    return () => observer.disconnect()
   }, [])
-  // As wide as the column allows — but never taller than `maxHeight`, so the whole table
-  // (all boards plus your hand) fits on one screen.
-  const scale = Math.min(size.width / BF_W, size.maxHeight / BF_H)
+  const layout = fieldLayout(size.width, size.height)
   return (
-    <div ref={outer} className="relative w-full flex justify-center">
-      <div ref={probe} aria-hidden="true" className="absolute left-0 top-0 w-0 pointer-events-none" style={{ height: maxHeight }} />
     <div
+      ref={ref}
       data-dropzone={dropzone}
-      className="relative overflow-hidden"
+      data-cardgroup=""
+      onKeyDown={moveBetweenCards}
+      className="relative overflow-hidden w-full flex-1 min-h-0"
       onClick={onOpen}
-      title={onOpen ? 'Groß ansehen' : undefined}
       style={{
         cursor: onOpen ? 'zoom-in' : undefined,
-        width: BF_W * scale || '100%',
-        height: BF_H * scale || 200,
         background: highlight ? 'rgba(205,178,126,0.08)' : 'rgba(255,255,255,0.025)',
         border: `1px ${highlight ? 'dashed' : 'solid'} ${highlight ? 'var(--gold)' : 'var(--color-border)'}`,
         borderRadius: 'var(--radius-md)'
       }}
     >
       {cards.length === 0 && emptyText && (
-        <p className="absolute inset-0 flex items-center justify-center text-xs text-center px-4 pointer-events-none" style={{ color: 'var(--color-text-muted)' }}>{emptyText}</p>
+        <p className="absolute inset-0 m-0 flex items-center justify-center text-xs text-center px-4 pointer-events-none" style={{ color: 'var(--color-text-muted)' }}>{emptyText}</p>
       )}
-      {scale > 0 && cards.map(card => (
+      {size.width > 0 && size.height > 0 && cards.map((card, index) => (
         <TableCard
           key={card.iid}
           card={card}
-          width={CARD_W * scale}
+          width={layout.cardW}
           interactive={Boolean(onCardPointerDown)}
           onPointerDown={onCardPointerDown ? (e) => onCardPointerDown(e, card, 'battlefield') : undefined}
           onContextMenu={onCardContextMenu ? (e) => onCardContextMenu(e, card, 'battlefield') : undefined}
           onClick={onCardClick ? (e) => onCardClick(e, card) : undefined}
+          onKey={onCardKey ? (c, x, y, key) => onCardKey(c, 'battlefield', x, y, key) : undefined}
+          tabIndex={index === 0 ? 0 : -1}
           onHover={onHover}
-          style={{ position: 'absolute', left: card.x * scale, top: card.y * scale }}
+          style={{ position: 'absolute', ...layout.place(card) }}
         />
       ))}
-    </div>
     </div>
   )
 }

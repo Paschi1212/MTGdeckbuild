@@ -5,7 +5,7 @@ import { useGame, loadGameRecord, saveGameRecord, nextTurn, nextStep, stepLabel,
 import ExtraTurnMenu from '../components/table/ExtraTurnMenu'
 import { loadOwnDecks, fetchBorrowedDecks, groupDecksByOwner, loadCommanderCard, deckCardCount, artCrop } from '../lib/table/decks'
 import { firstName, rememberPlayers } from '../lib/table/players'
-import PlayerPanel from '../components/table/PlayerPanel'
+import PlayerDetails from '../components/table/PlayerDetails'
 import GameLog from '../components/table/GameLog'
 import OpponentBoard from '../components/table/OpponentBoard'
 import MyArea from '../components/table/MyArea'
@@ -18,8 +18,8 @@ import BoardZoom from '../components/table/BoardZoom'
 import CleanupDiscard, { MAX_HAND_SIZE } from '../components/table/CleanupDiscard'
 import TableTimer from '../components/table/TableTimer'
 import CardLightbox from '../components/table/CardLightbox'
-import ModePicker, { ModeBadge } from '../components/table/ModePicker'
-import { MIN_PLAYERS as TREACHERY_MIN, MAX_PLAYERS as TREACHERY_MAX } from '../lib/table/treachery'
+import ModePicker, { modeLabel } from '../components/table/ModePicker'
+import { MIN_PLAYERS as TREACHERY_MIN, MAX_PLAYERS as TREACHERY_MAX, treacheryOutcome } from '../lib/table/treachery'
 import TreacheryPanel from '../components/table/TreacheryPanel'
 import ReactionPicker from '../components/table/ReactionPicker'
 import ReactionLayer from '../components/table/ReactionLayer'
@@ -29,6 +29,8 @@ import ArenaCombat from '../components/table/ArenaCombat'
 import SpellStack from '../components/table/SpellStack'
 import { findCard, transferCard } from '../lib/table/board'
 import { isLand } from '../lib/table/combat'
+import { useMediaQuery } from '../hooks/useMediaQuery'
+import { useDialog } from '../hooks/useDialog'
 
 // Where a turn runs on by itself (see GameView): untap → upkeep → draw → main phase 1.
 const AUTO_NEXT_STEP = { untap: 'upkeep', upkeep: 'draw', draw: 'main1' }
@@ -159,7 +161,7 @@ function LobbyView({ lobbyId, me, onStarted, onSpectate }) {
   const readyCount = members.filter(member => member.ready).length
   const canReady = Boolean(selected && (commanderCard?.name || selected.commander) && deckCardCount(selected) > 0)
   // The game mode: the host chose it when opening the lobby and can still change it here.
-  const gameMode = (isHost ? hosting?.gameMode : lobby?.gameMode) || 'standard'
+  const gameMode = (isHost ? hosting?.gameMode : lobby?.gameMode) === 'treachery' ? 'treachery' : 'standard'
   const setGameMode = (mode) => {
     const next = { ...hosting, gameMode: mode, maxPlayers: mode === 'treachery' ? Math.max(hosting.maxPlayers || 4, TREACHERY_MIN) : hosting.maxPlayers }
     rememberHosting(lobbyId, next)
@@ -315,6 +317,22 @@ function LobbyView({ lobbyId, me, onStarted, onSpectate }) {
   )
 }
 
+/**
+ * Treachery: the identities as a window over the table. The panel stays mounted while closed — it
+ * announces your key, checks unveiled identities and unveils yours when you leave the game.
+ */
+function IdentitiesWindow({ open, onClose, children }) {
+  const box = useDialog(onClose, open)
+  return (
+    <div className={open ? 'fixed inset-0 z-[60] flex items-center justify-center p-4' : 'hidden'} style={{ background: 'rgba(8,8,10,0.7)' }} onClick={onClose}>
+      <div ref={box} role="dialog" aria-modal={open ? 'true' : undefined} aria-label="Treachery-Identitäten" tabIndex={-1} className="w-full max-w-3xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        {children}
+        <button type="button" onClick={onClose} className="btn-secondary w-full min-h-[44px]">Zum Tisch</button>
+      </div>
+    </div>
+  )
+}
+
 // ── Game ──────────────────────────────────────────────────────────────────────────────────
 
 function GameView({ lobbyId, me }) {
@@ -348,6 +366,21 @@ function GameView({ lobbyId, me }) {
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [warnOnClose])
+  // From 1024 px everyone's board side by side; below, one of the others at a time (tabs).
+  const wide = useMediaQuery('(min-width: 1024px)')
+  const roomy = useMediaQuery('(min-width: 1280px)')
+  const [otherId, setOtherId] = useState(null) // the board shown on a narrow screen
+  const [showTools, setShowTools] = useState(false)
+  const toolsRef = useRef(null)
+  useEffect(() => {
+    if (!showTools) return undefined
+    const onDown = (event) => { if (!toolsRef.current?.contains(event.target)) setShowTools(false) }
+    const onKey = (event) => { if (event.key === 'Escape') setShowTools(false) }
+    window.addEventListener('pointerdown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => { window.removeEventListener('pointerdown', onDown); window.removeEventListener('keydown', onKey) }
+  }, [showTools])
+  const [showIdentities, setShowIdentities] = useState(true) // Treachery: open until everyone knows theirs
   const [waitedLong, setWaitedLong] = useState(false)
   const [detailsFor, setDetailsFor] = useState(null)
   const [zoomFor, setZoomFor] = useState(null) // another player's board, big
@@ -377,7 +410,7 @@ function GameView({ lobbyId, me }) {
       dispatch('control', { from: owner, to, zone, ...(at ? { at } : {}), card, by: owner })
     }
   }, [dispatch])
-  const { boards: ownBoards, act, applyTransfers } = useOwnBoards(lobbyId, controlled, { publish: publishBoard, onAction })
+  const { boards: ownBoards, act, undo, undoable, applyTransfers } = useOwnBoards(lobbyId, controlled, { publish: publishBoard, onAction })
   // Cards changing hands (gain control, give back …): each board this browser runs applies its side.
   useEffect(() => { applyTransfers(state.transfers) }, [state.transfers, applyTransfers])
 
@@ -412,16 +445,16 @@ function GameView({ lobbyId, me }) {
     const actionKey = `${turn.key}:${turn.step}`
     if ((turn.step === 'untap' || turn.step === 'draw') && !handled.current.has(actionKey)) {
       remember(actionKey)
-      if (turn.step === 'untap') act(turn.player, { type: 'untapAll', silent: true })
+      if (turn.step === 'untap') act(turn.player, { type: 'untapAll', silent: true }, { auto: true })
       else if (turn.firstTurn && seats.length === 2) dispatch('note', { text: 'überspringt das erste Ziehen (Startspieler im Zweierspiel)', by: turn.player })
-      else act(turn.player, { type: 'draw', count: 1 })
+      else act(turn.player, { type: 'draw', count: 1 }, { auto: true })
     }
 
     // Sagas: a lore counter each as the first main phase begins (rule 714.3b) — once per turn.
     const loreKey = `${turn.key}:lore`
     if (turn.step === 'main1' && !handled.current.has(loreKey)) {
       remember(loreKey)
-      act(turn.player, { type: 'loreTick' })
+      act(turn.player, { type: 'loreTick' }, { auto: true })
     }
 
     const next = AUTO_NEXT_STEP[turn.step]
@@ -446,7 +479,7 @@ function GameView({ lobbyId, me }) {
       handled.current.add(key)
       try { localStorage.setItem(autoKey, JSON.stringify([...handled.current].slice(-200))) } catch {}
       if (ownBoards[death.owner]?.battlefield.some(card => card.iid === death.iid)) {
-        act(death.owner, { type: 'move', iid: death.iid, to: death.commander ? 'command' : 'graveyard' })
+        act(death.owner, { type: 'move', iid: death.iid, to: death.commander ? 'command' : 'graveyard' }, { auto: true })
       }
     }
   }, [combatResult, combatId, controlled, ownBoards, act, autoKey])
@@ -469,6 +502,30 @@ function GameView({ lobbyId, me }) {
     const timer = setTimeout(() => setSeatNotice(null), 3000)
     return () => clearTimeout(timer)
   }, [practice, followTurn, activeId, seats])
+
+  // On a narrow screen the board of whoever's turn it is comes to the front.
+  useEffect(() => { setOtherId(activeId) }, [activeId])
+
+  // "Rückgängig": your last action with your cards — also with Strg + Z.
+  const undoLast = (owner) => {
+    const last = undo(owner)
+    if (!last) return
+    if (last.castCommander) dispatch('tax', { target: owner, delta: -2, by: owner })
+    if (last.told) dispatch('note', { text: `nimmt zurück: ${last.label}`, by: owner })
+  }
+  const undoSeat = useRef(null)
+  const undoRef = useRef(undoLast)
+  undoRef.current = undoLast
+  useEffect(() => {
+    const onKey = (event) => {
+      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.key.toLowerCase() !== 'z' || !undoSeat.current) return
+      if (event.target.closest?.('input, textarea, select') || document.querySelector('[aria-modal="true"], [role="menu"]')) return
+      event.preventDefault()
+      undoRef.current(undoSeat.current)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   useEffect(() => {
     const timer = setTimeout(() => setWaitedLong(true), 8000)
@@ -495,6 +552,7 @@ function GameView({ lobbyId, me }) {
   const onlineIds = new Set(online.map(entry => entry.playerId))
   const mySeatId = practice ? (viewSeat || activeId) : (seats.some(seat => seat.playerId === me.playerId) ? me.playerId : null)
   const mySeat = seats.find(seat => seat.playerId === mySeatId) || null
+  undoSeat.current = state.phase === 'setup' ? null : mySeatId
   // The others in turn order, starting after your seat.
   const seatOf = (playerId) => seats.find(seat => seat.playerId === playerId)
   const ordered = state.order.map(seatOf).filter(Boolean)
@@ -597,192 +655,213 @@ function GameView({ lobbyId, me }) {
     if (waitingForDeal) return
     const leader = treacheryMode ? state.treachery.deal.leader?.player : null
     seatDispatch('begin', { first: leader && state.order.includes(leader) ? leader : state.order[0], phases: true })
-    if (practice) setFollowTurn(true) // after checking every opening hand: back to following the turn
+    // After checking every opening hand: back to following the turn.
+    if (practice) { setFollowTurn(true); setViewSeat(state.order[0]) }
   }
   const statusOf = (playerId) => {
     const mulligans = (practice ? ownBoards[playerId]?.mulligans : publicBoards[playerId]?.mulligans) || 0
-    return `${state.players[playerId]?.kept ? '✓ behalten' : 'prüft Starthand'}${mulligans ? ` · ${mulligans} Mulligan` : ''}`
+    return `${state.players[playerId]?.kept ? 'bereit' : 'prüft Starthand'}${mulligans ? ` · ${mulligans} Mulligan` : ''}`
   }
 
+  // Practice: a hand is kept — on to the next seat that still has to look at its hand.
+  const nextHand = () => {
+    if (!practice) return
+    const next = others.find(seat => !state.players[seat.playerId]?.kept)
+    if (next) setViewSeat(next.playerId)
+  }
+  const outcome = treacheryMode ? treacheryOutcome(state) : null
+  const start = {
+    label: waitingForDeal ? 'Identitäten verteilen' : allKept ? 'Spiel starten' : 'Trotzdem starten',
+    onClick: waitingForDeal ? () => setShowIdentities(true) : startGame,
+    primary: waitingForDeal || allKept,
+    title: allKept || waitingForDeal ? undefined : 'Noch nicht alle haben ihre Starthand behalten'
+  }
+  const canSetUp = setup && Boolean(mySeat || practice)
+  const main = canSetUp ? start : myTurn ? { label: advanceLabel, onClick: advance, primary: true } : null
+  const shownOthers = wide ? others : others.filter(seat => seat.playerId === otherId).concat(others).slice(0, 1)
+  const columns = shownOthers.length <= (roomy ? 4 : 3) ? shownOthers.length : Math.ceil(shownOthers.length / 2)
+  const rows = Math.ceil(shownOthers.length / (columns || 1))
+  const tool = 'btn-secondary text-sm px-3 min-h-[40px] whitespace-nowrap'
+
   return (
-    <div className="w-full">
+    <div className="table-room flex flex-col gap-2">
       <div
-        className="sticky z-30 flex flex-wrap items-center justify-between gap-3 mb-3 px-4 py-2.5"
-        style={{ top: 'var(--nav-h, 0px)', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' }}
+        className="relative z-40 flex items-center gap-x-4 gap-y-1 px-3 py-1.5 flex-shrink-0"
+        style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' }}
       >
-        <div className="min-w-0">
-          <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-            {solo ? 'Live Tester · ' : practice ? 'Probetisch · ' : ''}
+        <div className="min-w-0 flex-1">
+          <div className={`text-xs ${setup ? 'truncate' : 'whitespace-nowrap'}`} style={{ color: 'var(--color-text-muted)' }}>
+            {solo ? 'Live Tester, ' : practice ? 'Probetisch, ' : state.mode !== 'standard' ? `${modeLabel(state.mode)}, ` : ''}
             {setup ? 'Vorbereitung' : <>Runde <span className="tabular-nums">{state.turn.round}</span><TurnOrderButton order={state.order} nameOf={nameOf} onSave={(order) => seatDispatch('order', { order })} /></>}
-            {!practice && !mySeat && ' · du schaust zu'}
-            {status !== 'SUBSCRIBED' && ' · Verbindung wird hergestellt …'}
+            {!practice && !mySeat && ', du schaust zu'}
+            {status !== 'SUBSCRIBED' && ', Verbindung wird hergestellt …'}
           </div>
-          <div className="font-bold text-fg truncate">
-            {setup ? 'Starthände prüfen, Reihenfolge festlegen' : <>Am Zug: {active?.name}{active?.playerId === me.playerId && !practice && ' (du)'}{turn.extra && <span style={{ color: 'var(--gold)' }}> · Extra-Zug</span>}</>}
+          <div className="font-bold text-fg truncate leading-snug">
+            {outcome ? <span style={{ color: 'var(--gold)' }}>{outcome.text}</span>
+              : setup ? 'Starthände prüfen'
+                : <>{active?.playerId === me.playerId && !practice ? 'Du bist am Zug' : `${active?.name} ist am Zug`}{turn.extra && <span style={{ color: 'var(--gold)' }}> (Extra-Zug)</span>}{!wide && <span className="font-normal">, {stepLabel(turn.steps, turn.step)}</span>}</>}
             {!setup && nextExtra && <span className="text-xs font-normal ml-2" style={{ color: 'var(--gold)' }}>danach Extra-Zug: {nameOf(nextExtra.target)}</span>}
           </div>
         </div>
-        {!setup && (
-          <div className="order-last basis-full lg:hidden">
-            <PhaseBar step={turn.step} steps={turn.steps} canControl={myTurn} onJump={jumpTo} manual={manualSteps} onToggleManual={mySeat || practice ? toggleManualSteps : null} />
-          </div>
-        )}
-        {practice && !solo && (
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <label className="flex items-center gap-2" style={{ color: 'var(--color-text-secondary)' }}>
-              Du sitzt bei
-              <select value={mySeatId || ''} onChange={(e) => { setViewSeat(e.target.value); setFollowTurn(false) }} className="text-fg rounded-xl px-2 py-1.5 text-sm min-h-[40px]">
-                {seats.map(seat => <option key={seat.playerId} value={seat.playerId}>{seat.name}</option>)}
-              </select>
-            </label>
-            <label className="flex items-center gap-1.5 cursor-pointer" style={{ color: 'var(--color-text-secondary)' }}>
-              <input type="checkbox" checked={followTurn} onChange={(e) => setFollowTurn(e.target.checked)} /> folgt dem Zug
-            </label>
-          </div>
-        )}
-        <div className="flex flex-wrap gap-2">
-          {setup && (mySeat || practice) && (
-            <button type="button" onClick={startGame} disabled={waitingForDeal} className={allKept ? 'btn-primary text-sm px-5 min-h-[44px]' : 'btn-secondary text-sm px-5 min-h-[44px]'} title={waitingForDeal ? 'Erst die Identitäten verteilen' : allKept ? '' : 'Noch nicht alle haben ihre Starthand behalten'}>
-              {waitingForDeal ? 'Erst Identitäten verteilen' : allKept ? 'Spiel starten' : 'Trotzdem starten'}
-            </button>
+        {/* From 1024 px the main button sits at the foot of the phase rail */}
+        {main && !wide && <button type="button" onClick={main.onClick} className={`${main.primary ? 'btn-primary' : 'btn-secondary'} text-sm px-3 min-h-[44px] whitespace-nowrap`}>{main.label}</button>}
+        <div ref={toolsRef} className="flex-shrink-0">
+          {!roomy && (
+            <button type="button" onClick={() => setShowTools(v => !v)} aria-expanded={showTools} className="btn-secondary text-sm px-3 min-h-[44px]">Mehr</button>
           )}
-          {/* On large screens these sit in the phase rail at the left edge */}
-          {myTurn && <button type="button" onClick={advance} className="lg:hidden btn-primary text-sm px-5 min-h-[44px] whitespace-nowrap">{advanceLabel}</button>}
-          {myTurn && upcoming && <button type="button" onClick={endTurn} className="lg:hidden btn-secondary text-sm px-4 min-h-[44px] whitespace-nowrap">Zug abgeben</button>}
-          {!setup && !myTurn && mySeat && (
-            // For when the active player stepped away and forgot.
-            <button type="button" onClick={passTurn} className="text-xs underline px-1" style={{ color: 'var(--color-text-muted)' }}>Zug von {active?.name} beenden</button>
+          {(roomy || showTools) && (
+            <div
+              className={roomy ? 'flex items-center gap-2' : 'absolute right-0 top-full mt-1 z-50 w-full max-w-md p-3 flex flex-wrap items-center gap-2'}
+              style={roomy ? undefined : { background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-lg)' }}
+            >
+              {!wide && !setup && (
+                <div className="basis-full">
+                  <PhaseBar step={turn.step} steps={turn.steps} canControl={myTurn} onJump={jumpTo} manual={manualSteps} onToggleManual={mySeat || practice ? toggleManualSteps : null} />
+                </div>
+              )}
+              {practice && !solo && (
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
+                  <label className="flex items-center gap-2 whitespace-nowrap">
+                    Du sitzt bei
+                    <select value={mySeatId || ''} onChange={(e) => { setViewSeat(e.target.value); setFollowTurn(false) }} className="text-fg px-2 text-sm min-h-[40px] max-w-[10rem]">
+                      {seats.map(seat => <option key={seat.playerId} value={seat.playerId}>{seat.name}</option>)}
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-1.5 cursor-pointer whitespace-nowrap" title="Nach jedem Zug sitzt du beim nächsten Spieler">
+                    <input type="checkbox" checked={followTurn} onChange={(e) => setFollowTurn(e.target.checked)} /> Platz folgt dem Zug
+                  </label>
+                </span>
+              )}
+              {!wide && myTurn && upcoming && <button type="button" onClick={() => { setShowTools(false); endTurn() }} className={tool}>Zug abgeben</button>}
+              {!setup && !myTurn && mySeat && (
+                // For when the active player stepped away and forgot.
+                <button type="button" onClick={() => window.confirm(`Den Zug von ${active?.name} für alle beenden?`) && passTurn()} className={tool}>Zug von {active?.name} beenden</button>
+              )}
+              {treacheryMode && <button type="button" onClick={() => { setShowTools(false); setShowIdentities(true) }} className={tool}>Identitäten</button>}
+              <TableTimer
+                timer={state.timer}
+                turnStartedAt={setup ? null : turn.startedAt}
+                gameStartedAt={state.startedAt}
+                canSet={Boolean(mySeat || practice)}
+                onSet={(mode, minutes) => seatDispatch('timer', mode ? { mode, minutes } : { mode: null })}
+              />
+              {(mySeat || practice) && !setup && (
+                <ExtraTurnMenu
+                  state={state}
+                  players={state.order.map(seatOf).filter(seat => seat && !state.players[seat.playerId]?.out)}
+                  nameOf={nameOf}
+                  canUntap={controlled.some(seat => seat.playerId === turn.player)}
+                  onExtraTurn={addExtraTurn}
+                  onCancelExtra={cancelExtraTurn}
+                  onExtraCombat={addExtraCombat}
+                />
+              )}
+              {mySeat && !practice && !solo && <ReactionPicker onSend={sendReaction} onMutedChange={setOthersMuted} />}
+              <button type="button" onClick={() => { setShowTools(false); setShowLog(v => !v) }} className={tool} aria-pressed={showLog}>{showLog ? 'Verlauf ausblenden' : 'Verlauf'}</button>
+              <button type="button" onClick={() => setFocus(v => !v)} className={tool} aria-pressed={focus} title={focus ? 'Vollbild beenden (Esc)' : 'Nur der Tisch, ohne Menü der Seite'}>
+                {focus ? 'Vollbild beenden' : 'Vollbild'}
+              </button>
+              <button type="button" onClick={leaveTable} className={tool}>{solo ? 'Live Tester schließen' : 'Tisch verlassen'}</button>
+            </div>
           )}
-          <TableTimer
-            timer={state.timer}
-            turnStartedAt={setup ? null : turn.startedAt}
-            gameStartedAt={state.startedAt}
-            canSet={Boolean(mySeat || practice)}
-            onSet={(mode, minutes) => seatDispatch('timer', mode ? { mode, minutes } : { mode: null })}
-          />
-          {(mySeat || practice) && !setup && (
-            <ExtraTurnMenu
-              state={state}
-              players={state.order.map(seatOf).filter(seat => seat && !state.players[seat.playerId]?.out)}
-              nameOf={nameOf}
-              canUntap={controlled.some(seat => seat.playerId === turn.player)}
-              onExtraTurn={addExtraTurn}
-              onCancelExtra={cancelExtraTurn}
-              onExtraCombat={addExtraCombat}
-            />
-          )}
-          {(mySeat || practice) && !solo && (
-            <ModeBadge mode={state.mode} />
-          )}
-          {mySeat && !practice && !solo && <ReactionPicker onSend={sendReaction} onMutedChange={setOthersMuted} />}
-          <button type="button" onClick={() => setFocus(v => !v)} className="btn-secondary text-sm px-4 min-h-[44px]" aria-pressed={focus} title={focus ? 'Vollbild beenden (Esc)' : 'Nur der Tisch: ohne Menü und Leisten der Seite'}>
-            {focus ? 'Vollbild beenden' : 'Vollbild'}
-          </button>
-          <button type="button" onClick={() => setShowLog(v => !v)} className="btn-secondary text-sm px-4 min-h-[44px]" aria-pressed={showLog}>Verlauf</button>
-          <button type="button" onClick={leaveTable} className="btn-secondary text-sm px-4 min-h-[44px]">{solo ? 'Live Tester schließen' : 'Tisch verlassen'}</button>
         </div>
       </div>
 
-      {setup && solo && (
-        <div className="mb-3 px-4 py-3" style={{ background: 'var(--color-surface)', border: '1px solid var(--gold)', borderRadius: 'var(--radius-md)' }}>
-          <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
-            Prüfe unten deine Starthand: <strong>Behalten</strong> oder <strong>Mulligan</strong>, dann <strong>Spiel starten</strong>.
-            Danach läuft jeder Zug wie am Spieltisch – Enttappen, Versorgung und Ziehen von selbst, „Zug abgeben“ startet deinen nächsten Zug.
-          </p>
-        </div>
-      )}
-
-      {setup && !solo && (
-        <div className="mb-3 px-4 py-3 grid md:grid-cols-[minmax(0,420px)_1fr] gap-4" style={{ background: 'var(--color-surface)', border: '1px solid var(--gold)', borderRadius: 'var(--radius-md)' }}>
-          <div>
-            <h2 className="text-sm font-bold mb-2 text-fg">Zugreihenfolge – wer oben steht, fängt an</h2>
-            <OrderList order={state.order} nameOf={nameOf} statusOf={statusOf} onChange={(order) => seatDispatch('order', { order })} />
-          </div>
-          <p className="text-sm leading-relaxed self-center" style={{ color: 'var(--color-text-secondary)' }}>
-            Jeder prüft unten seine Starthand und klickt <strong>Behalten</strong> oder <strong>Mulligan</strong>.
-            Die Reihenfolge ist ausgelost{treacheryMode ? ' – bei Treachery fängt der Leader an, danach geht es in dieser Reihenfolge weiter.' : '.'}
-            {' '}Sind alle bereit, startet <strong>Spiel starten</strong> die erste Runde.
-            {practice && ' Am Probetisch wechselst du oben über „Du sitzt bei“ zu den anderen Starthänden.'}
-          </p>
-        </div>
-      )}
-
       {treacheryMode && (
-        <TreacheryPanel
-          state={state}
-          seats={seats}
-          me={practice ? null : mySeat?.playerId || null}
-          gameId={lobbyId}
-          send={(type, fields) => dispatch(type, fields)}
-          nameOf={nameOf}
-          onShow={setShownCard}
-        />
+        <IdentitiesWindow open={showIdentities} onClose={() => setShowIdentities(false)}>
+          <TreacheryPanel
+            state={state}
+            seats={seats}
+            me={practice ? null : mySeat?.playerId || null}
+            gameId={lobbyId}
+            send={(type, fields) => dispatch(type, fields)}
+            nameOf={nameOf}
+            onShow={setShownCard}
+          />
+        </IdentitiesWindow>
       )}
 
+      {/* Games begun in the former Arena mode keep its combat and answer window */}
       {state.arena && !setup && isCombatStep(turn.step) && (
-        <ArenaCombat
-          key={turn.step}
-          state={state}
-          seats={seats}
-          controlled={controlled.map(seat => seat.playerId)}
-          boards={ownBoards}
-          send={arenaSend}
-          act={act}
-          nameOf={nameOf}
-          onHover={onHover}
-          onSkip={toMain2}
-          onDone={toMain2}
-        />
+        <div className="fixed z-40 right-3 w-[min(560px,calc(100vw-24px))] overflow-y-auto" style={{ top: 'calc(var(--nav-h) + 72px)', maxHeight: 'calc(100dvh - var(--nav-h) - 84px)', boxShadow: 'var(--shadow-lg)' }}>
+          <ArenaCombat
+            key={turn.step}
+            state={state}
+            seats={seats}
+            controlled={controlled.map(seat => seat.playerId)}
+            boards={ownBoards}
+            send={arenaSend}
+            act={act}
+            nameOf={nameOf}
+            onHover={onHover}
+            onSkip={toMain2}
+            onDone={toMain2}
+          />
+        </div>
       )}
       {state.arena && !practice && mySeat && (
         <SpellStack state={state} ids={seats.map(seat => seat.playerId)} me={mySeat.playerId} nameOf={nameOf} send={(type, fields) => dispatch(type, fields)} onCountered={onCountered} onHover={onHover} />
       )}
 
-      <div className="lg:grid lg:grid-cols-[156px_minmax(0,1fr)] lg:gap-3 lg:items-start">
-        {/* The turn at a glance, along the left edge — stays put while scrolling */}
-        <div className="hidden lg:block lg:sticky z-20" style={{ top: 'calc(var(--nav-h, 0px) + 5.25rem)' }}>
-          <PhaseRail
-            setup={setup}
-            round={turn.round}
-            activeSeat={active}
-            step={turn.step}
-            steps={turn.steps}
-            extraTurn={turn.extra}
-            canControl={myTurn}
-            onJump={jumpTo}
-            advanceLabel={advanceLabel}
-            onAdvance={advance}
-            onPass={upcoming ? endTurn : null}
-            manual={manualSteps}
-            onToggleManual={mySeat || practice ? toggleManualSteps : null}
-          />
-        </div>
-        <div className={showLog ? 'grid xl:grid-cols-[1fr_300px] gap-3 items-start' : ''}>
-          <div className="game-table flex flex-col gap-3 min-w-0" data-table={tableLook === 'standard' ? undefined : tableLook}>
-            {others.length > 0 && (
-              <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${others.length === 1 ? 560 : 380}px, 1fr))` }}>
-                {others.map(seat => (
-                  <OpponentBoard
-                    key={seat.playerId}
-                    seat={seat}
-                    seats={seats}
-                    player={state.players[seat.playerId]}
-                    snapshot={publicBoards[seat.playerId]}
-                    isActive={seat.playerId === active?.playerId}
-                    isMonarch={state.monarch === seat.playerId}
-                    online={onlineIds.has(seat.playerId)}
-                    dispatch={seatDispatch}
-                    onDetails={() => setDetailsFor(seat.playerId)}
-                    onHover={onHover}
-                    onShowCard={setShownCard}
-                    cardActions={cardActionsFor(seat.playerId)}
-                    compact={others.length > 3}
-                    onZoom={() => setZoomFor(seat.playerId)}
-                  />
-                ))}
-              </div>
-            )}
-            {mySeat && ownBoards[mySeat.playerId] && (
+      <div className="flex-1 min-h-0 flex gap-2">
+        {wide && (
+          <div className="w-[148px] flex-shrink-0">
+            <PhaseRail
+              setup={setup}
+              start={canSetUp ? start : null}
+              round={turn.round}
+              activeSeat={active}
+              step={turn.step}
+              steps={turn.steps}
+              extraTurn={turn.extra}
+              canControl={myTurn}
+              onJump={jumpTo}
+              advanceLabel={advanceLabel}
+              onAdvance={advance}
+              onPass={upcoming ? endTurn : null}
+              manual={manualSteps}
+              onToggleManual={mySeat || practice ? toggleManualSteps : null}
+            />
+          </div>
+        )}
+        <div className="game-table flex-1 flex flex-col gap-2 min-w-0" data-table={tableLook === 'standard' ? undefined : tableLook}>
+          {!wide && !setup && others.length > 1 && (
+            <div role="tablist" aria-label="Mitspieler" className="flex gap-1 flex-shrink-0">
+              {others.map(seat => {
+                const on = seat.playerId === shownOthers[0]?.playerId
+                return (
+                  <button key={seat.playerId} type="button" role="tab" aria-selected={on} onClick={() => setOtherId(seat.playerId)} className="flex-1 min-w-0 min-h-[40px] px-1 text-xs font-semibold truncate" style={{ background: on ? 'var(--color-accent)' : 'var(--color-surface)', color: on ? 'var(--color-bg)' : 'var(--color-text)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)' }}>
+                    {seat.name} <span className="tabular-nums font-normal">{state.players[seat.playerId]?.life}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          {shownOthers.length > 0 && (wide || !setup) && (
+            <div className="min-h-0 grid gap-2" style={{ flex: !wide ? '3 1 0%' : setup ? '2 1 0%' : rows > 1 ? '6 1 0%' : '4 1 0%', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: 'minmax(0, 1fr)' }}>
+              {shownOthers.map(seat => (
+                <OpponentBoard
+                  key={seat.playerId}
+                  seat={seat}
+                  seats={seats}
+                  player={state.players[seat.playerId]}
+                  snapshot={publicBoards[seat.playerId]}
+                  isActive={seat.playerId === active?.playerId}
+                  isMonarch={state.monarch === seat.playerId}
+                  online={onlineIds.has(seat.playerId)}
+                  dispatch={seatDispatch}
+                  onDetails={() => setDetailsFor(seat.playerId)}
+                  onHover={onHover}
+                  onShowCard={setShownCard}
+                  cardActions={cardActionsFor(seat.playerId)}
+                  dense={!wide || columns > (roomy ? 3 : 2)}
+                  onZoom={() => setZoomFor(seat.playerId)}
+                />
+              ))}
+            </div>
+          )}
+          {mySeat && ownBoards[mySeat.playerId] && (
+            <div className="min-h-0 flex" style={{ flex: wide ? '6 1 0%' : '8 1 0%' }}>
               <MyArea
                 key={mySeat.playerId}
                 seat={mySeat}
@@ -798,18 +877,27 @@ function GameView({ lobbyId, me }) {
                 onHover={onHover}
                 onShowCard={setShownCard}
                 onGiveControl={solo ? undefined : (card, to) => giveControl(mySeat.playerId, card, to)}
-                label={practice ? mySeat.name : null}
+                narrow={!wide}
+                onKept={nextHand}
+                label={practice && !solo ? mySeat.name : null}
                 phase={state.phase}
-                turnControls={myTurn && mySeat.playerId === active?.playerId ? { label: advanceLabel, onAdvance: advance, onPass: upcoming ? endTurn : null } : null}
+                undoLabel={undoable[mySeat.playerId]}
+                onUndo={() => undoLast(mySeat.playerId)}
+                setupSide={solo ? null : (
+                  <>
+                    <h2 className="text-sm font-bold m-0 mb-2">Zugreihenfolge{treacheryMode && <span className="font-normal"> (der Leader fängt an)</span>}</h2>
+                    <OrderList order={state.order} nameOf={nameOf} statusOf={statusOf} onChange={(order) => seatDispatch('order', { order })} className={state.order.length > 4 ? 'grid sm:grid-cols-2 gap-x-6 gap-y-1' : 'space-y-1'} />
+                  </>
+                )}
               />
-            )}
-          </div>
-          {showLog && (
-            <div className="xl:sticky xl:max-h-[calc(100vh-9rem)] flex flex-col mt-3 xl:mt-0" style={{ top: 'calc(var(--nav-h, 0px) + 4.5rem)' }}>
-              <GameLog log={state.log} seats={seats} />
             </div>
           )}
         </div>
+        {showLog && (
+          <div className={roomy ? 'w-[272px] flex-shrink-0 min-h-0 flex flex-col' : 'absolute right-0 top-[62px] bottom-0 z-30 w-[min(320px,100%)] flex flex-col'} style={roomy ? undefined : { boxShadow: 'var(--shadow-lg)' }}>
+            <GameLog log={state.log} seats={seats} />
+          </div>
+        )}
       </div>
 
       {!practice && <ReactionLayer reactions={othersMuted ? reactions.filter(r => r.by === me.playerId) : reactions} nameOf={nameOf} />}
@@ -856,28 +944,24 @@ function GameView({ lobbyId, me }) {
       )}
 
       {detailsSeat && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4" style={{ background: 'rgba(8,8,10,0.8)' }} onClick={() => setDetailsFor(null)}>
-          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <PlayerPanel
-              seat={detailsSeat}
-              player={state.players[detailsSeat.playerId]}
-              seats={seats}
-              isMe={!practice && detailsSeat.playerId === me.playerId}
-              isActive={detailsSeat.playerId === active?.playerId}
-              isMonarch={state.monarch === detailsSeat.playerId}
-              online={onlineIds.has(detailsSeat.playerId)}
-              dispatch={seatDispatch}
-            />
-            <button type="button" onClick={() => setDetailsFor(null)} className="btn-secondary w-full mt-2 min-h-[44px]">Schließen</button>
-          </div>
-        </div>
+        <PlayerDetails
+          onClose={() => setDetailsFor(null)}
+          seat={detailsSeat}
+          player={state.players[detailsSeat.playerId]}
+          seats={seats}
+          isMe={!practice && detailsSeat.playerId === me.playerId}
+          isActive={detailsSeat.playerId === active?.playerId}
+          isMonarch={state.monarch === detailsSeat.playerId}
+          online={onlineIds.has(detailsSeat.playerId)}
+          dispatch={seatDispatch}
+        />
       )}
 
       <HoverPreview preview={preview} />
 
       {seatNotice && (
-        <div role="status" className="fixed z-[90] left-1/2 bottom-6 -translate-x-1/2 px-5 py-3 text-sm font-semibold" style={{ background: '#1d1f24', color: '#fff', border: '2px solid var(--gold)', borderRadius: 'var(--radius-md)', boxShadow: '0 16px 40px rgba(0,0,0,0.5)' }}>
-          Du sitzt jetzt bei {seatNotice} – dein vorheriges Board ist oben bei den anderen
+        <div role="status" className="fixed z-[90] left-1/2 top-[40%] -translate-x-1/2 px-5 py-3 text-sm font-semibold pointer-events-none" style={{ background: 'var(--color-surface)', color: 'var(--color-text)', border: '1px solid var(--gold)', borderRadius: 'var(--radius-md)', boxShadow: '0 16px 40px rgba(0,0,0,0.5)' }}>
+          Du sitzt jetzt bei {seatNotice}. Dein vorheriges Board liegt oben bei den anderen.
         </div>
       )}
     </div>

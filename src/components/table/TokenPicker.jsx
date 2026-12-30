@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useDialog } from '../../hooks/useDialog'
 
 // "Spielmarke erschaffen": the usual tokens one click away, every token Scryfall knows by
 // search (with its real picture), or a token of your own (name + power/toughness, no picture).
@@ -73,17 +74,16 @@ export default function TokenPicker({ onCreate, onClose }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [term])
 
-  useEffect(() => {
-    const onKey = (event) => { if (event.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  const box = useDialog(onClose)
 
   const create = (template) => { onCreate(template, count); onClose() }
 
   return (
     <div className="fixed inset-0 z-[115] flex items-center justify-center p-3" style={{ background: 'rgba(8,8,10,0.85)' }} onClick={onClose}>
       <div
+        ref={box}
+        tabIndex={-1}
+        aria-modal="true"
         className="w-full max-w-4xl max-h-[90vh] flex flex-col"
         style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' }}
         onClick={(e) => e.stopPropagation()}
@@ -108,7 +108,7 @@ export default function TokenPicker({ onCreate, onClose }) {
             onChange={(e) => setTerm(e.target.value)}
             placeholder="Spielmarke suchen – englischer Name, z. B. Soldier, Thopter, Treasure"
             className="w-full text-fg rounded-xl p-2.5 text-sm min-h-[44px]"
-            autoFocus
+            data-autofocus
             aria-label="Spielmarke suchen"
           />
         </div>

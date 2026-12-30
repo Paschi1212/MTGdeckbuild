@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useDialog } from '../../hooks/useDialog'
 import { TableCard } from './TableCard'
 
 export const MAX_HAND_SIZE = 7
@@ -9,6 +10,7 @@ export const MAX_HAND_SIZE = 7
 export default function CleanupDiscard({ hand, playerName, onDiscard, onSkip, onCancel, onHover }) {
   const excess = hand.length - MAX_HAND_SIZE
   const [chosen, setChosen] = useState([])
+  const box = useDialog(onCancel)
   const toggle = (iid) => setChosen(prev => (prev.includes(iid)
     ? prev.filter(id => id !== iid)
     : prev.length < excess ? [...prev, iid] : prev))
@@ -17,6 +19,8 @@ export default function CleanupDiscard({ hand, playerName, onDiscard, onSkip, on
   return (
     <div className="fixed inset-0 z-[110] flex items-center justify-center p-4" style={{ background: 'rgba(8,8,10,0.85)' }} onClick={onCancel}>
       <div
+        ref={box}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="cleanup-title"

@@ -21,6 +21,7 @@
   --color-text-secondary: #666666;
   --color-text-muted: #6e6e6e; /* ≥4.5:1 on --color-surface */
   --gold: #8a6a1c; /* MTG gold, darkened so headings stay readable on light surfaces */
+  --on-gold: #ffffff; /* text on a gold area */
   --color-accent: #1a1a1a;
   --color-accent-light: #f0f0f0;
 
@@ -99,6 +100,7 @@
   --color-text-secondary: #b0b0b0;
   --color-text-muted: #8c8c8c;
   --gold: #cdb27e;
+  --on-gold: #1d1f24;
   /* Blue and red as text on the dark surface: the light-theme tones only reach ~3:1 there. */
   --u: #4fa8f5;
   --r: #e5534b;
@@ -313,6 +315,26 @@
 @media (prefers-reduced-motion: reduce) {
   .reaction-pop { animation-name: reaction-fade; }
 }
+
+/* A running game fills exactly the screen, whatever the number of players: only the battlefields
+   give and take, hand and piles keep their place at the bottom (TableRoomPage). */
+main:has(> .table-room) {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--nav-h));
+  min-height: 540px;
+  padding: 8px;
+}
+/* A low window (small laptop): the table needs the height more than the menu ("Tisch verlassen" leads back). */
+@media (min-width: 1024px) and (max-height: 760px) {
+  html:has(.table-room) { --nav-h: 0px; }
+  html:has(.table-room) .site-header { display: none; }
+}
+.table-room { position: relative; flex: 1; min-height: 0; }
+.table-room .life-step:hover { background: rgba(255, 255, 255, 0.26) !important; }
+.board-zoom { color: var(--color-text-secondary); background: var(--color-surface); border-radius: var(--radius-sm); }
+.board-zoom:hover { color: var(--color-text); }
+.pile-link:not(:disabled):hover { color: var(--color-text); text-decoration: underline; }
 
 /* Game table "Vollbild" (TableRoomPage): only the table — no site header, banners or page margins. */
 html.table-focus { --nav-h: 0px; --tabbar-h: 0px; }

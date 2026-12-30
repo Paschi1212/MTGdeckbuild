@@ -126,7 +126,7 @@ export function useLobby(lobbyId, me, { hosting, onStart }) {
       .map(member => ({ playerId: member.playerId, name: member.name, deck: member.deck, sort: crypto.getRandomValues(new Uint32Array(1))[0] }))
       .sort((a, b) => a.sort - b.sort)
       .map(({ sort, ...seat }) => seat)
-    const payload = { seats, startedAt: Date.now(), gameMode: hosting?.gameMode || 'standard' }
+    const payload = { seats, startedAt: Date.now(), gameMode: hosting?.gameMode === 'treachery' ? 'treachery' : 'standard' }
     lobbyChannel.current?.send('start', payload)
     listChannel.current?.track(null)
     onStartRef.current?.(payload)

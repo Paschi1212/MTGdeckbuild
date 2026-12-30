@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 // The turn order as a list to rearrange: ↑/↓ per player, or the whole direction reversed.
-export function OrderList({ order, nameOf, onChange, statusOf }) {
+export function OrderList({ order, nameOf, onChange, statusOf, className = 'space-y-1' }) {
   const move = (index, delta) => {
     const next = [...order]
     const target = index + delta
@@ -10,7 +10,7 @@ export function OrderList({ order, nameOf, onChange, statusOf }) {
     onChange(next)
   }
   return (
-    <ol className="space-y-1">
+    <ol className={className}>
       {order.map((playerId, index) => (
         <li key={playerId} className="flex items-center gap-2 text-sm">
           <span className="w-5 text-right tabular-nums font-semibold" style={{ color: 'var(--color-text-muted)' }}>{index + 1}.</span>
@@ -36,8 +36,10 @@ export function TurnOrderButton({ order, nameOf, onSave }) {
   useEffect(() => {
     if (!open) return undefined
     const close = (event) => { if (!ref.current?.contains(event.target)) setOpen(false) }
+    const onKey = (event) => { if (event.key === 'Escape') setOpen(false) }
     window.addEventListener('pointerdown', close)
-    return () => window.removeEventListener('pointerdown', close)
+    window.addEventListener('keydown', onKey)
+    return () => { window.removeEventListener('pointerdown', close); window.removeEventListener('keydown', onKey) }
   }, [open])
 
   const changed = draft.join() !== order.join()

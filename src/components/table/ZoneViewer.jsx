@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useDialog } from '../../hooks/useDialog'
 import { TableCard } from './TableCard'
 
 // A pile opened up: graveyard, exile (anyone's, read-only for others), searching your library,
@@ -6,9 +7,15 @@ import { TableCard } from './TableCard'
 // `closeLabel`: the button at the top (and a click beside the window) — "Fertig" where closing
 // applies what was chosen.
 export default function ZoneViewer({ title, hint, cards, actions, footer, onClose, onHover, closeLabel = 'Schließen' }) {
+  const box = useDialog(onClose)
   return (
     <div className="fixed inset-0 z-[110] flex items-center justify-center p-4" style={{ background: 'rgba(8,8,10,0.85)' }} onClick={onClose}>
       <div
+        ref={box}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
         className="w-full max-w-4xl max-h-[85vh] flex flex-col"
         style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' }}
         onClick={(e) => e.stopPropagation()}

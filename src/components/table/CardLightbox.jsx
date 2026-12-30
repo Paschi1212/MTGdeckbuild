@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useDialog } from '../../hooks/useDialog'
 import { counterLabel } from '../../lib/table/board'
 import CardImage from '../CardImage'
 
@@ -7,17 +8,15 @@ import CardImage from '../CardImage'
 // ansehen" shows the face that's down (only here — the card on the table stays as it is).
 export default function CardLightbox({ card, onClose }) {
   const [otherSide, setOtherSide] = useState(false)
-  useEffect(() => {
-    const onKey = (event) => { if (event.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  const box = useDialog(onClose)
 
   const hasBack = Boolean(card.back?.image)
   const face = otherSide && hasBack ? { name: card.back.name, image: card.back.image, rotated: card.back.rotated } : card
   const counters = Object.entries(card.counters || {}).filter(([, value]) => value)
   return (
     <div
+      ref={box}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={face.name}

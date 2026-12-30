@@ -3,17 +3,18 @@ import BoardHeader from './BoardHeader'
 import ZoneViewer, { SmallButton } from './ZoneViewer'
 import CardMenu from './CardMenu'
 import { Battlefield, TableCard } from './TableCard'
+import Icon from '../Icon'
 
-function Pile({ label, count, onClick }) {
+function Pile({ label, count, onClick, highlight = false }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={!onClick || !count}
-      className="text-xs px-2 min-h-[32px] tabular-nums"
-      style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)', color: 'var(--color-text-secondary)', cursor: onClick && count ? 'pointer' : 'default' }}
+      className="pile-link min-h-[26px] [@media(pointer:coarse)]:min-h-[40px] tabular-nums whitespace-nowrap"
+      style={{ color: highlight ? 'var(--gold)' : 'var(--color-text-secondary)', cursor: onClick && count ? 'pointer' : 'default' }}
     >
-      {label} <strong style={{ color: 'var(--color-text)' }}>{count}</strong>
+      {label} <strong style={{ color: highlight ? 'var(--gold)' : 'var(--color-text)' }}>{count}</strong>
     </button>
   )
 }
@@ -21,8 +22,8 @@ function Pile({ label, count, onClick }) {
 // Another player's side of the table — exactly as they laid it out, scaled to fit.
 // `onZoom`: opens this board big (button and click on the battlefield); `large`: that big view itself.
 // `cardActions(card, zone)` → [{ label, onClick }] for your seat (gain control, copy …); none for spectators.
-export default function OpponentBoard({ seat, seats, player, snapshot, isActive, isMonarch, online, dispatch, onDetails, onHover, onShowCard, cardActions, compact = false, onZoom, large = false }) {
-  const [viewing, setViewing] = useState(null) // 'graveyard' | 'exile'
+export default function OpponentBoard({ seat, seats, player, snapshot, isActive, isMonarch, online, dispatch, onDetails, onHover, onShowCard, cardActions, dense = false, onZoom, large = false }) {
+  const [viewing, setViewing] = useState(null) // 'graveyard' | 'exile' | 'revealed'
   const [menu, setMenu] = useState(null)
   // Right-click on someone else's card (in the big view also a tap): its menu — or just show it big.
   const openMenu = (event, card, zone) => {
@@ -37,65 +38,50 @@ export default function OpponentBoard({ seat, seats, player, snapshot, isActive,
       items: [...(onShowCard ? [{ label: 'Groß anzeigen', onClick: () => onShowCard(card) }] : []), ...actions]
     })
   }
+  const keyMenu = onShowCard || cardActions
+    ? (card, zone, x, y) => openMenu({ preventDefault() {}, stopPropagation() {}, clientX: x, clientY: y }, card, zone)
+    : undefined
   const showBig = onShowCard || cardActions ? (event, card) => openMenu(event, card, 'command') : undefined
   const board = snapshot || { battlefield: [], graveyard: [], exile: [], command: [], hand: 0, library: 0 }
   return (
     <section
       data-seat-board={seat.playerId}
-      className="play-mat flex flex-col overflow-hidden"
+      className="play-mat flex flex-col overflow-hidden min-h-0 min-w-0 flex-1"
+      aria-label={`Board von ${seat.name}`}
       style={{ background: 'var(--color-surface)', border: `${isActive ? 2 : 1}px solid ${isActive ? 'var(--gold)' : 'var(--color-border)'}`, borderRadius: 'var(--radius-md)' }}
     >
-      <BoardHeader seat={seat} seats={seats} player={player} isMonarch={isMonarch} online={online} dispatch={dispatch} onDetails={onDetails} />
-      <div className="p-2">
+      <BoardHeader seat={seat} seats={seats} player={player} isMonarch={isMonarch} online={online} dispatch={dispatch} onDetails={onDetails} dense={dense} />
+      <div className="relative flex-1 min-h-0 flex px-1.5 pt-1.5">
         <Battlefield
           cards={board.battlefield}
           onHover={onHover}
           onCardContextMenu={onShowCard || cardActions ? (event, card) => openMenu(event, card, 'battlefield') : undefined}
           onCardClick={large && cardActions ? (event, card) => openMenu(event, card, 'battlefield') : undefined}
+          onCardKey={keyMenu}
           onOpen={onZoom}
-          maxHeight={large ? 'calc(100vh - 17rem)' : compact ? '22vh' : '30vh'}
           emptyText={snapshot ? 'Noch nichts ausgespielt' : 'Board wird geladen …'}
         />
-      </div>
-      <div className="flex flex-wrap items-center gap-2 px-2 pb-2">
-        {board.command.map(card => <TableCard key={card.iid} card={card} width={large ? 60 : 30} onHover={onHover} onContextMenu={showBig ? (event) => showBig(event, card) : undefined} />)}
-        <Pile label="Hand" count={board.hand} />
-        <Pile label="Bibliothek" count={board.library} />
-        <Pile label="Friedhof" count={board.graveyard.length} onClick={() => setViewing('graveyard')} />
-        <Pile label="Exil" count={board.exile.length} onClick={() => setViewing('exile')} />
         {onZoom && (
-          <button type="button" onClick={onZoom} className="ml-auto text-xs px-2 min-h-[32px]" style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)', color: 'var(--color-text-secondary)' }} title={`Board von ${seat.name} groß ansehen`}>
-            ⤢ Groß
+          <button type="button" onClick={onZoom} className="board-zoom absolute right-2 top-2 w-7 h-7 [@media(pointer:coarse)]:w-10 [@media(pointer:coarse)]:h-10 inline-flex items-center justify-center" aria-label={`Board von ${seat.name} groß ansehen`} title="Groß ansehen">
+            <Icon name="expand" size={16} />
           </button>
         )}
       </div>
-      {/* Cards this player shows from hand or library, and an open top card. */}
-      {(board.revealed?.length > 0 || board.libraryTop) && (
-        <div className="flex flex-wrap items-end gap-2 px-2 pb-2">
-          {board.revealed?.length > 0 && (
-            <div>
-              <p className="text-[11px] mb-1 font-semibold" style={{ color: 'var(--gold)' }}>Zeigt</p>
-              <div className="flex flex-wrap gap-1">
-                {board.revealed.map(card => (
-                  <span key={card.iid} title={card.from === 'hand' ? 'von der Hand' : 'aus der Bibliothek'}>
-                    <TableCard card={card} width={large ? 80 : 50} onHover={onHover} onContextMenu={showBig ? (event) => showBig(event, card) : undefined} />
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-          {board.libraryTop && (
-            <div>
-              <p className="text-[11px] mb-1" style={{ color: 'var(--color-text-muted)' }}>Bibliothek oben offen</p>
-              <TableCard card={board.libraryTop} width={large ? 80 : 50} onHover={onHover} onContextMenu={showBig ? (event) => showBig(event, board.libraryTop) : undefined} />
-            </div>
-          )}
-        </div>
-      )}
+      <div className={`flex flex-wrap items-center px-2 py-0.5 flex-shrink-0 ${large ? 'gap-x-4 text-sm' : dense ? 'gap-x-2 text-[11px]' : 'gap-x-3 text-xs'}`}>
+        {board.command.map(card => <TableCard key={card.iid} card={card} width={large ? 60 : 20} onHover={onHover} onContextMenu={showBig ? (event) => showBig(event, card) : undefined} onKey={keyMenu ? (c, x, y) => keyMenu(c, 'command', x, y) : undefined} />)}
+        <Pile label="Hand" count={board.hand} />
+        <span className="inline-flex items-center gap-1">
+          <Pile label="Bibliothek" count={board.library} />
+          {board.libraryTop && <TableCard card={board.libraryTop} width={large ? 60 : 20} onHover={onHover} onContextMenu={showBig ? (event) => showBig(event, board.libraryTop) : undefined} onKey={keyMenu ? (c, x, y) => keyMenu(c, 'command', x, y) : undefined} />}
+        </span>
+        <Pile label="Friedhof" count={board.graveyard.length} onClick={() => setViewing('graveyard')} />
+        <Pile label="Exil" count={board.exile.length} onClick={() => setViewing('exile')} />
+        {board.revealed?.length > 0 && <Pile label="Zeigt" count={board.revealed.length} onClick={() => setViewing('revealed')} highlight />}
+      </div>
       {viewing && (
         <ZoneViewer
-          title={`${viewing === 'graveyard' ? 'Friedhof' : 'Exil'} von ${seat.name}`}
-          cards={[...board[viewing]].reverse()}
+          title={viewing === 'revealed' ? `${seat.name} zeigt` : `${viewing === 'graveyard' ? 'Friedhof' : 'Exil'} von ${seat.name}`}
+          cards={[...(board[viewing] || [])].reverse()}
           onClose={() => setViewing(null)}
           onHover={onHover}
           actions={cardActions ? (card) => cardActions(card, viewing).map(action => (

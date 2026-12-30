@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useDialog } from '../../hooks/useDialog'
 import { CARD_COUNTERS, counterLabel } from '../../lib/table/board'
 import CardImage from '../CardImage'
 
@@ -6,11 +7,7 @@ import CardImage from '../CardImage'
 // kind by name (e.g. "Öl", "Wissen"). Changes apply at once and everyone sees them on the card.
 export default function CounterEditor({ card, onChange, onClose }) {
   const [other, setOther] = useState('')
-  useEffect(() => {
-    const onKey = (event) => { if (event.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  const box = useDialog(onClose)
   if (!card) return null
 
   const counters = card.counters || {}
@@ -24,6 +21,9 @@ export default function CounterEditor({ card, onChange, onClose }) {
   return (
     <div className="fixed inset-0 z-[115] flex items-center justify-center p-3" style={{ background: 'rgba(8,8,10,0.7)' }} onClick={onClose}>
       <div
+        ref={box}
+        tabIndex={-1}
+        aria-modal="true"
         className="w-full max-w-sm p-4 space-y-3"
         style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' }}
         onClick={(e) => e.stopPropagation()}

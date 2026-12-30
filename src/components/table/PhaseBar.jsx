@@ -24,7 +24,7 @@ export default function PhaseBar({ step, steps, canControl, onJump, manual, onTo
                 className="px-2 min-h-[30px] text-xs whitespace-nowrap"
                 style={{
                   background: isCurrent ? 'var(--gold)' : 'transparent',
-                  color: isCurrent ? '#1d1f24' : done ? 'var(--color-text-muted)' : 'var(--color-text-secondary)',
+                  color: isCurrent ? 'var(--on-gold)' : done ? 'var(--color-text-muted)' : 'var(--color-text-secondary)',
                   fontWeight: isCurrent ? 700 : 500,
                   border: `1px solid ${isCurrent ? 'var(--gold)' : 'var(--color-border)'}`,
                   borderRadius: 'var(--radius-sm)',

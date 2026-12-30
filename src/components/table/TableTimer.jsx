@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import Icon from '../Icon'
 
 const TURN_CHOICES = [1, 2, 3, 5]
 const GAME_CHOICES = [45, 60, 90, 120]
@@ -27,8 +28,10 @@ export default function TableTimer({ timer, turnStartedAt, gameStartedAt, canSet
   useEffect(() => {
     if (!open) return undefined
     const close = (event) => { if (!ref.current?.contains(event.target)) setOpen(false) }
+    const onKey = (event) => { if (event.key === 'Escape') setOpen(false) }
     window.addEventListener('pointerdown', close)
-    return () => window.removeEventListener('pointerdown', close)
+    window.addEventListener('keydown', onKey)
+    return () => { window.removeEventListener('pointerdown', close); window.removeEventListener('keydown', onKey) }
   }, [open])
 
   const since = timer?.mode === 'turn' ? turnStartedAt : gameStartedAt
@@ -64,7 +67,7 @@ export default function TableTimer({ timer, turnStartedAt, gameStartedAt, canSet
         type="button"
         onClick={canSet ? () => setOpen(v => !v) : undefined}
         disabled={!canSet && !timer}
-        className={timer ? 'px-3 min-h-[44px] text-sm font-bold tabular-nums whitespace-nowrap' : 'btn-secondary text-sm px-3 min-h-[44px] whitespace-nowrap'}
+        className={timer ? 'px-3 min-h-[40px] text-sm font-bold tabular-nums whitespace-nowrap' : 'btn-secondary text-sm px-3 min-h-[40px] whitespace-nowrap'}
         style={timer ? {
           background: over ? 'rgba(220,80,70,0.12)' : 'var(--color-surface)',
           color: over ? 'var(--r)' : short ? 'var(--gold)' : 'var(--color-text)',
@@ -78,13 +81,13 @@ export default function TableTimer({ timer, turnStartedAt, gameStartedAt, canSet
         aria-expanded={open}
       >
         {timer
-          ? <>⏱ {over ? `Zeit um ${clock(left)}` : clock(left)}<span className="font-normal text-xs ml-1" style={{ color: 'var(--color-text-muted)' }}>{timer.mode === 'turn' ? 'Zug' : 'Partie'}</span></>
-          : '⏱ Timer'}
+          ? <><Icon name="clock" size={15} className="inline-block align-[-2px] mr-1" />{over ? `Zeit um ${clock(left)}` : clock(left)}<span className="font-normal text-xs ml-1" style={{ color: 'var(--color-text-muted)' }}>{timer.mode === 'turn' ? 'Zug' : 'Partie'}</span></>
+          : 'Timer'}
       </button>
 
       {open && (
         <div
-          className="absolute right-0 top-full mt-2 z-40 w-64 p-3 space-y-3"
+          className="absolute right-0 top-full mt-2 z-[60] w-64 max-xl:fixed max-xl:left-auto max-xl:right-2 max-xl:top-auto max-xl:bottom-2 p-3 space-y-3"
           style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', boxShadow: '0 16px 40px rgba(0,0,0,0.45)' }}
         >
           <div>

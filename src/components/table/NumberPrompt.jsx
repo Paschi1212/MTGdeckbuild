@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { useDialog } from '../../hooks/useDialog'
 
 // "How many?" for scry X, mill X, draw X — with quick picks for the usual numbers.
 export default function NumberPrompt({ prompt, onClose }) {
   const [value, setValue] = useState(prompt?.initial ?? 2)
   const inputRef = useRef(null)
+  const box = useDialog(onClose, Boolean(prompt))
   useEffect(() => { setValue(prompt?.initial ?? 2); setTimeout(() => inputRef.current?.select(), 0) }, [prompt])
   if (!prompt) return null
   const max = Math.max(1, prompt.max ?? 99)
@@ -13,6 +15,10 @@ export default function NumberPrompt({ prompt, onClose }) {
   return (
     <div className="fixed inset-0 z-[135] flex items-center justify-center p-4" style={{ background: 'rgba(8,8,10,0.7)' }} onClick={onClose}>
       <form
+        ref={box}
+        role="dialog"
+        aria-modal="true"
+        aria-label={prompt.title}
         className="w-full max-w-xs p-4 space-y-3"
         style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' }}
         onClick={(e) => e.stopPropagation()}

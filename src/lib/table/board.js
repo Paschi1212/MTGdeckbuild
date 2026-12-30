@@ -17,6 +17,28 @@ export const BF_H = 500
 export const CARD_W = 70
 export const CARD_H = 98
 
+const clamp = (value, max) => Math.max(0, Math.min(max, value))
+/**
+ * The battlefield at any width and height (the table fills the screen, so its shape varies): how
+ * big its cards are, where a card lies in pixels (`place`) and which virtual position a spot on
+ * screen stands for (`read`). Edges stay edges in every shape.
+ */
+export function fieldLayout(width, height) {
+  const byHeight = Math.max(height * 0.3, Math.min(84, height * 0.42))
+  const cardH = Math.round(Math.max(24, Math.min(byHeight, Math.max(46, width * 0.11) * 1.4, 190)))
+  const cardW = cardH / 1.4
+  const freeX = Math.max(1, width - cardW)
+  const freeY = Math.max(1, height - cardH)
+  return {
+    cardW,
+    place: (card) => ({
+      left: clamp((card.x / (BF_W - CARD_W)) * freeX, width - (card.tapped ? cardH : cardW)),
+      top: clamp((card.y / (BF_H - CARD_H)) * freeY, height - (card.tapped ? cardW : cardH))
+    }),
+    read: (left, top) => ({ x: (left / freeX) * (BF_W - CARD_W), y: (top / freeY) * (BF_H - CARD_H) })
+  }
+}
+
 const BOARDS_PREFIX = 'mtg_table_boards:'
 export const ZONES = ['library', 'hand', 'battlefield', 'graveyard', 'exile', 'command']
 export const ZONE_LABEL = {
@@ -196,7 +218,7 @@ export function publicSnapshot(board) {
 
 // Next free spot on the battlefield for a card played without dragging it somewhere.
 function freeSpot(battlefield) {
-  for (let y = 20; y <= BF_H - CARD_H; y += CARD_H + 20) {
+  for (let y = 10; y <= BF_H - CARD_H; y += 196) {
     for (let x = 20; x <= BF_W - CARD_W; x += CARD_W + 14) {
       if (!battlefield.some(card => Math.abs(card.x - x) < CARD_W * 0.6 && Math.abs(card.y - y) < CARD_H * 0.6)) return { x, y }
     }
@@ -617,6 +639,9 @@ export function applyTransfer(board, transfer, self) {
   return next
 }
 
+// Actions that leave no line in the log still need a name for "Rückgängig".
+const ACTION_LABEL = { tap: 'tappen oder enttappen', position: 'Karte verschieben', flip: 'Karte umdrehen', hideRevealed: 'Karten verdecken' }
+
 function loadBoards(gameId) {
   try { return JSON.parse(localStorage.getItem(BOARDS_PREFIX + gameId) || 'null') } catch { return null }
 }
@@ -640,6 +665,15 @@ export function useOwnBoards(gameId, controlled, { publish, onAction }) {
   })
   const boardsRef = useRef(boards)
   const timers = useRef({})
+  // "Rückgängig": the boards before the last actions, per player, newest last. Only in memory. What
+  // reaches other boards (a borrowed card going home, control changes) or runs by itself (the turn's
+  // untap, combat damage) can't be taken back from here, so it ends the list.
+  const history = useRef({})
+  const [undoable, setUndoable] = useState({}) // owner → what the next undo takes back
+  const remember = useCallback((owner, list) => {
+    history.current[owner] = list.slice(-20)
+    setUndoable(prev => ({ ...prev, [owner]: list[list.length - 1]?.label || null }))
+  }, [])
 
   const commit = useCallback((owner, board) => {
     const next = { ...boardsRef.current, [owner]: board }
@@ -669,6 +703,7 @@ export function useOwnBoards(gameId, controlled, { publish, onAction }) {
       onUpdate: ({ byId, byName }) => {
         for (const [owner, board] of Object.entries(boardsRef.current)) {
           let changed = false
+          const fillAll = (from) => ({ ...from, ...Object.fromEntries(ZONES.map(zone => [zone, from[zone].map(fill)])) })
           const fill = (card) => {
             if (card.token || (card.image && 'saga' in card && 'type' in card && 'back' in card && 'mv' in card)) return card
             const entry = (card.scryfallId && byId[card.scryfallId]) || byName[card.name]
@@ -684,8 +719,10 @@ export function useOwnBoards(gameId, controlled, { publish, onAction }) {
             const cascade = 'cascade' in card ? card.cascade : cascadeCount(entry)
             return { ...card, image: card.image || entry.image, saga: 'saga' in card ? card.saga : sagaChapters(entry), type: 'type' in card ? card.type : entry.typeLine || '', mv, ...(cascade ? { cascade } : {}), ...(back !== undefined ? { back } : {}) }
           }
-          const next = Object.fromEntries(ZONES.map(zone => [zone, board[zone].map(fill)]))
-          if (changed) commit(owner, { ...board, ...next })
+          const next = fillAll(board)
+          if (changed) commit(owner, next)
+          // The remembered boards get their pictures too — or an undo would bring back blank cards.
+          if (history.current[owner]?.length) history.current[owner] = history.current[owner].map(entry => ({ ...entry, board: fillAll(entry.board) }))
         }
       }
     })
@@ -693,13 +730,28 @@ export function useOwnBoards(gameId, controlled, { publish, onAction }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId])
 
-  const act = useCallback((owner, action) => {
+  // `auto`: done by the table itself, not by the player — nothing to take back.
+  const act = useCallback((owner, action, { auto = false } = {}) => {
     const board = boardsRef.current[owner]
     if (!board) return
     const result = applyAction(board, action)
-    if (result.board !== board) commit(owner, result.board)
+    if (result.board !== board) {
+      commit(owner, result.board)
+      if (auto || result.handOff || action.type === 'mulligan') remember(owner, [])
+      else remember(owner, [...(history.current[owner] || []), { board, label: result.note || ACTION_LABEL[action.type] || 'letzte Aktion', told: Boolean(result.note), action, castCommander: Boolean(result.castCommander) }])
+    }
     if (result.note || result.castCommander || result.handOff || result.castFree) onAction(owner, result)
-  }, [commit, onAction])
+  }, [commit, onAction, remember])
+
+  /** Takes back the player's last action → what it was ({ label, told, action, castCommander }), or null. */
+  const undo = useCallback((owner) => {
+    const list = history.current[owner] || []
+    const last = list[list.length - 1]
+    if (!last) return null
+    commit(owner, last.board)
+    remember(owner, list.slice(0, -1))
+    return last
+  }, [commit, remember])
 
   // `transfers`: the table's control events (foldGame), oldest first.
   const applyTransfers = useCallback((transfers) => {
@@ -707,9 +759,9 @@ export function useOwnBoards(gameId, controlled, { publish, onAction }) {
     for (const [owner, board] of Object.entries(boardsRef.current)) {
       let next = board
       for (const transfer of transfers) next = applyTransfer(next, transfer, owner)
-      if (next !== board) commit(owner, next)
+      if (next !== board) { commit(owner, next); remember(owner, []) }
     }
-  }, [commit])
+  }, [commit, remember])
 
-  return { boards, act, republish, applyTransfers }
+  return { boards, act, undo, undoable, republish, applyTransfers }
 }

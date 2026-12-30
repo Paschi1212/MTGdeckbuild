@@ -19,7 +19,7 @@ function Fighter({ creature, stats, canEdit, onStat, onHover, children }) {
   const step = (key, delta) => onStat({ power, toughness, [key]: (key === 'power' ? power : toughness) + delta })
   return (
     <div className="flex items-start gap-2 min-w-0">
-      <TableCard card={{ ...creature, tapped: false }} width={52} onHover={onHover} />
+      <TableCard card={{ ...creature, tapped: false, owner: undefined }} width={52} onHover={onHover} />
       <div className="min-w-0 text-xs">
         <div className="font-semibold text-fg truncate">{creature.name}</div>
         <div className="flex items-center gap-1 tabular-nums mt-0.5">

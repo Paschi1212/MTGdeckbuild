@@ -373,6 +373,7 @@
   --color-accent: #f2ede2;
   --color-accent-light: rgba(255, 255, 255, 0.1);
   --gold: #e3c47c;
+  --on-gold: #1d1f24;
   --u: #6fb4f2;
   --r: #f07a6f;
   color: var(--color-text);

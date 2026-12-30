@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import BoardHeader from './BoardHeader'
 import CardMenu from './CardMenu'
 import ZoneViewer, { SmallButton, TopCardsViewer } from './ZoneViewer'
@@ -8,27 +8,40 @@ import TokenPicker from './TokenPicker'
 import CounterEditor from './CounterEditor'
 import HandRow from './HandRow'
 import CascadeDialog from './CascadeDialog'
-import { BF_W, CARD_W, ZONE_LABEL } from '../../lib/table/board'
+import SetupPanel from './SetupPanel'
+import Icon from '../Icon'
+import { fieldLayout, ZONE_LABEL } from '../../lib/table/board'
+import { moveBetweenCards } from '../../lib/table/cardKeys'
 import { isInstantOrSorcery } from '../../lib/table/combat'
 
-const PILE_CARD_W = 58
 const LONG_PRESS_MS = 450
 const DRAG_THRESHOLD = 6
+
+// The hand keeps a readable size and grows with the screen; the battlefield takes what is left.
+const handCardWidth = () => Math.round(Math.max(66, Math.min(124, window.innerHeight * 0.105, window.innerWidth * 0.2)))
 
 // Your side of the table, Live-Tester style: the battlefield to arrange freely, the piles
 // (command zone, library, graveyard, exile) and your hand — which only you see.
 // Mouse and touch work the same: drag a card to move it, tap a battlefield card to tap/untap,
-// long-press or right-click any card for everything else.
-// `phase`: 'setup' shows the opening-hand strip (keep / mulligan); `turnControls`
-// ({ label, onAdvance, onPass }) is set while it is this seat's turn.
+// long-press or right-click any card for everything else. By keyboard: Tab to a zone, arrows to a
+// card, Enter for its menu, Space taps or untaps.
+// `phase`: 'setup' shows keep / mulligan and `setupSide` (turn order) in place of the battlefield;
+// `undoLabel` / `onUndo`: what "Rückgängig" takes back.
 // `onGiveControl(card, playerId)`: hands a battlefield card to another player (or back to its owner).
-export default function MyArea({ seat, seats, player, board, act, isActive, isMonarch, dispatch, onDetails, onHover, onShowCard, onGiveControl, label, phase, turnControls, arena = false }) {
+export default function MyArea({ seat, seats, player, board, act, isActive, isMonarch, dispatch, onDetails, onHover, onShowCard, onGiveControl, onKept, label, phase, setupSide, undoLabel, onUndo, arena = false, narrow = false }) {
   const [drag, setDrag] = useState(null) // { card, from, w, h, offset, x, y }
   const [menu, setMenu] = useState(null)
   const [viewer, setViewer] = useState(null) // 'graveyard' | 'exile' | 'search' | { top: n }
   const [prompt, setPrompt] = useState(null) // "how many?" for draw/look/mill X
   const [pickingToken, setPickingToken] = useState(false)
   const [countersFor, setCountersFor] = useState(null) // iid of the card whose counters are open
+  const [handW, setHandW] = useState(handCardWidth)
+  useEffect(() => {
+    const onResize = () => setHandW(handCardWidth())
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  const PILE_CARD_W = Math.round(handW * (narrow ? 0.62 : 0.72))
   const zone = (name) => `${seat.playerId}:${name}`
 
   const move = useCallback((card, to, at) => act({ type: 'move', iid: card.iid, to, at }), [act])
@@ -122,11 +135,10 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
     const to = name.slice(seat.playerId.length + 1)
     if (to === 'battlefield') {
       const rect = target.getBoundingClientRect()
-      const scale = rect.width / BF_W
+      const layout = fieldLayout(target.clientWidth, target.clientHeight)
       // Grab point kept proportionally: a hand card is bigger than a battlefield card.
-      const ratio = (CARD_W * scale) / width
-      const x = (clientX - rect.left - offset.x * ratio) / scale
-      const y = (clientY - rect.top - offset.y * ratio) / scale
+      const ratio = from === 'battlefield' ? 1 : layout.cardW / width
+      const { x, y } = layout.read(clientX - rect.left - offset.x * ratio, clientY - rect.top - offset.y * ratio)
       if (from === 'battlefield') act({ type: 'position', iid: card.iid, x, y })
       else move(card, 'battlefield', { x, y })
     } else if (to !== from) {
@@ -183,6 +195,23 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
     menuFor(card, from, event.clientX, event.clientY)
   }, [menuFor])
 
+  const onCardKey = useCallback((card, from, x, y, key) => {
+    onHover?.(null)
+    if (from === 'battlefield' && key === ' ') act({ type: 'tap', iid: card.iid })
+    else menuFor(card, from, x, y)
+  }, [act, menuFor, onHover])
+
+  // Showing the whole hand can't be unseen — so it asks first.
+  const askShowHand = (event) => {
+    const r = event.currentTarget.getBoundingClientRect()
+    setMenu({
+      title: 'Hand allen zeigen?',
+      x: r.left + r.width / 2,
+      y: r.top,
+      items: [{ label: `Alle ${board.hand.length} Karten aufdecken`, onClick: () => act({ type: 'reveal', iids: board.hand.map(card => card.iid) }) }]
+    })
+  }
+
   const libraryMenu = (event) => {
     const r = event.currentTarget.getBoundingClientRect()
     setMenu({
@@ -202,8 +231,7 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
         { label: 'Karten fräsen …', onClick: () => setPrompt({ title: 'Wie viele Karten fräsen?', initial: 1, max: board.library.length, confirmLabel: 'Fräsen', onConfirm: (n) => act({ type: 'mill', count: n }) }) },
         // For spells that only get cascade from elsewhere (Yidris, Averna, Maelstrom Nexus …).
         { label: 'Kaskade …', onClick: () => setPrompt({ title: 'Kaskade: Manawert des gewirkten Zaubers?', initial: 4, max: 20, confirmLabel: 'Kaskade', onConfirm: (n) => act({ type: 'cascade', mv: n, count: 1 }) }) },
-        { label: 'Mischen', onClick: () => act({ type: 'shuffle' }) },
-        { label: 'Mulligan (neue 7 Karten)', onClick: () => act({ type: 'mulligan' }), danger: true }
+        { label: 'Mischen', onClick: () => act({ type: 'shuffle' }) }
       ]
     })
   }
@@ -220,6 +248,13 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
   )
 
   if (!board) return null
+  const actionStyle = 'btn-secondary text-xs px-3 min-h-[38px] whitespace-nowrap inline-flex items-center justify-center gap-1.5'
+  const actions = (
+    <>
+      <button type="button" onClick={onUndo} disabled={!undoLabel} className={actionStyle} title={undoLabel ? `Zurücknehmen: ${undoLabel} (Strg + Z)` : 'Noch nichts zum Zurücknehmen'}><Icon name="undo" size={16} />Rückgängig</button>
+      <button type="button" onClick={() => setPickingToken(true)} className={actionStyle} title="Schatz, Soldat, Kopie … erschaffen">Spielmarke</button>
+    </>
+  )
   const topOfGrave = board.graveyard[board.graveyard.length - 1]
   const revealedSet = new Set(board.revealed || [])
   const revealedCards = [...board.hand, ...board.library].filter(card => revealedSet.has(card.iid))
@@ -228,32 +263,45 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
   return (
     <section
       data-seat-board={seat.playerId}
-      className="play-mat flex flex-col overflow-hidden"
+      className="play-mat flex flex-col overflow-hidden flex-1 min-h-0"
       style={{ background: 'var(--color-surface)', border: `${isActive ? 2 : 1}px solid ${isActive ? 'var(--gold)' : 'var(--color-border)'}`, borderRadius: 'var(--radius-md)' }}
-      aria-label={label}
+      aria-label={label ? `Board von ${label}` : 'Dein Board'}
     >
-      <BoardHeader seat={seat} seats={seats} player={player} isMe isMonarch={isMonarch} online dispatch={dispatch} onDetails={onDetails} />
+      <BoardHeader seat={seat} seats={seats} player={player} isMe isMonarch={isMonarch} online dispatch={dispatch} onDetails={onDetails} dense={narrow} />
 
-      <div className="p-2">
-        <Battlefield
-          cards={board.battlefield}
-          dropzone={zone('battlefield')}
-          onCardPointerDown={onCardPointerDown}
-          onCardContextMenu={onCardContextMenu}
-          onHover={onHover}
-          highlight={Boolean(drag)}
-          maxHeight="38vh"
-          emptyText="Dein Spielfeld – Karten von der Hand hierher ziehen"
-        />
-      </div>
+      {phase === 'setup' ? (
+        <SetupPanel
+          name={label}
+          kept={player?.kept}
+          mulligans={board.mulligans}
+          onKeep={() => { dispatch('keep', { target: seat.playerId, value: true }); onKept?.() }}
+          onUndoKeep={() => dispatch('keep', { target: seat.playerId, value: false })}
+          onMulligan={() => act({ type: 'mulligan' })}
+        >
+          {setupSide}
+        </SetupPanel>
+      ) : (
+        <div className="flex-1 min-h-0 flex px-2 pt-2">
+          <Battlefield
+            cards={board.battlefield}
+            dropzone={zone('battlefield')}
+            onCardPointerDown={onCardPointerDown}
+            onCardContextMenu={onCardContextMenu}
+            onCardKey={onCardKey}
+            onHover={onHover}
+            highlight={Boolean(drag)}
+            emptyText="Dein Spielfeld – Karten von der Hand hierher ziehen"
+          />
+        </div>
+      )}
 
-      {/* Piles and hand in one row (stacked on narrow screens), so the whole board fits on one screen */}
-      <div className="flex flex-col lg:flex-row lg:items-start gap-3 px-3 pb-3">
-        <div className="flex items-end gap-3 flex-shrink-0">
+      {/* Piles and hand always at the bottom of the screen (stacked on narrow ones) */}
+      <div className="flex flex-col lg:flex-row lg:items-end gap-x-4 gap-y-1.5 px-3 pt-1.5 pb-2 flex-shrink-0">
+        <div className="flex items-end justify-between gap-2 lg:gap-3 flex-shrink-0">
           <div data-dropzone={zone('command')} className="flex flex-col items-center gap-1">
-            <div className="flex gap-1 items-end" style={{ minHeight: PILE_CARD_W * 1.4 }}>
+            <div className="flex gap-1 items-end" data-cardgroup="" onKeyDown={moveBetweenCards} style={{ minHeight: PILE_CARD_W * 1.4 }}>
               {board.command.length
-                ? board.command.map(card => <TableCard key={card.iid} card={card} width={PILE_CARD_W} interactive onPointerDown={(e) => onCardPointerDown(e, card, 'command')} onContextMenu={(e) => onCardContextMenu(e, card, 'command')} onHover={onHover} />)
+                ? board.command.map(card => <TableCard key={card.iid} card={card} width={PILE_CARD_W} interactive onPointerDown={(e) => onCardPointerDown(e, card, 'command')} onContextMenu={(e) => onCardContextMenu(e, card, 'command')} onKey={(c, x, y, key) => onCardKey(c, 'command', x, y, key)} onHover={onHover} />)
                 : <div style={{ width: PILE_CARD_W, height: PILE_CARD_W * 1.4, border: '1px dashed var(--color-border)', borderRadius: 4 }} />}
             </div>
             <span className="text-[11px]" style={{ color: player?.tax ? 'var(--gold)' : 'var(--color-text-muted)' }} title="Commander-Steuer">Commandzone{player?.tax ? ` · +${player.tax}` : ''}</span>
@@ -265,7 +313,7 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
                 ? <TableCard card={board.library[0]} width={PILE_CARD_W} onHover={onHover} />
                 : <CardBack width={PILE_CARD_W} count={board.library.length} label={`Bibliothek, ${board.library.length} Karten`} />}
             </button>
-            <span className="text-[11px]" style={{ color: board.topOpen ? 'var(--gold)' : 'var(--color-text-muted)' }}>{board.topOpen ? 'oben offen ▾' : 'Bibliothek ▾'}</span>
+            <span className="text-[11px]" style={{ color: board.topOpen ? 'var(--gold)' : 'var(--color-text-muted)' }}>{board.topOpen ? 'oben offen' : 'Bibliothek'}</span>
           </div>
 
           <div data-dropzone={zone('graveyard')} className="flex flex-col items-center gap-1">
@@ -274,7 +322,7 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
                 ? <TableCard card={topOfGrave} width={PILE_CARD_W} onHover={onHover} />
                 : <div style={{ width: PILE_CARD_W, height: PILE_CARD_W * 1.4, border: '1px dashed var(--color-border)', borderRadius: 4 }} />}
             </button>
-            <span className="text-[11px] tabular-nums" style={{ color: 'var(--color-text-muted)' }}>Friedhof {board.graveyard.length}</span>
+            <span className="text-[11px] tabular-nums whitespace-nowrap" style={{ color: 'var(--color-text-muted)' }}>Friedhof {board.graveyard.length}</span>
           </div>
 
           <div data-dropzone={zone('exile')} className="flex flex-col items-center gap-1">
@@ -286,60 +334,30 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
             <span className="text-[11px] tabular-nums" style={{ color: 'var(--color-text-muted)' }}>Exil {board.exile.length}</span>
           </div>
 
-          <div className="flex flex-col gap-2 self-center">
-            {turnControls && (
-              <button type="button" onClick={turnControls.onAdvance} className="btn-primary text-sm px-3 min-h-[44px] whitespace-nowrap">{turnControls.label}</button>
-            )}
-            {/* Drawing and untapping happen by themselves in their steps; a drawn card for an
-                effect is in the library menu ("Karte ziehen"). */}
-            <button type="button" onClick={() => setPickingToken(true)} className="btn-secondary text-sm px-3 min-h-[40px] whitespace-nowrap">Spielmarke</button>
-            {turnControls?.onPass && (
-              <button type="button" onClick={turnControls.onPass} className="text-xs underline" style={{ color: 'var(--color-text-muted)' }} title="Der Nächste in der Zugreihenfolge ist dran">Zug abgeben</button>
-            )}
-          </div>
+          {!narrow && phase !== 'setup' && <div className="flex flex-col gap-1.5 pb-4">{actions}</div>}
         </div>
 
         {/* Hand — only on this screen */}
         <div className="flex-1 min-w-0">
-          {phase === 'setup' && (
-            <div className="flex flex-wrap items-center gap-2 mb-2 px-3 py-2" style={{ border: '1px solid var(--gold)', borderRadius: 'var(--radius-sm)', background: 'rgba(205,178,126,0.07)' }}>
-              <span className="text-sm font-semibold text-fg">Starthand{board.mulligans ? ` · ${board.mulligans}. Mulligan` : ''}</span>
-              {player?.kept ? (
-                <>
-                  <span className="text-sm" style={{ color: 'var(--g)' }}>✓ behalten</span>
-                  <button type="button" onClick={() => dispatch('keep', { target: seat.playerId, value: false })} className="text-xs underline" style={{ color: 'var(--color-text-muted)' }}>doch nicht</button>
-                </>
-              ) : (
-                <>
-                  <button type="button" onClick={() => dispatch('keep', { target: seat.playerId, value: true })} className="btn-primary text-sm px-4 min-h-[40px]">Behalten</button>
-                  <button type="button" onClick={() => act({ type: 'mulligan' })} className="btn-secondary text-sm px-4 min-h-[40px]">Mulligan</button>
-                </>
-              )}
-              <span className="text-xs basis-full leading-snug" style={{ color: 'var(--color-text-muted)' }}>
-                Im Commander ist der erste Mulligan frei. Ab dem zweiten legst du nach dem Behalten je Mulligan eine Karte unter die Bibliothek (Karte lange drücken → „Unter die Bibliothek“).
-              </span>
-            </div>
-          )}
-          {revealedCards.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 mb-2 px-3 py-1.5 text-xs" style={{ border: '1px solid var(--gold)', borderRadius: 'var(--radius-sm)' }}>
-              <span className="font-semibold" style={{ color: 'var(--gold)' }}>Alle sehen:</span>
-              <span className="text-fg">{revealedCards.map(card => card.name).join(', ')}</span>
-              <button type="button" onClick={() => act({ type: 'hideRevealed' })} className="ml-auto underline" style={{ color: 'var(--color-text-secondary)' }}>Wieder verdecken</button>
-            </div>
-          )}
-          <div className="text-xs mb-1" style={{ color: 'var(--color-text-muted)' }}>
-            {board.hand.length > 0 && (
-              <button type="button" onClick={() => act({ type: 'reveal', iids: board.hand.map(card => card.iid) })} className="float-right underline" style={{ color: 'var(--color-text-secondary)' }} title="Alle Handkarten für alle aufdecken">
-                Hand zeigen
-              </button>
-            )}
-            {label ? `Hand von ${label}` : 'Deine Hand'} ({board.hand.length}) – nur hier sichtbar, außer du zeigst Karten
+          {narrow && phase !== 'setup' && <div className="flex gap-2 mb-1.5">{actions}</div>}
+          <div className="flex items-center gap-3 text-xs h-5 mb-1 whitespace-nowrap" style={{ color: 'var(--color-text-secondary)' }}>
+            <span>{label ? `Hand von ${label}` : 'Deine Hand'} <strong className="tabular-nums" style={{ color: 'var(--color-text)' }}>{board.hand.length}</strong></span>
             {isActive && phase === 'playing' && board.hand.length > 7 && (
-              <span className="font-semibold" style={{ color: 'var(--gold)' }}> · mehr als 7: am Zugende wirfst du auf 7 ab</span>
+              <span className="font-semibold" style={{ color: 'var(--gold)' }}>Am Zugende auf 7 abwerfen</span>
+            )}
+            {revealedCards.length > 0 ? (
+              <>
+                <span className="min-w-0 truncate" style={{ color: 'var(--gold)' }} title={revealedCards.map(card => card.name).join(', ')}>Alle sehen: {revealedCards.map(card => card.name).join(', ')}</span>
+                <button type="button" onClick={() => act({ type: 'hideRevealed' })} className="ml-auto underline">Wieder verdecken</button>
+              </>
+            ) : board.hand.length > 0 && (
+              <button type="button" onClick={askShowHand} className="ml-auto underline">Hand zeigen</button>
             )}
           </div>
           <HandRow
             cards={board.hand}
+            width={handW}
+            onCardKey={onCardKey}
             dropzone={zone('hand')}
             highlight={Boolean(drag)}
             draggingId={drag?.card.iid}

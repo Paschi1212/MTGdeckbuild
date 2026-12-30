@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useDialog } from '../../hooks/useDialog'
 import { TableCard } from './TableCard'
 
 // Cascade (702.85): the cards exiled from the top of the library, the hit marked in gold. The
@@ -23,6 +24,7 @@ export default function CascadeDialog({ board, playerName, onResolve, onHover })
   const signature = current ? current.iids.join('|') : ''
   const defaults = () => (current?.hit ? { [current.hit]: 'cast' } : {})
   const [picks, setPicks] = useState(defaults)
+  const box = useDialog(null, Boolean(current)) // has to be decided, so Esc doesn't close it
   // A new cascade (the next instance) starts with the defaults again.
   useEffect(() => { setPicks(defaults()) }, [signature]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -48,6 +50,8 @@ export default function CascadeDialog({ board, playerName, onResolve, onHover })
   return (
     <div className="fixed inset-0 z-[110] flex items-center justify-center p-4" style={{ background: 'rgba(8,8,10,0.85)' }}>
       <div
+        ref={box}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="cascade-title"

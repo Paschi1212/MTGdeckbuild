@@ -27,14 +27,14 @@ export default function ExtraTurnMenu({ state, players, nameOf, canUntap, onExtr
 
   return (
     <div ref={ref} className="relative">
-      <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open} className="btn-secondary text-sm px-4 min-h-[44px] whitespace-nowrap" title="Extra-Zug oder zusätzliche Kampfphase">
+      <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open} className="btn-secondary text-sm px-3 min-h-[40px] whitespace-nowrap" title="Extra-Zug oder zusätzliche Kampfphase">
         Extra{pending.length ? ` · ${pending.length}` : ''}
       </button>
       {open && (
         <div
           role="dialog"
           aria-label="Extra-Zug oder Kampfphase"
-          className="absolute left-0 z-[60] mt-2 w-[300px] max-w-[calc(100vw-2rem)] p-3 space-y-3 text-sm"
+          className="absolute right-0 z-[60] mt-2 w-[300px] max-xl:fixed max-xl:left-auto max-xl:right-2 max-xl:top-auto max-xl:bottom-2 max-w-[calc(100vw-2rem)] p-3 space-y-3 text-sm"
           style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', boxShadow: '0 16px 40px rgba(0,0,0,0.45)' }}
         >
           <section>

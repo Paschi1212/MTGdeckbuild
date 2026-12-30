@@ -20,7 +20,7 @@ export default function ManualStepsToggle({ manual, onToggle, className = '' }) 
       >
         <span
           className="absolute top-0.5 w-3 h-3 transition-transform"
-          style={{ left: 2, background: manual ? '#1d1f24' : 'var(--color-surface)', borderRadius: 999, transform: manual ? 'translateX(12px)' : 'none' }}
+          style={{ left: 2, background: manual ? 'var(--on-gold)' : 'var(--color-surface)', borderRadius: 999, transform: manual ? 'translateX(12px)' : 'none' }}
         />
       </span>
       <span className="leading-tight">
