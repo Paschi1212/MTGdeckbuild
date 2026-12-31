@@ -1,3 +1,6 @@
+import { useDeckLight } from '../hooks/useAppearance'
+import { identityOf } from '../lib/guessCommander'
+import { artCrop } from '../lib/table/decks'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { loadCollection, getCardsForBinder, getAvailableQuantities, getAvailableCardNames, buildLocationIndex, locationsFromIndex, formatCardLocations } from '../lib/collection'
@@ -111,6 +114,7 @@ export default function EditDeckPage(embeddedState) {
   const [cards, setCards] = useState(() => loadInitialCards(deckName, commanderName, proposedCards))
   const [collection] = useState(loadCollection)
   const [commanderCard, setCommanderCard] = useState(null)
+  useDeckLight(artCrop(commanderCard?.image), identityOf(commanderCard).join(''), state === embeddedState)
   const { colors: identity } = useCommanderColors(commanderCard?.name || commanderName)
 
   // Mana value then name — the order decklists are read in; price stays one click away.

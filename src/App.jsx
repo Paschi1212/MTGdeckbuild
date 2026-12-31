@@ -15,7 +15,7 @@ import ClaudeModePage from './pages/ClaudeModePage'
 import SettingsPage from './pages/SettingsPage'
 import DraftAnalysisPage from './pages/DraftAnalysisPage'
 import SyncBanner from './components/SyncBanner'
-import Scenery from './components/Scenery'
+import Backdrop from './components/Backdrop'
 import SectionTabs from './components/SectionTabs'
 import { useStyle } from './hooks/useAppearance'
 import { pageTitle } from './lib/pageTitle'
@@ -29,8 +29,8 @@ import { pullFromCloud, scheduleCloudPush, checkForRemoteChanges } from './lib/c
 import { checkBridge } from './lib/aiMode'
 import { flushBrainOutbox } from './lib/brain'
 
-// The start page (and the sign-in, which stands in for every page while signed out) lies on the
-// landscape. Pages keep a comfortable reading width; a running game table takes the whole
+// The start page (and the sign-in, which stands in for every page while signed out) has its own
+// frame. Pages keep a comfortable reading width; a running game table takes the whole
 // screen — 4–6 boards and your full hand need every pixel.
 const OPEN_PAGES = ['/privacy', '/einstellungen']
 
@@ -42,8 +42,8 @@ function Site({ user, onLogout, children }) {
   useEffect(() => { document.title = pageTitle(pathname) }, [pathname])
   return (
     <div className="site">
-      {home && style === 'lands' && <Scenery />}
-      <Navigation user={user} onLogout={onLogout} onScenery={home} />
+      {style === 'lands' && <Backdrop still={table} />}
+      <Navigation user={user} onLogout={onLogout} />
       <main className={home ? 'home' : table ? 'w-full px-2 md:px-4 py-3' : 'inner'}>
         {user && <SyncBanner />}
         {user && <SectionTabs />}

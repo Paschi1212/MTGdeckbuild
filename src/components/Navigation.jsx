@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTheme } from '../hooks/useTheme'
 import { useAiMode } from '../hooks/useAiMode'
-import { useScenery, useStyle } from '../hooks/useAppearance'
+import { useBackdrop, useStyle } from '../hooks/useAppearance'
 import { setPreferredMode, CLAUDE_MODELS } from '../lib/aiMode'
-import { pauseScenery } from '../lib/scenery'
+import { pauseBackdrop } from '../lib/backdrop'
 import GlobalSearch from './GlobalSearch'
 import Icon from './Icon'
 
@@ -91,15 +91,15 @@ function AccountMenu({ user, onLogout, places }) {
   )
 }
 
-export default function Navigation({ user, onLogout, onScenery }) {
+export default function Navigation({ user, onLogout }) {
   const { theme, toggle } = useTheme()
   const { pathname } = useLocation()
-  const { paused } = useScenery()
-  const animated = useStyle() === 'lands' && onScenery
+  const { paused } = useBackdrop()
   const inRoom = IN_ROOM.test(pathname)
+  const animated = useStyle() === 'lands' && !inRoom // at the table the map stands still
   const [scrolled, setScrolled] = useState(false)
 
-  // Over the landscape the header is clear until something scrolls under it.
+  // Over the map the header is clear until something scrolls under it.
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12)
     onScroll()
@@ -113,7 +113,7 @@ export default function Navigation({ user, onLogout, onScenery }) {
 
   const themeLabel = theme === 'dark' ? 'Hell anzeigen' : 'Dunkel anzeigen'
   return (
-    <header className={`site-header ${onScenery && !scrolled ? 'is-clear' : ''}`}>
+    <header className={`site-header ${scrolled ? '' : 'is-clear'}`}>
       <div className="site-bar">
         <Link to="/" className="site-wordmark">MTG Deck Builder</Link>
         {user && (
@@ -129,7 +129,7 @@ export default function Navigation({ user, onLogout, onScenery }) {
         <div className="tools">
           {user && <AiModeSwitch />}
           {animated && (
-            <button type="button" className="tool tool-pause" onClick={() => pauseScenery(!paused)} aria-label={paused ? 'Hintergrund bewegen' : 'Hintergrund anhalten'} title={paused ? 'Hintergrund bewegen' : 'Hintergrund anhalten'}>
+            <button type="button" className="tool tool-pause" onClick={() => pauseBackdrop(!paused)} aria-label={paused ? 'Hintergrund bewegen' : 'Hintergrund anhalten'} title={paused ? 'Hintergrund bewegen' : 'Hintergrund anhalten'}>
               <Icon name={paused ? 'play' : 'pause'} />
             </button>
           )}

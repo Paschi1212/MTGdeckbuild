@@ -10,7 +10,7 @@ const TABLE_KEY = 'mtg_table_look'
 const EVENT = 'mtg-appearance'
 
 export const STYLES = [
-  { id: 'lands', label: 'Fünf Länder', hint: 'Landschaft bei Nacht oder am Morgen, Gold und Schrift wie aus alten Büchern.' },
+  { id: 'lands', label: 'Fünf Länder', hint: 'Eine Landkarte im Licht deines Decks, Gold und Schrift wie aus alten Büchern.' },
   { id: 'standard', label: 'Schlicht', hint: 'Ruhig und neutral – die Karten sind der Inhalt.' },
   { id: 'tavern', label: 'Kartenstube', hint: 'Pergament, Leder und Gold, Schrift wie auf Kartentiteln, Symbole in der Navigation.' },
   { id: 'modern', label: 'Modern', hint: 'Klar und luftig: runde Ecken, weiche Schatten, blaue Akzente.' }

@@ -13,9 +13,11 @@ import EditDeckPage from './EditDeckPage'
 import { getAppDeck, removeAppDeck } from '../lib/appDecks'
 import { saveDraftDeck, draftStorageKey } from '../lib/draftDecks'
 import { deckKey, rememberDeck } from '../lib/recentDecks'
-import { guessCommander } from '../lib/guessCommander'
+import { guessCommander, identityOf } from '../lib/guessCommander'
+import { artCrop } from '../lib/table/decks'
 import { openSoloTable } from '../lib/table/solo'
 import { formatCards, formatEuro } from '../lib/format'
+import { useDeckLight } from '../hooks/useAppearance'
 import { useCardInfo } from '../hooks/useCardInfo'
 
 // Was 150 — far too small to let the AI actually consider "which of my cards would fit" for
@@ -118,6 +120,7 @@ export default function DeckDetailPage() {
   const inDeck = cards.find(card => sameName(card.name, commander) || sameName(card.name.split(' // ')[0], commander))
   const elsewhere = useCardInfo(useMemo(() => (commander && !inDeck ? [{ name: commander }] : []), [commander, inDeck]))
   const leader = commander ? (inDeck ? infoOf(inDeck) : elsewhere.infoOf({ name: commander })) : null
+  useDeckLight(artCrop(leader?.image), leader ? identityOf(leader).join('') : '')
   const [settingsOpen, setSettingsOpen] = useState(false)
 
   // A new commander makes analyses still running for the old one worthless: stop them on the PC.

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { loadCollection } from '../lib/collection'
 import { loadDraftDecks } from '../lib/draftDecks'
 import { listDecks } from '../lib/deckOverview'
-import { lightBase, lightHover } from '../lib/scenery'
+import { artCrop } from '../lib/table/decks'
 import { firstName } from '../lib/table/players'
+import { useDeckLight } from '../hooks/useAppearance'
 import { useDeckCovers } from '../hooks/useDeckCovers'
 import CurrentDeck from '../components/home/CurrentDeck'
 import DeckTable, { ROWS } from '../components/home/DeckTable'
@@ -47,10 +48,7 @@ function Workbench({ user }) {
   const { decks, leaderOf, colorsOf, ready } = useDeckCovers(listed, ROWS + 1)
   const [current, ...others] = decks
   const colors = colorsOf(current)
-  useEffect(() => {
-    lightBase(colors || '')
-    return () => { lightBase(''); lightHover(null) }
-  }, [colors])
+  useDeckLight(current && artCrop(leaderOf(current)?.image), colors)
 
   return (
     <>

@@ -3,8 +3,8 @@
    here only applies with data-style / data-table on <html>. Each style redefines the same tokens
    as index.css and site.css, so every page follows without its own changes. */
 
-/* ───────────── Fünf Länder: the landscape of the five basic lands ─────────────
-   Night over the lands or a misty morning; gold plaques and panels with concave corners and a
+/* ───────────── Fünf Länder: a map of the lands ─────────────
+   Contour lines and the light of the deck, dark or light; gold plaques and panels with concave corners and a
    double line. Type: Almendra (names and headings) + Proza Libre (everything read). Both are
    under the SIL Open Font License and come with the site. */
 @font-face { font-family: 'Almendra'; font-weight: 700; font-display: swap; src: url('./assets/fonts/almendra-700.woff2') format('woff2'); }
@@ -52,8 +52,7 @@
   --warn: #f0c26c;
   --panel-frame: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2266%22%20height=%2266%22%3E%3Cpath%20d=%22M11.75%200.75H54.25A11%2011%200%200%200%2065.25%2011.75V54.25A11%2011%200%200%200%2054.25%2065.25H11.75A11%2011%200%200%200%200.75%2054.25V11.75A11%2011%200%200%200%2011.75%200.75Z%22%20fill=%22%2311151ef5%22%20stroke=%22%238f7343%22%20stroke-width=%221.2%22/%3E%3Cpath%20d=%22M15.5%205.5H50.5A10%2010%200%200%200%2060.5%2015.5V50.5A10%2010%200%200%200%2050.5%2060.5H15.5A10%2010%200%200%200%205.5%2050.5V15.5A10%2010%200%200%200%2015.5%205.5Z%22%20fill=%22none%22%20stroke=%22%233a3a3d%22%20stroke-width=%22.9%22/%3E%3Cpath%20d=%22m4.5%201.9%202.6%202.6-2.6%202.6-2.6-2.6z%22%20fill=%22%23d9b166%22/%3E%3Cpath%20d=%22m4.5%2058.9%202.6%202.6-2.6%202.6-2.6-2.6z%22%20fill=%22%23d9b166%22/%3E%3Cpath%20d=%22m61.5%201.9%202.6%202.6-2.6%202.6-2.6-2.6z%22%20fill=%22%23d9b166%22/%3E%3Cpath%20d=%22m61.5%2058.9%202.6%202.6-2.6%202.6-2.6-2.6z%22%20fill=%22%23d9b166%22/%3E%3C/svg%3E");
   --button-line: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2236%22%20height=%2236%22%3E%3Cpath%20d=%22M8%200.7H28A7.3%207.3%200%200%200%2035.3%208V28A7.3%207.3%200%200%200%2028%2035.3H8A7.3%207.3%200%200%200%200.7%2028V8A7.3%207.3%200%200%200%208%200.7Z%22%20fill=%22none%22%20stroke=%22%23a58a57%22%20stroke-width=%221.4%22/%3E%3C/svg%3E");
-  --strip: url('./assets/kulisse/streifen-nacht.webp');
-  --strip-shade: rgba(10, 13, 20, 0.66);
+  --frame-lit: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2266%22%20height=%2266%22%3E%3Cpath%20d=%22M11.75%200.75H54.25A11%2011%200%200%200%2065.25%2011.75V54.25A11%2011%200%200%200%2054.25%2065.25H11.75A11%2011%200%200%200%200.75%2054.25V11.75A11%2011%200%200%200%2011.75%200.75Z%22%20fill=%22none%22%20stroke=%22%23ffe0a0%22%20stroke-width=%221.5%22/%3E%3C/svg%3E");
 }
 
 [data-style="lands"]:not([data-theme="dark"]) {
@@ -84,8 +83,7 @@
   --land-W: #d8c56f;
   --panel-frame: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2266%22%20height=%2266%22%3E%3Cpath%20d=%22M11.75%200.75H54.25A11%2011%200%200%200%2065.25%2011.75V54.25A11%2011%200%200%200%2054.25%2065.25H11.75A11%2011%200%200%200%200.75%2054.25V11.75A11%2011%200%200%200%2011.75%200.75Z%22%20fill=%22%23f4f6f2f7%22%20stroke=%22%238d7440%22%20stroke-width=%221.2%22/%3E%3Cpath%20d=%22M15.5%205.5H50.5A10%2010%200%200%200%2060.5%2015.5V50.5A10%2010%200%200%200%2050.5%2060.5H15.5A10%2010%200%200%200%205.5%2050.5V15.5A10%2010%200%200%200%2015.5%205.5Z%22%20fill=%22none%22%20stroke=%22%23cfcdbb%22%20stroke-width=%22.9%22/%3E%3Cpath%20d=%22m4.5%201.9%202.6%202.6-2.6%202.6-2.6-2.6z%22%20fill=%22%239a7327%22/%3E%3Cpath%20d=%22m4.5%2058.9%202.6%202.6-2.6%202.6-2.6-2.6z%22%20fill=%22%239a7327%22/%3E%3Cpath%20d=%22m61.5%201.9%202.6%202.6-2.6%202.6-2.6-2.6z%22%20fill=%22%239a7327%22/%3E%3Cpath%20d=%22m61.5%2058.9%202.6%202.6-2.6%202.6-2.6-2.6z%22%20fill=%22%239a7327%22/%3E%3C/svg%3E");
   --button-line: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2236%22%20height=%2236%22%3E%3Cpath%20d=%22M8%200.7H28A7.3%207.3%200%200%200%2035.3%208V28A7.3%207.3%200%200%200%2028%2035.3H8A7.3%207.3%200%200%200%200.7%2028V8A7.3%207.3%200%200%200%208%200.7Z%22%20fill=%22none%22%20stroke=%22%237d6636%22%20stroke-width=%221.4%22/%3E%3C/svg%3E");
-  --strip: url('./assets/kulisse/streifen-tag.webp');
-  --strip-shade: rgba(238, 241, 236, 0.74);
+  --frame-lit: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2266%22%20height=%2266%22%3E%3Cpath%20d=%22M11.75%200.75H54.25A11%2011%200%200%200%2065.25%2011.75V54.25A11%2011%200%200%200%2054.25%2065.25H11.75A11%2011%200%200%200%200.75%2054.25V11.75A11%2011%200%200%200%2011.75%200.75Z%22%20fill=%22none%22%20stroke=%22%23c48a1e%22%20stroke-width=%221.5%22/%3E%3C/svg%3E");
 }
 
 [data-style="lands"] body {
@@ -104,7 +102,21 @@
   border-image: var(--panel-frame) 22 fill;
   background: none;
 }
+/* The frame shines next to the pointer. */
+[data-style="lands"] .panel::before {
+  --lx: inherit;
+  --ly: inherit;
+  content: '';
+  position: absolute;
+  inset: -22px;
+  border: 22px solid;
+  border-image: var(--frame-lit) 22;
+  -webkit-mask: radial-gradient(280px circle at var(--lx) var(--ly), #000, #0000);
+  mask: radial-gradient(280px circle at var(--lx) var(--ly), #000, #0000);
+  pointer-events: none;
+}
 @media (max-width: 1023px) { [data-style="lands"] .panel { border-width: 18px; } }
+@media (max-width: 1023px), (hover: none) { [data-style="lands"] .panel::before { display: none; } }
 
 /* Buttons. One pseudo-element is the metal (concave corners by mask, the light at the pointer),
    the other the fine line. Works on every .btn-… of the site as it is. */
@@ -170,10 +182,10 @@
 [data-style="lands"] :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger):disabled::before { background: var(--panel-bg); }
 [data-style="lands"] :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger):disabled::after { inset: 0; border-image: var(--button-line) 12; opacity: 0.4; }
 
-/* The menu: a slice of the landscape on every page; on the start page the landscape itself. */
+/* The menu: clear on the map until something scrolls under it. */
 [data-style="lands"] .site-header { border-bottom-color: transparent; }
 [data-style="lands"] .site-header::before {
-  background: linear-gradient(var(--strip-shade), var(--strip-shade)), var(--strip) 50% 60% / cover, var(--color-bg);
+  background: color-mix(in srgb, var(--color-bg) 94%, transparent);
   border-bottom: 1px solid var(--color-border);
 }
 [data-style="lands"] .site-header.is-clear::before { opacity: 0; }

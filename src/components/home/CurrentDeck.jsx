@@ -6,7 +6,6 @@ import Icon from '../Icon'
 import { Stones } from '../LandStone'
 import { artCrop } from '../../lib/table/decks'
 import { analysisLink, colorParts, deckLink, deckState, leaderLabel } from '../../lib/deckOverview'
-import { lights } from '../../lib/scenery'
 import { useCardInfo } from '../../hooks/useCardInfo'
 
 /** The deck the player worked on last: what it is, how far it is, and on with it. */
@@ -32,7 +31,7 @@ export default function CurrentDeck({ deck, leader, colors }) {
         </div>
         {deck.size > 0 && <CardEdges parts={parts} size={deck.size} ready={known} />}
         <div className="acts">
-          <Link className="btn-primary" to={edit.to} state={edit.state} {...lights(colors || '')}>
+          <Link className="btn-primary" to={edit.to} state={edit.state}>
             Weiterbauen<Icon name="arrow" size={18} />
           </Link>
           {deck.size > 0 && <Link className="btn-secondary" to={analyse.to} state={analyse.state}>Deck analysieren</Link>}

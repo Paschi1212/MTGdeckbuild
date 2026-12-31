@@ -8,6 +8,7 @@ import Icon from '../components/Icon'
 import { Stones } from '../components/LandStone'
 import { useDeckCovers } from '../hooks/useDeckCovers'
 import { deckLink, deckState, leaderLabel, listDecks } from '../lib/deckOverview'
+import { lights } from '../lib/backdrop'
 import { artCrop } from '../lib/table/decks'
 import { loadDraftDecks, deleteDraftDeck, saveDraftDeck, draftStorageKey } from '../lib/draftDecks'
 import { getSavedAudit, setSavedAudit } from '../lib/deckAudit'
@@ -31,7 +32,7 @@ function DeckTile({ deck, leader, colors, note, children }) {
   const art = artCrop(leader?.image)
   return (
     <li className="deck-tile">
-      <Link to={to} state={linkState}>
+      <Link to={to} state={linkState} {...lights(colors, art)}>
         <span className="tile-art">
           {art ? <img src={art} alt="" loading="lazy" /> : <svg viewBox="0 0 234 328" aria-hidden="true"><path d={DEFAULT_ART} /></svg>}
         </span>

@@ -1,4 +1,4 @@
-/* The site's frame and the start page: menu, landscape, panels, current deck, deck list, jobs.
+/* The site's frame and the start page: menu, map, panels, current deck, deck list, jobs.
    Layout and behaviour for every style; colours and materials are tokens with neutral values
    here, which themes.css (loaded after this file) changes per style. */
 
@@ -23,42 +23,23 @@
   --land-X: #8c8f96;
   --land-free: transparent;
 }
+/* Where the pointer is, set by lib/pointerLight.js. Not inherited: a panel full of rows must not
+   be restyled with every move. */
+@property --lx { syntax: '<length>'; inherits: false; initial-value: -999px; }
+@property --ly { syntax: '<length>'; inherits: false; initial-value: -999px; }
 :root:not([data-theme='dark']) { --land-W: #d8c56f; --land-C: #a3abaf; }
 
 .icon { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
-/* The page sits in its own stacking context, so the landscape can lie behind everything. */
+/* The page sits in its own stacking context, so the map can lie behind everything. */
 .site { position: relative; isolation: isolate; min-height: 100vh; }
 
-/* ── Landscape ── */
-.scenery, .scenery-shade { display: none; }
-[data-style='lands'] .scenery,
-[data-style='lands'] .scenery-shade {
-  display: block;
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: -1;
-  height: clamp(640px, 56.25vw, 1060px);
-  overflow: hidden;
-  pointer-events: none;
-}
-.scenery { -webkit-mask: linear-gradient(#000 52%, #0000 98%); mask: linear-gradient(#000 52%, #0000 98%); }
-.scenery::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: url('./assets/kulisse/tag.webp') 38% 30% / cover;
-  transform: scale(-1.0256, 1.0256); /* mirrored and cropped exactly like the shader, so nothing jumps */
-  transform-origin: 50% 35%;
-}
-[data-theme='dark'] .scenery::before { background-image: url('./assets/kulisse/nacht.webp'); }
-.scenery canvas { position: relative; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 0.8s; }
-/* Calm ground for the text on the left and the menu on top. */
-.scenery-shade { -webkit-mask: linear-gradient(#000 60%, #0000); mask: linear-gradient(#000 60%, #0000); }
-.scenery-shade::before, .scenery-shade::after { content: ''; position: absolute; inset: 0; transition: opacity 0.9s; }
-.scenery-shade::before { background: linear-gradient(90deg, #0a0d14a6 0, #0a0d149e 46%, #0a0d1400 70%), linear-gradient(#0a0d14b0, #0a0d1400 130px); }
-.scenery-shade::after { background: linear-gradient(90deg, #eef1ecdb 0, #eef1ecc7 42%, #eef1ec00 66%), linear-gradient(#eef1ecd9, #eef1ec00 130px); }
-[data-theme='dark'] .scenery-shade::after, :root:not([data-theme='dark']) .scenery-shade::before { opacity: 0; }
+/* ── Map and light behind the pages (Backdrop.jsx) ── */
+.backdrop, .backdrop > * { position: fixed; inset: 0; pointer-events: none; }
+.backdrop { z-index: -1; overflow: hidden; }
+.backdrop-map canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s; }
+.backdrop > .backdrop-light { bottom: auto; height: 88vh; -webkit-mask: linear-gradient(#000 24%, #0000 97%); mask: linear-gradient(#000 24%, #0000 97%); }
+.backdrop-light canvas { position: absolute; top: -6%; left: -4%; width: 108%; height: 112%; opacity: 0; transition: opacity 1.1s; }
 
 /* ── Menu ── */
 .site-header { position: sticky; top: 0; z-index: 50; height: var(--nav-h); border-bottom: 1px solid var(--color-border); }
@@ -324,7 +305,7 @@
 .deck-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(262px, 1fr)); gap: 26px 22px; margin: 0; padding: 0; list-style: none; }
 .deck-tile { display: flex; flex-direction: column; min-width: 0; }
 .deck-tile > a { display: block; color: var(--color-text); text-decoration: none; }
-.tile-art { display: block; aspect-ratio: 16 / 9; overflow: hidden; background: var(--color-accent-light); border-radius: var(--radius-md); box-shadow: 0 0 0 1px var(--color-border); transition: box-shadow 0.25s; }
+.tile-art { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; background: var(--color-accent-light); border-radius: var(--radius-md); box-shadow: 0 0 0 1px var(--color-border); transition: box-shadow 0.25s; }
 .tile-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; transition: transform 0.8s var(--ease-out); }
 .tile-art svg { display: block; width: 100%; height: 100%; padding: 14px; fill: none; stroke: var(--edge); stroke-width: 3; }
 .deck-tile > a:hover img { transform: scale(1.05); }
@@ -421,7 +402,10 @@
 :is(.deck-cards, .card-grid) p { margin: 5px 0 0; font-size: 13px; color: var(--color-text-muted); }
 .deck-cards p b { color: var(--warn); }
 .deck-card { position: relative; display: block; width: 100%; aspect-ratio: 488 / 680; overflow: hidden; border-radius: 4.75% / 3.4%; background: var(--color-surface); box-shadow: 0 0 0 1px var(--color-border); transition: transform 0.35s var(--ease-out), box-shadow 0.25s; }
-.deck-card:is(:hover, :focus-visible) { transform: translateY(-4px); box-shadow: 0 0 0 1px var(--color-accent), 0 12px 18px -8px #000a; }
+.deck-card:is(:hover, :focus-visible) { transform: perspective(700px) translateY(-4px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); box-shadow: 0 0 0 1px var(--color-accent), 0 12px 18px -8px #000a; }
+/* A card held to the light: the shine sits where the pointer is. */
+:is(.deck-card, .tile-art)::after { content: ''; position: absolute; inset: 0; --lx: inherit; --ly: inherit; opacity: 0; background: radial-gradient(240px circle at var(--lx) var(--ly), #fff3d673, #fff3d61f 45%, #fff3d600 75%); mix-blend-mode: overlay; pointer-events: none; transition: opacity 0.35s; }
+.deck-card:hover::after, .deck-tile > a:hover .tile-art::after { opacity: 1; }
 .deck-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .deck-card > span { display: block; padding: 10px 8px; font-size: 13px; line-height: 1.3; color: var(--color-text-secondary); }
 .deck-card strong { position: absolute; right: 0; bottom: 0; padding: 3px 9px; font-size: 14px; color: var(--on-gold); background: var(--color-accent); border-radius: 6px 0 0; }
@@ -644,6 +628,7 @@ fieldset.setting legend + * { clear: both; }
 }
 /* Phone and tablet: the menu moves to the bottom edge, where the thumb is. */
 @media (max-width: 1023px) {
+  .tool-pause { display: none; } /* the map stands still here */
   .site-bar { gap: 6px; padding: 0 16px; }
   .site-wordmark { margin-right: auto; }
   .search { margin: 0; }
@@ -672,13 +657,10 @@ fieldset.setting legend + * { clear: both; }
   .pick .stone { --s: 32px; }
   .home .job .pick .btn-secondary { flex: 0 1 auto; min-width: 116px; font-size: 14px; }
   .stock-head { grid-template-columns: 1fr; gap: 16px; }
-  .scenery-shade::before { background: linear-gradient(#0a0d14b8, #0a0d14b0); }
-  .scenery-shade::after { background: linear-gradient(#eef1ecde, #eef1ecdc); }
-  [data-style='lands'] .scenery, [data-style='lands'] .scenery-shade { height: 620px; }
   .current { grid-template-columns: 104px minmax(0, 1fr); gap: 16px; min-height: 0; padding: 10px 0 22px; }
   .current-body { display: contents; }
   .current-title { align-self: center; }
-  .edges-block, .current .acts { grid-column: 1 / -1; }
+  .edges-block, .head-figures, .current .acts { grid-column: 1 / -1; }
   .current h1, .current h1.is-long { font-size: clamp(28px, 9vw, 38px); }
   .current .current-who { gap: 4px 10px; margin: 8px 0 0; font-size: 14px; }
   .edges { gap: 1px; }
@@ -698,7 +680,6 @@ fieldset.setting legend + * { clear: both; }
 @media (max-width: 420px) {
   .site-wordmark { font-size: 20px; }
   .tool { width: 40px; }
-  .tool-pause { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tool-pause { display: none; }

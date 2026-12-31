@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import CommanderSearchInput from '../CommanderSearchInput'
 import { COLORS, COLOR_NAMES, StoneButton } from '../LandStone'
 import CollectionDrop from './CollectionDrop'
-import { lightHover, lights } from '../../lib/scenery'
+import { lightHover, lights } from '../../lib/backdrop'
 const PlayJob = lazy(() => import('./PlayJob'))
 
 function NewDeck() {
@@ -17,7 +17,7 @@ function NewDeck() {
   const toggle = (color) => {
     const next = COLORS.filter(entry => (entry === color ? !picked.includes(entry) : picked.includes(entry)))
     setPicked(next)
-    lightHover(next.join('') || color)
+    lightHover({ colors: next.join('') || color })
   }
   const chosen = picked.map(color => COLOR_NAMES[color]).join(', ')
   return (
