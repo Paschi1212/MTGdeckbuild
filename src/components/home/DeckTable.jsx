@@ -3,7 +3,6 @@ import { Stones } from '../LandStone'
 import { artCrop } from '../../lib/table/decks'
 import { deckLink, deckState, leaderLabel } from '../../lib/deckOverview'
 import { formatCards, formatEuro } from '../../lib/format'
-import { lights } from '../../lib/backdrop'
 
 export const ROWS = 6
 
@@ -14,7 +13,7 @@ function DeckRow({ deck, leader, colors }) {
   const note = [deck.kind === 'draft' && 'Entwurf', leaderLabel(deck)].filter(Boolean).join(', ')
   return (
     <li>
-      <Link className="deck-row" to={to} state={linkState} {...lights(colors, art)}>
+      <Link className="deck-row" to={to} state={linkState}>
         <span className="deck-art">{art && <img src={art} alt="" loading="lazy" />}</span>
         <span className="deck-name">
           <strong>{deck.name}</strong>

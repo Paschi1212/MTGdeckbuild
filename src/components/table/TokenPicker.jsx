@@ -1,82 +1,38 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDialog } from '../../hooks/useDialog'
+import { commonTokens, searchTokens } from '../../lib/table/tokens'
 
-// "Spielmarke erschaffen": the usual tokens one click away, every token Scryfall knows by
-// search (with its real picture), or a token of your own (name + power/toughness, no picture).
-
-const QUICK = [
-  ['Treasure', 'Schatz'], ['Clue', 'Hinweis'], ['Food', 'Nahrung'], ['Blood', 'Blut'],
-  ['Soldier', 'Soldat'], ['Zombie', 'Zombie'], ['Spirit', 'Geist'], ['Goblin', 'Goblin'],
-  ['Saproling', 'Saproling'], ['Beast', 'Bestie'], ['Elf Warrior', 'Elf-Krieger'], ['Insect', 'Insekt']
-]
-
-const imageOf = (card) => card.image_uris?.normal || card.card_faces?.[0]?.image_uris?.normal || null
-
-// `exact` (quick picks): only tokens named exactly so — "Treasure", not "Dinosaur // Treasure".
-async function searchTokens(term, exact = false) {
-  const clean = term.replace(/"/g, '')
-  const query = exact ? `t:token !"${clean}"` : `t:token name:"${clean}"`
-  const response = await fetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(query)}&unique=cards&order=name`)
-  if (response.status === 404) return []
-  if (!response.ok) throw new Error('Scryfall antwortet gerade nicht – gleich noch einmal versuchen.')
-  const data = await response.json()
-  const wanted = clean.toLowerCase()
-  // Exact names first, double-faced tokens ("A // B") last.
-  const rank = (card) => (card.name.toLowerCase() === wanted ? 0 : card.name.includes(' // ') ? 2 : 1)
-  return (data.data || [])
-    .filter(card => imageOf(card))
-    .sort((a, b) => rank(a) - rank(b))
-    .slice(0, 40)
-    .map(card => ({
-      id: card.id,
-      name: card.name,
-      image: imageOf(card),
-      pt: card.power != null ? `${card.power}/${card.toughness}` : null,
-      typeLine: card.type_line,
-      text: card.oracle_text || ''
-    }))
-}
+// "Spielmarke erschaffen": the usual tokens as pictures right away, every token Scryfall knows by
+// its German or English name (lib/table/tokens.js), or a token of your own without a picture.
 
 export default function TokenPicker({ onCreate, onClose }) {
   const [term, setTerm] = useState('')
   const [results, setResults] = useState([])
-  const [state, setState] = useState('idle') // idle | loading | error
+  const [state, setState] = useState('loading') // idle | loading | error
   const [error, setError] = useState('')
   const [chosen, setChosen] = useState(null)
   const [count, setCount] = useState(1)
   const [own, setOwn] = useState({ name: '', pt: '' })
   const requestRef = useRef(0)
 
-  const run = async (value, exact = false) => {
-    const query = value.trim()
-    if (query.length < 2) return
-    const request = ++requestRef.current
-    setState('loading')
-    setChosen(null)
-    try {
-      const found = await searchTokens(query, exact)
-      if (request !== requestRef.current) return
-      setResults(found)
-      setState('idle')
-    } catch (err) {
-      if (request !== requestRef.current) return
-      setError(err.message)
-      setState('error')
-    }
-  }
-
-  // Typing searches after a short pause (Scryfall asks for few, spaced requests).
-  const quickTerm = useRef(null)
+  // Nothing typed: the usual ones. Typing searches after a short pause (Scryfall asks for few,
+  // spaced requests).
+  const typed = term.trim().length >= 2
   useEffect(() => {
-    if (term.trim().length < 2 || term === quickTerm.current) return undefined
-    const timer = setTimeout(() => run(term), 450)
+    const request = ++requestRef.current
+    const load = (promise) => promise
+      .then(found => { if (request === requestRef.current) { setResults(found); setState('idle') } })
+      .catch(err => { if (request === requestRef.current) { setResults([]); setError(err.message); setState('error') } })
+    setChosen(null)
+    setState('loading')
+    if (!typed) { load(commonTokens()); return undefined }
+    const timer = setTimeout(() => load(searchTokens(term)), 450)
     return () => clearTimeout(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [term])
+  }, [term, typed])
 
   const box = useDialog(onClose)
 
-  const create = (template) => { onCreate(template, count); onClose() }
+  const create = ({ label, ...template }) => { onCreate(template, count); onClose() }
 
   return (
     <div className="fixed inset-0 z-[115] flex items-center justify-center p-3" style={{ background: 'rgba(8,8,10,0.85)' }} onClick={onClose}>
@@ -96,28 +52,21 @@ export default function TokenPicker({ onCreate, onClose }) {
         </div>
 
         <div className="px-4 pt-3 space-y-3">
-          <div className="flex flex-wrap gap-1.5">
-            {QUICK.map(([english, german]) => (
-              <button key={english} type="button" onClick={() => { quickTerm.current = english; setTerm(english); run(english, true) }} className="btn-secondary text-xs px-2.5 min-h-[34px]" title={english}>
-                {german}
-              </button>
-            ))}
-          </div>
           <input
             value={term}
             onChange={(e) => setTerm(e.target.value)}
-            placeholder="Spielmarke suchen – englischer Name, z. B. Soldier, Thopter, Treasure"
+            placeholder="Alle Spielmarken durchsuchen, z. B. Schlange oder Snake"
             className="w-full text-fg rounded-xl p-2.5 text-sm min-h-[44px]"
             data-autofocus
             aria-label="Spielmarke suchen"
           />
         </div>
 
-        <div className="overflow-y-auto px-4 py-3 flex-1 min-h-[160px]">
-          {state === 'loading' && <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Suche bei Scryfall …</p>}
+        <div className="overflow-y-auto px-4 py-3 flex-1 min-h-[min(420px,50vh)]">
+          {state === 'loading' && !results.length && <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Lädt …</p>}
           {state === 'error' && <p className="text-sm" style={{ color: 'var(--r)' }}>{error}</p>}
-          {state === 'idle' && term.trim().length >= 2 && results.length === 0 && (
-            <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Keine Spielmarke mit diesem Namen gefunden. Englische Namen verwenden – oder unten eine eigene anlegen.</p>
+          {state === 'idle' && results.length === 0 && (
+            <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Keine Spielmarke mit diesem Namen gefunden. Versuch den englischen Namen oder leg unten eine eigene an.</p>
           )}
           <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>
             {results.map(token => {
@@ -133,7 +82,7 @@ export default function TokenPicker({ onCreate, onClose }) {
                   aria-pressed={on}
                 >
                   <img src={token.image} alt={token.name} className="w-full block" style={{ borderRadius: 6, outline: on ? '3px solid var(--gold)' : 'none', outlineOffset: 2 }} loading="lazy" />
-                  <span className="block text-xs mt-1 leading-tight" style={{ color: 'var(--color-text-secondary)' }}>{token.name}{token.pt ? ` ${token.pt}` : ''}</span>
+                  <span className="block text-xs mt-1 leading-tight" style={{ color: 'var(--color-text-secondary)' }}>{token.label}{token.pt ? ` ${token.pt}` : ''}</span>
                 </button>
               )
             })}
@@ -146,7 +95,7 @@ export default function TokenPicker({ onCreate, onClose }) {
             <input type="number" min={1} max={50} value={count} onChange={(e) => setCount(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} className="w-20 text-fg rounded-xl p-2 text-sm min-h-[40px] tabular-nums" />
           </label>
           <button type="button" onClick={() => chosen && create(chosen)} disabled={!chosen} className="btn-primary text-sm px-5 min-h-[44px]">
-            {chosen ? `${count}× ${chosen.name} erschaffen` : 'Spielmarke wählen'}
+            {chosen ? `${count}× ${chosen.label} erschaffen` : 'Spielmarke wählen'}
           </button>
           <details className="basis-full">
             <summary className="cursor-pointer text-xs" style={{ color: 'var(--color-text-muted)' }}>Eigene Spielmarke ohne Bild</summary>

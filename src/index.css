@@ -325,8 +325,8 @@ main:has(> .table-room) {
   min-height: 540px;
   padding: 8px;
 }
-/* A low window (small laptop): the table needs the height more than the menu ("Tisch verlassen" leads back). */
-@media (min-width: 1024px) and (max-height: 760px) {
+/* The table needs the height more than the menu; "Mehr" at the table leads back and holds light/dark. */
+@media (min-width: 1024px) {
   html:has(.table-room) { --nav-h: 0px; }
   html:has(.table-room) .site-header { display: none; }
 }

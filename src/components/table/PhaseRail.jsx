@@ -7,8 +7,9 @@ import ManualStepsToggle from './ManualStepsToggle'
 // step to jump there and has "Weiter" / "Zug abgeben" at the foot; every player at the table
 // chooses at the bottom whether their turns run on by themselves up to main phase 1.
 // `steps`: this turn's steps (with additional combat / main phases); `extraTurn`: this is an extra turn.
-// `start`: { label, onClick, primary } while the game is being set up.
-export default function PhaseRail({ setup, start, round, activeSeat, step, steps, extraTurn = false, canControl, onJump, advanceLabel, onAdvance, onPass, manual, onToggleManual }) {
+// `start`: { label, onClick, primary } while the game is being set up. `place`: what stands before the
+// round ("Probetisch"), `order`: the button for the turn order, `notes`: what else matters right now.
+export default function PhaseRail({ setup, start, place, round, order, notes = [], activeSeat, isYou = false, step, steps, extraTurn = false, canControl, onJump, advanceLabel, onAdvance, onPass, manual, onToggleManual }) {
   const list = (steps?.length ? steps : TURN_STEPS.map(s => s.key)).map(key => ({ key, label: stepLabel(steps, key) }))
   const current = Math.max(0, list.findIndex(s => s.key === step))
   // Additional phases make the list longer, never the table: the rows move closer together.
@@ -18,15 +19,18 @@ export default function PhaseRail({ setup, start, round, activeSeat, step, steps
   return (
     <nav
       aria-label="Zugablauf"
-      className="flex flex-col overflow-hidden h-full"
+      className="flex flex-col flex-1 min-h-0"
       style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' }}
     >
       {/* Whose turn: their commander, always dark behind white text */}
-      <div className="relative px-3 py-2.5" style={{ background: '#1d1f24', color: '#fff' }}>
-        {art && <img src={art} alt="" className="absolute inset-0 w-full h-full object-cover" style={{ opacity: 0.35 }} />}
+      <div className="relative px-3 py-2.5 flex-shrink-0" style={{ background: '#1d1f24', color: '#fff', borderRadius: 'var(--radius-md) var(--radius-md) 0 0' }}>
+        {art && <img src={art} alt="" className="absolute inset-0 w-full h-full object-cover" style={{ opacity: 0.35, borderRadius: 'inherit' }} />}
+        <div className="absolute right-1 top-1 z-10">{order}</div>
         <div className="relative">
-          <div className="text-[11px]" style={{ color: 'rgba(255,255,255,0.7)' }}>{setup ? 'Vorbereitung' : `Runde ${round}${extraTurn ? ' · Extra-Zug' : ''}`}</div>
-          <div className="text-sm font-bold leading-tight break-words">{setup ? 'Starthände' : activeSeat?.name || '–'}</div>
+          <div className="text-xs pr-3.5" style={{ color: 'rgba(255,255,255,0.78)' }}>{place}{setup ? 'Vorbereitung' : <>Runde&nbsp;<span className="tabular-nums">{round}</span></>}</div>
+          <div className="text-sm font-bold leading-tight break-words">{setup ? 'Starthände prüfen' : isYou ? 'Du bist am Zug' : `${activeSeat?.name || '–'} ist am Zug`}</div>
+          {extraTurn && !setup && <div className="text-xs mt-0.5" style={{ color: '#f2cc60' }}>Extra-Zug</div>}
+          {notes.map(note => <div key={note} className="text-xs leading-snug mt-0.5" style={{ color: '#f2cc60' }}>{note}</div>)}
         </div>
       </div>
 
@@ -93,7 +97,7 @@ export default function PhaseRail({ setup, start, round, activeSeat, step, steps
       {!setup && canControl && (
         <div className="flex flex-col gap-2 p-2" style={{ borderTop: '1px solid var(--color-border)' }}>
           {onPass && <button type="button" onClick={onPass} className="btn-secondary text-xs min-h-[36px] px-2">Zug abgeben</button>}
-          <button type="button" onClick={onAdvance} className="btn-primary text-sm min-h-[52px] px-2 leading-tight">{advanceLabel}</button>
+          <button type="button" onClick={onAdvance} className="btn-primary text-sm min-h-[52px] px-2 leading-tight" title="Auch mit der Leertaste">{advanceLabel}</button>
         </div>
       )}
     </nav>

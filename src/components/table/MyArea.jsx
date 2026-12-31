@@ -272,7 +272,7 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
       style={{ background: 'var(--color-surface)', border: `${isActive ? 2 : 1}px solid ${isActive ? 'var(--gold)' : 'var(--color-border)'}`, borderRadius: 'var(--radius-md)' }}
       aria-label={label ? `Board von ${label}` : 'Dein Board'}
     >
-      <BoardHeader seat={seat} seats={seats} player={player} isMe isMonarch={isMonarch} online dispatch={dispatch} onDetails={onDetails} dense={narrow} />
+      <BoardHeader seat={seat} seats={seats} player={player} isMe isMonarch={isMonarch} dispatch={dispatch} onDetails={onDetails} dense={narrow} />
 
       {phase === 'setup' ? (
         <SetupPanel
@@ -346,17 +346,17 @@ export default function MyArea({ seat, seats, player, board, act, isActive, isMo
         <div className="flex-1 min-w-0">
           {narrow && phase !== 'setup' && <div className="flex gap-2 mb-1.5">{actions}</div>}
           <div className="flex items-center gap-3 text-xs h-5 mb-1 whitespace-nowrap" style={{ color: 'var(--color-text-secondary)' }}>
-            <span>{label ? `Hand von ${label}` : 'Deine Hand'} <strong className="tabular-nums" style={{ color: 'var(--color-text)' }}>{board.hand.length}</strong></span>
+            <span className="min-w-0 truncate" style={{ flexShrink: 4 }}>{label ? `Hand von ${label}` : 'Deine Hand'} <strong className="tabular-nums" style={{ color: 'var(--color-text)' }}>{board.hand.length}</strong></span>
             {isActive && phase === 'playing' && board.hand.length > 7 && (
-              <span className="font-semibold" style={{ color: 'var(--gold)' }}>Am Zugende auf 7 abwerfen</span>
+              <span className="min-w-0 truncate font-semibold" style={{ color: 'var(--gold)' }} title="Am Ende deines Zugs auf sieben Karten abwerfen">Auf 7 abwerfen</span>
             )}
             {revealedCards.length > 0 ? (
               <>
                 <span className="min-w-0 truncate" style={{ color: 'var(--gold)' }} title={revealedCards.map(card => card.name).join(', ')}>Alle sehen: {revealedCards.map(card => card.name).join(', ')}</span>
-                <button type="button" onClick={() => act({ type: 'hideRevealed' })} className="ml-auto underline">Wieder verdecken</button>
+                <button type="button" onClick={() => act({ type: 'hideRevealed' })} className="ml-auto flex-shrink-0 underline">Wieder verdecken</button>
               </>
             ) : board.hand.length > 0 && (
-              <button type="button" onClick={askShowHand} className="ml-auto underline">Hand zeigen</button>
+              <button type="button" onClick={askShowHand} className="ml-auto flex-shrink-0 underline">Hand zeigen</button>
             )}
           </div>
           <HandRow

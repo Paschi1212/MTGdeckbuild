@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { getStyle, subscribeAppearance } from '../lib/appearance'
-import { getBackdrop, lightBase, lightHover, subscribeBackdrop } from '../lib/backdrop'
+import { getBackdrop, setLight, subscribeBackdrop } from '../lib/backdrop'
 
 /** The chosen style ('lands' | 'standard' | 'tavern' | 'modern'), live. */
 export const useStyle = () => useSyncExternalStore(subscribeAppearance, getStyle)
@@ -8,10 +8,10 @@ export const useStyle = () => useSyncExternalStore(subscribeAppearance, getStyle
 export const useBackdrop = () => useSyncExternalStore(subscribeBackdrop, getBackdrop)
 
 /** While this page is open, the background takes the light of its deck. `off`: the page around does it. */
-export function useDeckLight(art, colors, off = false) {
+export function useDeckLight(art, off = false) {
   useEffect(() => {
     if (off) return undefined
-    lightBase(art || colors ? { art, colors: colors || '' } : null)
-    return () => { lightBase(null); lightHover(null) }
-  }, [art, colors, off])
+    setLight(art)
+    return () => setLight(null)
+  }, [art, off])
 }

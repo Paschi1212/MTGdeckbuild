@@ -179,6 +179,19 @@
 .table-menu-group.is-first { margin: 0; border: 0; }
 .table-pile { font-size: 12.5px; line-height: 16px; }
 
+/* Under the phases on the left; menus open beside it */
+.rail-tools { position: relative; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.rail-tools > span { width: 100%; font-size: 12.5px; }
+.rail-tools label:has(select) { flex-wrap: wrap; gap: 3px; width: 100%; }
+.rail-tools select { width: 100%; max-width: none; min-height: 34px; }
+.rail-tools > :is(button, div:not(.table-more)) { flex: 1 1 auto; }
+.rail-tools > :is(button, div:not(.table-more), span) > button, .rail-tools > button { width: 100%; min-height: 36px; padding-inline: 6px; font-size: 13px; }
+.rail-tools > button { width: auto; }
+.rail-tools .table-more { left: calc(100% + 8px); right: auto; top: auto; bottom: 0; }
+.rail-tools .table-pop { position: fixed; left: 174px; right: auto; top: auto; bottom: 8px; }
+.rail-tools .table-more .table-pop { left: 432px; }
+.board-head .stones { --s: 17px; gap: 3px; }
+
 /* Decks to pick from */
 .pick-list { max-height: 330px; overflow-y: auto; margin: 0 0 16px; border-block: 1px solid var(--color-border); }
 .pick-list h4 { margin: 12px 0 2px; font-size: 14px; font-weight: 600; color: var(--color-text-muted); }
@@ -402,9 +415,9 @@
 :is(.deck-cards, .card-grid) p { margin: 5px 0 0; font-size: 13px; color: var(--color-text-muted); }
 .deck-cards p b { color: var(--warn); }
 .deck-card { position: relative; display: block; width: 100%; aspect-ratio: 488 / 680; overflow: hidden; border-radius: 4.75% / 3.4%; background: var(--color-surface); box-shadow: 0 0 0 1px var(--color-border); transition: transform 0.35s var(--ease-out), box-shadow 0.25s; }
-.deck-card:is(:hover, :focus-visible) { transform: perspective(700px) translateY(-4px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); box-shadow: 0 0 0 1px var(--color-accent), 0 12px 18px -8px #000a; }
+.deck-card:is(:hover, :focus-visible) { transform: translateY(-4px); box-shadow: 0 0 0 1px var(--color-accent), 0 12px 18px -8px #000a; }
 /* A card held to the light: the shine sits where the pointer is. */
-:is(.deck-card, .tile-art)::after { content: ''; position: absolute; inset: 0; --lx: inherit; --ly: inherit; opacity: 0; background: radial-gradient(240px circle at var(--lx) var(--ly), #fff3d673, #fff3d61f 45%, #fff3d600 75%); mix-blend-mode: overlay; pointer-events: none; transition: opacity 0.35s; }
+:is(.deck-card, .tile-art)::after { content: ''; position: absolute; inset: 0; --lx: inherit; --ly: inherit; opacity: 0; background: radial-gradient(240px circle at var(--lx) var(--ly), #fff3d652, #fff3d614 45%, #fff3d600 75%); mix-blend-mode: overlay; pointer-events: none; transition: opacity 0.35s; }
 .deck-card:hover::after, .deck-tile > a:hover .tile-art::after { opacity: 1; }
 .deck-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .deck-card > span { display: block; padding: 10px 8px; font-size: 13px; line-height: 1.3; color: var(--color-text-secondary); }

@@ -32,13 +32,14 @@ import { findCard, transferCard } from '../lib/table/board'
 import { isLand } from '../lib/table/combat'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useDialog } from '../hooks/useDialog'
+import { useTheme } from '../hooks/useTheme'
 import { useDeckLeaders } from '../hooks/useDeckLeaders'
 import DeckLeader from '../components/DeckLeader'
 
 // Where a turn runs on by itself (see GameView): untap → upkeep → draw → main phase 1.
 const AUTO_NEXT_STEP = { untap: 'upkeep', upkeep: 'draw', draw: 'main1' }
 const STEP_PAUSE_MS = 700
-// "Manuell": stop at every step — this player's choice on this device.
+// "An jeder Phase halten" — this player's choice on this device.
 const MANUAL_STEPS_KEY = 'mtg_table_manual_steps'
 
 // /spieltisch/:lobbyId — the lobby until the host starts, then the game for everyone.
@@ -366,6 +367,7 @@ function GameView({ lobbyId, me }) {
   const wide = useMediaQuery('(min-width: 1024px)')
   const roomy = useMediaQuery('(min-width: 1280px)')
   const [otherId, setOtherId] = useState(null) // the board shown on a narrow screen
+  const { theme, toggle: toggleTheme } = useTheme()
   const [showTools, setShowTools] = useState(false)
   const toolsRef = useRef(null)
   useEffect(() => {
@@ -523,6 +525,19 @@ function GameView({ lobbyId, me }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // Space: the main button ("Weiter: …"). On a focused button or card it does what it says there.
+  const advanceRef = useRef(null)
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key !== ' ' || event.repeat || event.ctrlKey || event.altKey || event.metaKey || !advanceRef.current) return
+      if (event.target.closest?.('button, a, summary, input, textarea, select, [role="button"], [data-card]') || document.querySelector('[aria-modal="true"], [role="menu"], [role="dialog"]')) return
+      event.preventDefault()
+      advanceRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   useEffect(() => {
     const timer = setTimeout(() => setWaitedLong(true), 8000)
     return () => clearTimeout(timer)
@@ -633,6 +648,7 @@ function GameView({ lobbyId, me }) {
     if (!upcoming) endTurn()
     else seatDispatch('step', { step: upcoming, turnKey: turn.key })
   }
+  advanceRef.current = myTurn && (mySeat || practice) ? advance : null
   const advanceLabel = upcoming ? `Weiter: ${stepLabel(turn.steps, upcoming)}` : 'Zug abgeben'
   const jumpTo = (step) => seatDispatch('step', { step, turnKey: turn.key })
   const allKept = seats.every(seat => state.players[seat.playerId]?.kept)
@@ -722,57 +738,60 @@ function GameView({ lobbyId, me }) {
     </>
   )
 
+  const order = !setup && <TurnOrderButton order={state.order} nameOf={nameOf} onSave={(next) => seatDispatch('order', { order: next })} />
+  const place = solo ? 'Live Tester, ' : practice ? 'Probetisch, ' : state.mode !== 'standard' ? `${modeLabel(state.mode)}, ` : ''
+  const menu = (
+    <div className={`table-more ${wide ? 'is-list' : ''}`}>
+      {!wide && often}
+      {!wide && !setup && (
+        <div className="basis-full">
+          <PhaseBar step={turn.step} steps={turn.steps} canControl={myTurn} onJump={jumpTo} manual={manualSteps} onToggleManual={mySeat || practice ? toggleManualSteps : null} />
+        </div>
+      )}
+      {!wide && myTurn && upcoming && <button type="button" onClick={() => { setShowTools(false); endTurn() }} className={tool}>Zug abgeben</button>}
+      {!setup && !myTurn && mySeat && (
+        // For when the active player stepped away and forgot.
+        <button type="button" onClick={() => window.confirm(`Den Zug von ${active?.name} für alle beenden?`) && passTurn()} className={tool}>Zug von {active?.name} beenden</button>
+      )}
+      {!state.timer && timer}
+      {!state.extraTurns?.length && extra}
+      <button type="button" onClick={toggleTheme} className={tool}>{theme === 'dark' ? 'Hell anzeigen' : 'Dunkel anzeigen'}</button>
+      <button type="button" onClick={() => { setShowTools(false); setFocus(v => !v) }} className={tool} aria-pressed={focus} title={focus ? 'Vollbild beenden (Esc)' : 'Der Tisch über den ganzen Bildschirm'}>
+        {focus ? 'Vollbild beenden' : 'Vollbild'}
+      </button>
+      <button type="button" onClick={leaveTable} className={tool}>{solo ? 'Live Tester schließen' : 'Tisch verlassen'}</button>
+    </div>
+  )
+
   return (
     <div className="table-room flex flex-col gap-2">
+      {/* From 1024 px the rail on the left carries the turn and these tools: the boards get the height. */}
+      {!wide && (
       <div
         className="relative z-40 flex items-center gap-x-4 gap-y-1 px-3 py-1.5 flex-shrink-0"
         style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' }}
       >
         <div className="min-w-0 flex-1">
           <div className={`text-xs ${setup ? 'truncate' : 'whitespace-nowrap'}`} style={{ color: 'var(--color-text-muted)' }}>
-            {solo ? 'Live Tester, ' : practice ? 'Probetisch, ' : state.mode !== 'standard' ? `${modeLabel(state.mode)}, ` : ''}
-            {setup ? 'Vorbereitung' : <>Runde <span className="tabular-nums">{state.turn.round}</span><TurnOrderButton order={state.order} nameOf={nameOf} onSave={(order) => seatDispatch('order', { order })} /></>}
+            {place}
+            {setup ? 'Vorbereitung' : <>Runde <span className="tabular-nums">{state.turn.round}</span>{order}</>}
             {!practice && !mySeat && ', du schaust zu'}
             {status !== 'SUBSCRIBED' && ', Verbindung wird hergestellt …'}
           </div>
           <div className="font-bold text-fg truncate leading-snug">
             {outcome ? <span style={{ color: 'var(--gold)' }}>{outcome.text}</span>
               : setup ? 'Starthände prüfen'
-                : <>{active?.playerId === me.playerId && !practice ? 'Du bist am Zug' : `${active?.name} ist am Zug`}{turn.extra && <span style={{ color: 'var(--gold)' }}> (Extra-Zug)</span>}{!wide && <span className="font-normal">, {stepLabel(turn.steps, turn.step)}</span>}</>}
+                : <>{active?.playerId === me.playerId && !practice ? 'Du bist am Zug' : `${active?.name} ist am Zug`}{turn.extra && <span style={{ color: 'var(--gold)' }}> (Extra-Zug)</span>}<span className="font-normal">, {stepLabel(turn.steps, turn.step)}</span></>}
             {!setup && nextExtra && <span className="text-xs font-normal ml-2" style={{ color: 'var(--gold)' }}>danach Extra-Zug: {nameOf(nextExtra.target)}</span>}
           </div>
         </div>
-        {/* From 1024 px the main button sits at the foot of the phase rail */}
-        {main && !wide && <button type="button" onClick={main.onClick} className={`${main.primary ? 'btn-primary' : 'btn-secondary'} text-sm px-3 min-h-[44px] whitespace-nowrap`}>{main.label}</button>}
+        {main && <button type="button" onClick={main.onClick} className={`${main.primary ? 'btn-primary' : 'btn-secondary'} text-sm px-3 min-h-[44px] whitespace-nowrap`}>{main.label}</button>}
         <div ref={toolsRef} className="flex-shrink-0">
-          {/* On a wide screen what is needed all the time stands in the bar; the rest is behind "Mehr". */}
-          <div className="flex items-center gap-2">
-            {roomy && often}
-            <button type="button" onClick={() => setShowTools(v => !v)} aria-expanded={showTools} className={`${tool} ${roomy ? '' : 'min-h-[44px]'}`}>Mehr{!showTools && !roomy && state.extraTurns?.length ? ` (${state.extraTurns.length})` : ''}</button>
-          </div>
-          {showTools && (
-            <div className={`table-more ${roomy ? 'is-list' : ''}`}>
-              {!roomy && often}
-              {!wide && !setup && (
-                <div className="basis-full">
-                  <PhaseBar step={turn.step} steps={turn.steps} canControl={myTurn} onJump={jumpTo} manual={manualSteps} onToggleManual={mySeat || practice ? toggleManualSteps : null} />
-                </div>
-              )}
-              {!wide && myTurn && upcoming && <button type="button" onClick={() => { setShowTools(false); endTurn() }} className={tool}>Zug abgeben</button>}
-              {!setup && !myTurn && mySeat && (
-                // For when the active player stepped away and forgot.
-                <button type="button" onClick={() => window.confirm(`Den Zug von ${active?.name} für alle beenden?`) && passTurn()} className={tool}>Zug von {active?.name} beenden</button>
-              )}
-              {!state.timer && timer}
-              {!state.extraTurns?.length && extra}
-              <button type="button" onClick={() => { setShowTools(false); setFocus(v => !v) }} className={tool} aria-pressed={focus} title={focus ? 'Vollbild beenden (Esc)' : 'Nur der Tisch, ohne Menü der Seite'}>
-                {focus ? 'Vollbild beenden' : 'Vollbild'}
-              </button>
-              <button type="button" onClick={leaveTable} className={tool}>{solo ? 'Live Tester schließen' : 'Tisch verlassen'}</button>
-            </div>
-          )}
+          <button type="button" onClick={() => setShowTools(v => !v)} aria-expanded={showTools} className={`${tool} min-h-[44px]`}>Mehr{!showTools && state.extraTurns?.length ? ` (${state.extraTurns.length})` : ''}</button>
+          {showTools && menu}
         </div>
       </div>
+      )}
 
       {treacheryMode && (
         <IdentitiesWindow open={showIdentities} onClose={() => setShowIdentities(false)}>
@@ -812,11 +831,20 @@ function GameView({ lobbyId, me }) {
 
       <div className="flex-1 min-h-0 flex gap-2">
         {wide && (
-          <div className="w-[148px] flex-shrink-0">
+          <div className="relative z-30 w-[156px] flex-shrink-0 flex flex-col gap-2 min-h-0">
             <PhaseRail
               setup={setup}
               start={canSetUp ? start : null}
+              place={place}
               round={turn.round}
+              order={order}
+              notes={[
+                outcome?.text,
+                !setup && nextExtra && `Danach Extra-Zug: ${nameOf(nextExtra.target)}`,
+                !practice && !mySeat && 'Du schaust zu',
+                status !== 'SUBSCRIBED' && 'Verbindung wird hergestellt …'
+              ].filter(Boolean)}
+              isYou={active?.playerId === me.playerId && !practice}
               activeSeat={active}
               step={turn.step}
               steps={turn.steps}
@@ -829,6 +857,11 @@ function GameView({ lobbyId, me }) {
               manual={manualSteps}
               onToggleManual={mySeat || practice ? toggleManualSteps : null}
             />
+            <div ref={toolsRef} className="rail-tools">
+              {often}
+              <button type="button" onClick={() => setShowTools(v => !v)} aria-expanded={showTools} className={tool}>Mehr</button>
+              {showTools && menu}
+            </div>
           </div>
         )}
         <div className="game-table flex-1 flex flex-col gap-2 min-w-0" data-table={tableLook === 'standard' ? undefined : tableLook}>
@@ -855,7 +888,7 @@ function GameView({ lobbyId, me }) {
                   snapshot={publicBoards[seat.playerId]}
                   isActive={seat.playerId === active?.playerId}
                   isMonarch={state.monarch === seat.playerId}
-                  online={onlineIds.has(seat.playerId)}
+                  online={practice ? undefined : onlineIds.has(seat.playerId)}
                   dispatch={seatDispatch}
                   onDetails={() => setDetailsFor(seat.playerId)}
                   onHover={onHover}
@@ -901,7 +934,7 @@ function GameView({ lobbyId, me }) {
           )}
         </div>
         {showLog && (
-          <div className={roomy ? 'w-[272px] flex-shrink-0 min-h-0 flex flex-col' : 'absolute right-0 top-[62px] bottom-0 z-30 w-[min(320px,100%)] flex flex-col'} style={roomy ? undefined : { boxShadow: 'var(--shadow-lg)' }}>
+          <div className={roomy ? 'w-[272px] flex-shrink-0 min-h-0 flex flex-col' : `absolute right-0 bottom-0 z-30 w-[min(320px,100%)] flex flex-col ${wide ? 'top-0' : 'top-[62px]'}`} style={roomy ? undefined : { boxShadow: 'var(--shadow-lg)' }}>
             <GameLog log={state.log} seats={seats} />
           </div>
         )}
@@ -940,7 +973,7 @@ function GameView({ lobbyId, me }) {
             snapshot: publicBoards[seat.playerId],
             isActive: seat.playerId === active?.playerId,
             isMonarch: state.monarch === seat.playerId,
-            online: onlineIds.has(seat.playerId),
+            online: practice ? undefined : onlineIds.has(seat.playerId),
             dispatch: seatDispatch,
             onDetails: () => setDetailsFor(seat.playerId),
             onHover,

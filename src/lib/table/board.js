@@ -24,7 +24,8 @@ const clamp = (value, max) => Math.max(0, Math.min(max, value))
  * screen stands for (`read`). Edges stay edges in every shape.
  */
 export function fieldLayout(width, height) {
-  const byHeight = Math.max(height * 0.3, Math.min(84, height * 0.42))
+  // Up to three rows: the lower one may cover the foot of the upper one, never its name and picture.
+  const byHeight = Math.max(height * 0.3, Math.min(130, height * 0.36), Math.min(84, height * 0.42))
   const cardH = Math.round(Math.max(24, Math.min(byHeight, Math.max(46, width * 0.11) * 1.4, 190)))
   const cardW = cardH / 1.4
   const freeX = Math.max(1, width - cardW)

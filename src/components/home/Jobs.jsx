@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom'
 import CommanderSearchInput from '../CommanderSearchInput'
 import { COLORS, COLOR_NAMES, StoneButton } from '../LandStone'
 import CollectionDrop from './CollectionDrop'
-import { lightHover, lights } from '../../lib/backdrop'
 const PlayJob = lazy(() => import('./PlayJob'))
 
 function NewDeck() {
@@ -14,11 +13,7 @@ function NewDeck() {
     sessionStorage.setItem('selectedCommander', name)
     navigate('/strategy', { state: { commander: name } })
   }
-  const toggle = (color) => {
-    const next = COLORS.filter(entry => (entry === color ? !picked.includes(entry) : picked.includes(entry)))
-    setPicked(next)
-    lightHover({ colors: next.join('') || color })
-  }
+  const toggle = (color) => setPicked(COLORS.filter(entry => (entry === color ? !picked.includes(entry) : picked.includes(entry))))
   const chosen = picked.map(color => COLOR_NAMES[color]).join(', ')
   return (
     <section className="job" aria-labelledby="job-new">
@@ -27,7 +22,7 @@ function NewDeck() {
       <div className="pick">
         <div className="stones" role="group" aria-label="Commander nach Farben suchen">
           {COLORS.map(color => (
-            <StoneButton key={color} color={color} pressed={picked.includes(color)} onClick={() => toggle(color)} {...lights([color, ...picked].join(''))} />
+            <StoneButton key={color} color={color} pressed={picked.includes(color)} onClick={() => toggle(color)} />
           ))}
         </div>
         <button

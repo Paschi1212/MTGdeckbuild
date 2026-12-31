@@ -87,7 +87,7 @@ export default function TableTimer({ timer, turnStartedAt, gameStartedAt, canSet
 
       {open && (
         <div
-          className="absolute right-0 top-full mt-2 z-[60] w-64 max-xl:fixed max-xl:left-auto max-xl:right-2 max-xl:top-auto max-xl:bottom-2 p-3 space-y-3"
+          className="table-pop absolute right-0 top-full mt-2 z-[60] w-64 max-xl:fixed max-xl:left-auto max-xl:right-2 max-xl:top-auto max-xl:bottom-2 p-3 space-y-3"
           style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', boxShadow: '0 16px 40px rgba(0,0,0,0.45)' }}
         >
           <div>

@@ -1,10 +1,11 @@
-import ManaCost from '../ManaCost'
+import { Stones } from '../LandStone'
 import Icon from '../Icon'
 import { artCrop } from '../../lib/table/decks'
 import { PLAYER_COUNTERS, COMMANDER_DAMAGE_LETHAL, lethalReason } from '../../lib/table/game'
 
 // The strip on top of every board: who sits there (commander art), life with quick ±, the
-// counters and commander damage that matter right now. Everything else: "Details".
+// counters and commander damage that matter right now. Everything else (also who becomes the
+// monarch): "Details". `online` is only given in a game over the internet.
 // Always dark (art behind it), so the white text reads in both color schemes.
 
 function LifeButton({ label, onClick, title }) {
@@ -46,15 +47,15 @@ export default function BoardHeader({ seat, seats, player, isMe, isMonarch, onli
   const life = (delta) => dispatch('life', { target: seat.playerId, delta })
 
   return (
-    <div className="relative flex items-center gap-2 px-3 py-1.5 overflow-hidden flex-shrink-0" style={{ background: '#1d1f24', color: '#fff', opacity: player.out ? 0.6 : 1 }}>
+    <div className="board-head relative flex items-center gap-2 px-3 py-1.5 overflow-hidden flex-shrink-0" style={{ background: '#1d1f24', color: '#fff', opacity: player.out ? 0.6 : 1 }}>
       {art && <img src={art} alt="" className="absolute inset-0 w-full h-full object-cover" style={{ opacity: 0.38, objectPosition: 'center 30%' }} />}
       <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg, rgba(20,21,25,0.92) 0%, rgba(20,21,25,0.55) 100%)' }} />
 
       <div className="relative min-w-0 flex-1">
         <div className="flex items-center gap-1.5 font-bold leading-tight">
-          <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: online ? '#3fb950' : 'rgba(255,255,255,0.35)' }} title={online ? 'online' : 'nicht verbunden'} />
+          {online !== undefined && <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: online ? '#3fb950' : 'rgba(255,255,255,0.35)' }} title={online ? 'online' : 'nicht verbunden'} />}
           <span className="truncate">{seat.name}{isMe && <span className="font-normal" style={{ color: 'rgba(255,255,255,0.7)' }}> (du)</span>}</span>
-          {!dense && deck.colorIdentity?.length > 0 && <ManaCost cost={deck.colorIdentity.map(c => `{${c}}`).join('')} size={13} />}
+          {deck.colorIdentity?.length > 0 && <Stones colors={deck.colorIdentity.join('')} />}
         </div>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs mt-0.5" style={{ color: 'rgba(255,255,255,0.78)' }}>
           <span className="truncate max-w-[14rem]">{deck.commander || 'ohne Commander'}</span>
@@ -76,23 +77,24 @@ export default function BoardHeader({ seat, seats, player, isMe, isMonarch, onli
         <LifeButton label="−" onClick={() => life(-1)} title={`${seat.name}: 1 Leben weniger`} />
         <span className="w-11 text-center text-2xl leading-none font-bold tabular-nums" style={{ color: player.life <= 0 ? '#ff7b72' : '#fff' }} title="Leben">{player.life}</span>
         <LifeButton label="+" onClick={() => life(1)} title={`${seat.name}: 1 Leben mehr`} />
-        <button
-          type="button"
-          onClick={() => dispatch('monarch', { target: isMonarch ? null : seat.playerId })}
-          className={`life-step w-8 h-8 items-center justify-center ${dense && !isMonarch ? 'hidden' : 'flex'}`}
-          style={{ color: isMonarch ? '#f2cc60' : 'rgba(255,255,255,0.6)', borderRadius: 'var(--radius-sm)' }}
-          aria-label={isMonarch ? `${seat.name} ist Monarch` : `${seat.name} zum Monarchen machen`}
-          title={isMonarch ? 'Monarch – antippen zum Entfernen' : 'Zum Monarchen machen'}
-          aria-pressed={isMonarch}
-        >
-          <Icon name="crown" size={18} />
-        </button>
+        {isMonarch && (
+          <button
+            type="button"
+            onClick={() => dispatch('monarch', { target: null })}
+            className="life-step w-8 h-8 flex items-center justify-center"
+            style={{ color: '#f2cc60', borderRadius: 'var(--radius-sm)' }}
+            aria-label={`${seat.name} ist Monarch, entfernen`}
+            title="Monarch, antippen zum Entfernen"
+          >
+            <Icon name="crown" size={18} />
+          </button>
+        )}
         <button
           type="button"
           onClick={onDetails}
           className="life-step w-8 h-8 flex items-center justify-center"
           style={{ background: 'rgba(255,255,255,0.12)', color: '#fff', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(255,255,255,0.18)' }}
-          title="Details: Leben ±5, Zähler, Commander-Schaden, Steuer"
+          title="Details: Leben ±5, Zähler, Commander-Schaden, Monarch"
           aria-label={`Details zu ${seat.name}`}
         >
           <Icon name="more" size={18} />

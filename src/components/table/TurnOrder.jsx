@@ -49,8 +49,8 @@ export function TurnOrderButton({ order, nameOf, onSave }) {
       <button
         type="button"
         onClick={() => setOpen(v => !v)}
-        className="ml-1 px-1 text-xs leading-none"
-        style={{ color: 'var(--color-text-muted)' }}
+        className="turn-order ml-1 p-1.5 -my-1.5 text-xs leading-none"
+        style={{ color: 'inherit' }}
         title="Zugreihenfolge ändern"
         aria-label="Zugreihenfolge ändern"
         aria-expanded={open}
@@ -59,7 +59,7 @@ export function TurnOrderButton({ order, nameOf, onSave }) {
       </button>
       {open && (
         <div
-          className="absolute left-0 top-full mt-2 z-40 w-72 p-3 space-y-3"
+          className="turn-order-pop absolute left-0 top-full mt-2 z-40 w-72 p-3 space-y-3 font-normal"
           style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', boxShadow: '0 16px 40px rgba(0,0,0,0.45)' }}
         >
           <div className="text-xs font-semibold" style={{ color: 'var(--color-text-muted)' }}>Zugreihenfolge</div>

@@ -48,7 +48,7 @@ function Workbench({ user }) {
   const { decks, leaderOf, colorsOf, ready } = useDeckCovers(listed, ROWS + 1)
   const [current, ...others] = decks
   const colors = colorsOf(current)
-  useDeckLight(current && artCrop(leaderOf(current)?.image), colors)
+  useDeckLight(current && artCrop(leaderOf(current)?.image))
 
   return (
     <>

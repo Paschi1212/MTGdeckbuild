@@ -3,7 +3,7 @@ import ManualStepsToggle from './ManualStepsToggle'
 
 // The steps of the current turn as a row; the current one stands out. The active player can
 // jump to a step by clicking it (e.g. straight to combat); everyone else just sees where the turn is.
-// Next to it each player's "Manuell" switch (on tablet and phone; the rail has it on desktop).
+// Next to it each player's "An jeder Phase halten" switch (on tablet and phone; the rail has it on desktop).
 // `steps`: this turn's steps (with additional combat / main phases).
 export default function PhaseBar({ step, steps, canControl, onJump, manual, onToggleManual }) {
   const list = (steps?.length ? steps : TURN_STEPS.map(s => s.key)).map(key => ({ key, label: stepLabel(steps, key) }))

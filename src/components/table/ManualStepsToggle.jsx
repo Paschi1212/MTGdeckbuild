@@ -1,5 +1,5 @@
-// "Manuell": by default a turn runs on by itself up to main phase 1 (like MTG Arena); with
-// this on, it stops at every step — for upkeep triggers or instants in the draw step.
+// By default a turn runs on by itself up to main phase 1; switched on, it stops at every step — for
+// upkeep triggers or instants in the draw step.
 export default function ManualStepsToggle({ manual, onToggle, className = '' }) {
   return (
     <button
@@ -24,9 +24,9 @@ export default function ManualStepsToggle({ manual, onToggle, className = '' }) 
         />
       </span>
       <span className="leading-tight">
-        Manuell
+        An jeder Phase halten
         <span className="block text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
-          {manual ? 'hält an jeder Phase' : 'automatisch bis Hauptphase 1'}
+          {manual ? 'du klickst jedes Mal weiter' : 'sonst bis Hauptphase 1'}
         </span>
       </span>
     </button>

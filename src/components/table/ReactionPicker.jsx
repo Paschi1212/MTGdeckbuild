@@ -166,7 +166,7 @@ export default function ReactionPicker({ onSend, onMutedChange }) {
         Reaktion
       </button>
       {open && (
-        <div role="dialog" aria-label="Reaktion senden" className="absolute right-0 top-full mt-2 z-[97] max-xl:fixed max-xl:left-auto max-xl:right-2 max-xl:top-auto max-xl:bottom-2 w-[320px] max-w-[calc(100vw-24px)] p-3" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-lg)' }}>
+        <div role="dialog" aria-label="Reaktion senden" className="table-pop absolute right-0 top-full mt-2 z-[97] max-xl:fixed max-xl:left-auto max-xl:right-2 max-xl:top-auto max-xl:bottom-2 w-[320px] max-w-[calc(100vw-24px)] p-3" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-lg)' }}>
           <div role="tablist" className="flex gap-1 mb-3">
             {TABS.map(t => (
               <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className="text-sm font-semibold px-3 min-h-[34px] flex-1" style={{ borderRadius: 'var(--radius-sm)', background: tab === t.key ? 'var(--color-bg)' : 'transparent', color: tab === t.key ? 'var(--color-text)' : 'var(--color-text-muted)', border: `1px solid ${tab === t.key ? 'var(--color-border)' : 'transparent'}` }}>
