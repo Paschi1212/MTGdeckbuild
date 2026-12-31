@@ -15,6 +15,7 @@ import { saveDraftDeck, draftStorageKey } from '../lib/draftDecks'
 import { deckKey, rememberDeck } from '../lib/recentDecks'
 import { guessCommander } from '../lib/guessCommander'
 import { openSoloTable } from '../lib/table/solo'
+import { formatCards, formatEuro } from '../lib/format'
 import { useCardInfo } from '../hooks/useCardInfo'
 
 // Was 150 — far too small to let the AI actually consider "which of my cards would fit" for
@@ -188,6 +189,17 @@ export default function DeckDetailPage() {
                 {strategyByPlayer ? 'Jede Analyse richtet sich danach.' : 'Die nächste Analyse liest ihn neu aus den Karten, außer du legst ihn selbst fest.'}{' '}
                 <button type="button" className="text-link" onClick={() => setActiveTab('analyse')}>In der Analyse ändern</button>
               </p>
+            </details>
+          )}
+          {missingCards.length > 0 && (
+            <details className="plan">
+              <summary>
+                Noch zu kaufen
+                <span>
+                  {formatCards(missingCards.reduce((sum, card) => sum + card.quantity, 0))}, {formatEuro(missingCards.reduce((sum, card) => sum + card.quantity * (card.purchasePrice || 0), 0))}
+                </span>
+              </summary>
+              <p>{missingCards.map(card => (card.quantity > 1 ? `${card.quantity} ${card.name}` : card.name)).join(', ')}</p>
             </details>
           )}
           <DeckCards cards={cards} infoOf={infoOf} ready={ready} />

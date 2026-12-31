@@ -67,7 +67,7 @@ export default function TableTimer({ timer, turnStartedAt, gameStartedAt, canSet
         type="button"
         onClick={canSet ? () => setOpen(v => !v) : undefined}
         disabled={!canSet && !timer}
-        className={timer ? 'px-3 min-h-[40px] text-sm font-bold tabular-nums whitespace-nowrap' : 'btn-secondary text-sm px-3 min-h-[40px] whitespace-nowrap'}
+        className={timer ? 'inline-flex items-center gap-1.5 px-3 min-h-[40px] text-sm font-bold tabular-nums whitespace-nowrap' : 'btn-secondary text-sm px-3 min-h-[40px] whitespace-nowrap'}
         style={timer ? {
           background: over ? 'rgba(220,80,70,0.12)' : 'var(--color-surface)',
           color: over ? 'var(--r)' : short ? 'var(--gold)' : 'var(--color-text)',
@@ -81,7 +81,7 @@ export default function TableTimer({ timer, turnStartedAt, gameStartedAt, canSet
         aria-expanded={open}
       >
         {timer
-          ? <><Icon name="clock" size={15} className="inline-block align-[-2px] mr-1" />{over ? `Zeit um ${clock(left)}` : clock(left)}<span className="font-normal text-xs ml-1" style={{ color: 'var(--color-text-muted)' }}>{timer.mode === 'turn' ? 'Zug' : 'Partie'}</span></>
+          ? <><Icon name="clock" size={15} />{over ? `Zeit um ${clock(left)}` : clock(left)}<span className="font-normal text-xs" style={{ color: 'var(--color-text-muted)' }}>{timer.mode === 'turn' ? 'Zug' : 'Partie'}</span></>
           : 'Timer stellen …'}
       </button>
 
