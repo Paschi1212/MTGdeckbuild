@@ -4,6 +4,7 @@ import { loadCollection } from '../lib/collection'
 import { loadDraftDecks } from '../lib/draftDecks'
 import { listDecks } from '../lib/deckOverview'
 import { artCrop } from '../lib/table/decks'
+import { signIn } from '../lib/signIn'
 import { firstName } from '../lib/table/players'
 import { useDeckLight } from '../hooks/useAppearance'
 import { useDeckCovers } from '../hooks/useDeckCovers'
@@ -19,7 +20,7 @@ function LoginGate() {
       <h1>MTG Deck Builder</h1>
       <p>Bau Commander-Decks aus den Karten, die du wirklich besitzt, und spiel sie mit Freunden am Tisch.</p>
       <div className="acts">
-        <button type="button" className="btn-primary" onClick={() => { window.location.href = '/.netlify/functions/google-auth?action=login' }}>Mit Google anmelden</button>
+        <button type="button" className="btn-primary" onClick={signIn}>Mit Google anmelden</button>
       </div>
       <p className="welcome-note"><Link className="text-link" to="/privacy">Datenschutzerklärung</Link></p>
     </section>

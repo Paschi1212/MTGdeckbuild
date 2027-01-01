@@ -26,6 +26,7 @@ const CardFitPage = lazy(() => import('./pages/CardFitPage'))
 const DraftPage = lazy(() => import('./pages/DraftPage'))
 const DraftHubPage = lazy(() => import('./pages/DraftHubPage'))
 import { pullFromCloud, scheduleCloudPush, checkForRemoteChanges } from './lib/cloudSync'
+import { goBack } from './lib/signIn'
 import { checkBridge } from './lib/aiMode'
 import { flushBrainOutbox } from './lib/brain'
 
@@ -102,6 +103,7 @@ function App() {
         // leaving it empty until some unrelated edit triggers a push. (Not on every load —
         // that would count as a change and tell the other devices to reload.)
         if (pulled.ok && pulled.empty) scheduleCloudPush()
+        if (goBack()) return
         setUser(data.user)
       }
     } catch (error) {

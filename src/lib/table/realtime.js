@@ -12,11 +12,11 @@ const SUPABASE_KEY = 'sb_publishable_eg_SZBbH21quzoyTaYH61A_wykQQ-lI'
 
 let client = null
 
-function tableClient() {
+function tableClient(background = false) {
   if (!client) {
     client = createClient(SUPABASE_URL, SUPABASE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      realtime: { params: { eventsPerSecond: 20 } }
+      realtime: { params: { eventsPerSecond: 20 }, ...(background && typeof Worker !== 'undefined' ? { worker: true } : {}) }
     })
   }
   return client
@@ -24,10 +24,11 @@ function tableClient() {
 
 /**
  * Joins a live channel. `presence`: what this browser announces (null = only listen).
+ * `background`: keep the connection alive in a hidden tab too (the first channel of a page decides).
  * Returns { send(event, payload), track(presence), leave() }.
  */
-export function joinChannel(name, { playerId, presence = null, onPresence, onBroadcast, onStatus }) {
-  const channel = tableClient().channel(`mtgtable:${name}`, {
+export function joinChannel(name, { playerId, presence = null, onPresence, onBroadcast, onStatus, background = false }) {
+  const channel = tableClient(background).channel(`mtgtable:${name}`, {
     config: { presence: { key: playerId || 'anon' }, broadcast: { self: false } }
   })
 

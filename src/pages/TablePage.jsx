@@ -80,6 +80,14 @@ export default function TablePage({ user }) {
         <section className="panel" aria-labelledby="play-friends">
           <h2 id="play-friends">Mit Freunden</h2>
           <p>Jeder bringt sein Deck mit. Leben, Zähler und Karten seht ihr alle live, die Regeln wendet ihr selbst an.</p>
+          <ul className="way-list">
+            <li>
+              <a href="/regeltisch/index.html?online">
+                <span><strong>Mit automatischen Regeln</strong>In der MTG Commander Arena online spielen, Einladung per Link.</span>
+                <Icon name="arrow" />
+              </a>
+            </li>
+          </ul>
 
           {lobbies.length > 0 ? (
             <ul className="game-rows">
