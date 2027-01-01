@@ -28,6 +28,7 @@ function tableClient(background = false) {
 const CHANGES = 4
 const WINDOW = 32_000
 const STATE = '_presence'
+const ASK = '_ask' // whoever connects asks for what the record doesn't say yet
 
 /**
  * Joins a live channel. `presence`: what this browser announces (null = only listen).
@@ -45,7 +46,6 @@ export function joinChannel(name, { playerId, presence = null, onPresence, onBro
   let stamp = Date.now()
   let waiting = false // the record is behind `current`
   const heard = new Map() // playerId → their newest announcement: { at, state }
-  const known = new Set()
 
   /** Who is here (the record decides), each with their newest announcement. */
   const report = () => {
@@ -81,20 +81,14 @@ export function joinChannel(name, { playerId, presence = null, onPresence, onBro
     })
     channel = mine
     if (onPresence) {
-      mine.on('presence', { event: 'sync' }, () => {
-        const ids = Object.keys(mine.presenceState())
-        // Someone new has only read the record: tell them what is not in there yet.
-        if (waiting && ids.some(id => id !== playerId && !known.has(id))) tell()
-        known.clear()
-        for (const id of ids) known.add(id)
-        report()
-      })
+      mine.on('presence', { event: 'sync' }, report)
       mine.on('broadcast', { event: STATE }, ({ payload }) => {
         if (!payload?.playerId || payload.playerId === playerId || (heard.get(payload.playerId)?.at || 0) > payload.at) return
         heard.set(payload.playerId, { at: payload.at, state: payload.state })
         report()
       })
     }
+    mine.on('broadcast', { event: ASK }, () => { if (waiting) tell() })
     for (const [event, handler] of Object.entries(onBroadcast || {})) {
       mine.on('broadcast', { event }, ({ payload }) => handler(payload))
     }
@@ -103,6 +97,7 @@ export function joinChannel(name, { playerId, presence = null, onPresence, onBro
       onStatus?.(status)
       if (status === 'SUBSCRIBED') {
         attempts = 0
+        if (onPresence) mine.send({ type: 'broadcast', event: ASK, payload: {} })
         if (current) { changes = changes.slice(-(CHANGES - 1)); await record() }
       }
       // Thrown out by the service: come back. Broken connections are mended by the library itself.
