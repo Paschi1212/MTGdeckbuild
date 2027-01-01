@@ -29,6 +29,7 @@ const token = (card, german) => ({
   image: imageOf(card),
   pt: card.power != null ? `${card.power}/${card.toughness}` : null,
   typeLine: card.type_line,
+  colors: card.colors || card.card_faces?.[0]?.colors || [],
   text: card.oracle_text || ''
 })
 

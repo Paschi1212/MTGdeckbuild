@@ -41,7 +41,7 @@ const TTL_MS = 30 * 24 * 60 * 60 * 1000
 const BATCH_WAIT_MS = 120
 const MAX_BATCH = 120
 
-const known = new Map() // lower-case name → { image, printedName } | null
+const known = new Map() // lower-case name → { image, printedName, printedText } | null
 const waiting = new Map() // lower-case name → original name
 const inFlight = new Set()
 const listeners = new Set()
@@ -73,7 +73,8 @@ async function readStored(keys) {
     const now = Date.now()
     for (const key of keys) {
       const request = store.get(key)
-      request.onsuccess = () => { if (request.result && now - request.result.t < TTL_MS) hits.set(key, request.result.d) }
+      // Stored before the printed text came along: asked once more.
+      request.onsuccess = () => { const { t, d } = request.result || {}; if (t && now - t < TTL_MS && (!d || 'printedText' in d)) hits.set(key, d) }
     }
     tx.oncomplete = () => resolve(hits)
     tx.onerror = () => resolve(hits)
@@ -144,4 +145,20 @@ export function useLocalizedCard(name, image) {
   }, [lang, key]) // eslint-disable-line react-hooks/exhaustive-deps
   const german = lang === 'de' && key ? known.get(key) : null
   return german?.image ? { image: german.image, printedName: german.printedName || null, rotated: Boolean(german.rotated), german: true } : { image, printedName: null, rotated: false, german: false }
+}
+
+/** What is known of a card's German print right now, for text outside of React: null if English. */
+export const germanCard = (name) => (name && getCardLanguage() === 'de' ? known.get(String(name).toLowerCase()) || null : null)
+
+/** Rerenders whenever more German cards have arrived; the number is a key for caches. */
+export function useGermanCards() {
+  const lang = useCardLanguage()
+  const [version, setVersion] = useState(0)
+  useEffect(() => {
+    if (lang !== 'de') return undefined
+    const listener = () => setVersion(v => v + 1)
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  }, [lang])
+  return `${lang}${version}`
 }

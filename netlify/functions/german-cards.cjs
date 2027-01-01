@@ -1,6 +1,6 @@
 /**
  * POST /.netlify/functions/german-cards  { names: [English card names] }  (up to 120)
- * → { [name]: { image, printedName } | null } — the German printing of each card, if there is one
+ * → { [name]: { image, printedName, printedText } | null } — the German printing of each card, if there is one
  * (src/lib/cardLanguage.js; setting "Kartensprache" under Einstellungen).
  */
 const { getGermanPrints } = require('./lib/scryfall-api.cjs')

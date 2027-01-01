@@ -326,6 +326,7 @@ async function getCardsByIds(scryfallIds) {
             eur: parseFloat(card.prices?.eur || 0),
             usd: parseFloat(card.prices?.usd || 0),
             colors: (card.colors ?? card.card_faces?.[0]?.colors ?? []).join(' '),
+            colorIdentity: (card.color_identity ?? []).join(' '),
             typeLine: card.type_line,
             cmc: card.cmc ?? 0,
             // Shown as mana pips in the deck editor; a DFC/split card lists each face's cost.
@@ -459,7 +460,7 @@ async function getGermanPrints(names) {
   for (const group of batches) {
     if (isScryfallBlocked()) break
     const q = `lang:de (${group.map(entry => entry.term).join(' or ')})`
-    // lower-case English name → { image, printedName }. A whole card's name wins over a face of
+    // lower-case English name → { image, printedName, printedText }. A whole card's name wins over a face of
     // another card with the same name ("Swords to Plowshares" is also the second half of a newer card).
     const found = new Map()
     const byFace = new Map()
@@ -473,11 +474,11 @@ async function getGermanPrints(names) {
         for (const card of data.data || []) {
           const faces = card.card_faces || []
           const frontImage = card.image_uris?.normal ?? faces[0]?.image_uris?.normal
-          const whole = { image: frontImage, printedName: card.printed_name || faces.map(f => f.printed_name).filter(Boolean).join(' // ') || null }
+          const whole = { image: frontImage, printedName: card.printed_name || faces.map(f => f.printed_name).filter(Boolean).join(' // ') || null, printedText: card.printed_text || null }
           if (!found.has(card.name.toLowerCase())) found.set(card.name.toLowerCase(), whole)
           faces.forEach((face, index) => {
             const image = card.image_uris ? frontImage : face.image_uris?.normal
-            if (face.name && image && !byFace.has(face.name.toLowerCase())) byFace.set(face.name.toLowerCase(), { image, printedName: face.printed_name || null, ...(index > 0 && card.image_uris ? { rotated: card.layout === 'flip' } : {}) })
+            if (face.name && image && !byFace.has(face.name.toLowerCase())) byFace.set(face.name.toLowerCase(), { image, printedName: face.printed_name || null, printedText: face.printed_text || null, ...(index > 0 && card.image_uris ? { rotated: card.layout === 'flip' } : {}) })
           })
         }
         url = data.has_more ? data.next_page : null
